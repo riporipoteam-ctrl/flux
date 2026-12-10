@@ -8,6 +8,7 @@ import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useAuth } from "@/contexts/auth-context";
 import { ComposeBox } from "@/components/posts/compose-box";
 import { PostCard } from "@/components/posts/post-card";
+import { GamePhotoFeedStrip } from "@/components/fluxrec/game-photos";
 import { getForYouFeed, getFollowingFeed } from "@/services/posts";
 import type { PostWithAuthor } from "@/types";
 import { cn } from "@/lib/utils";
@@ -261,6 +262,8 @@ export default function HomePage() {
           placeholder="What's happening?"
         />
       </section>
+
+      <GamePhotoFeedStrip />
 
       {/* Error */}
       {error ? (

@@ -12,6 +12,7 @@ import { db } from "@/lib/firebase";
 import { getUser } from "./users";
 import type { UserProfile } from "@/types";
 import { createNotification } from "./notifications";
+import { reportActivity } from "./fluxrec-account";
 
 export async function isFollowing(
   followerId: string,
@@ -60,6 +61,7 @@ export async function followUser(
   });
 
   await batch.commit();
+  reportActivity("follow", followingId);
 
   try {
     const { bumpChallengeProgress } = await import("./shop");

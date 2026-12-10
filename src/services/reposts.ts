@@ -8,6 +8,7 @@ import {
 import { db } from "@/lib/firebase";
 import { COIN_REWARDS } from "@/lib/constants";
 import { createNotification } from "@/services/notifications";
+import { reportActivity } from "@/services/fluxrec-account";
 
 function repostDocumentId(uid: string, postId: string): string {
   return `repost_${uid}_${postId}`;
@@ -123,6 +124,7 @@ export async function setRepostState(
     };
   });
 
+  if (desired && result.changed) reportActivity("repost", postId);
   if (desired && result.changed && result.authorId && result.authorId !== uid) {
     await Promise.allSettled([
       createNotification({

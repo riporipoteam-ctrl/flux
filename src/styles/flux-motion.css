@@ -208,8 +208,8 @@
     background-color 220ms var(--flux-ease);
 }
 .flux-composer:focus-within {
-  border-color: color-mix(in srgb, var(--flux-brand, #1d9bf0) 45%, var(--flux-line, #e7ebef));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--flux-brand, #1d9bf0) 10%, transparent);
+  border-color: color-mix(in srgb, var(--flux-brand, #2e8bff) 45%, var(--flux-line, #e7ebef));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--flux-brand, #2e8bff) 10%, transparent);
 }
 .flux-composer textarea {
   transition: min-height 240ms var(--flux-ease);
@@ -238,7 +238,7 @@
 }
 .flux-post-btn:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--flux-brand, #1d9bf0) 32%, transparent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--flux-brand, #2e8bff) 32%, transparent);
 }
 .flux-post-btn:not(:disabled):active {
   transform: scale(.95);

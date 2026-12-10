@@ -1,0 +1,62 @@
+/* Flux Rec look: blue gradient heroes + game-account UI. */
+:root { --fluxrec-grad: linear-gradient(135deg, #2e8bff 0%, #1f6fe0 55%, #1748b8 100%); --fluxrec-blue: #2e8bff; }
+
+.xxauth .flux-auth-hero.flux-identity-auth {
+  background: var(--fluxrec-grad) !important;
+  color: #fff !important;
+}
+.xxauth .flux-auth-hero.flux-identity-auth * { color: #fff !important; }
+
+.fluxrec-hero {
+  background: var(--fluxrec-grad);
+  color: #fff;
+  border-radius: 24px;
+  padding: 24px;
+  margin: 12px 16px;
+  box-shadow: 0 16px 40px rgba(46,139,255,.28);
+}
+.fluxrec-hero h1 { font-size: 34px; font-weight: 900; line-height: 1.05; margin: 4px 0; }
+.fluxrec-hero p { opacity: .9; }
+.fluxrec-eyebrow { font-size: 11px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; opacity: .85; }
+.fluxrec-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); padding: 0 16px 16px; }
+.fluxrec-card {
+  border: 1px solid var(--v8-line, rgba(127,127,127,.2));
+  border-radius: 20px; padding: 16px; background: var(--v8-surface, transparent);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.fluxrec-card.is-plus { background: linear-gradient(160deg, rgba(46,139,255,.16), rgba(23,72,184,.08)); border-color: rgba(46,139,255,.45); }
+.fluxrec-card.is-disabled { opacity: .55; }
+.fluxrec-badge { align-self: flex-start; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--fluxrec-blue); color: #fff; }
+.fluxrec-price { font-weight: 900; font-size: 18px; }
+.fluxrec-price s { font-weight: 600; font-size: 13px; opacity: .55; margin-left: 6px; }
+.fluxrec-btn {
+  border: 0; border-radius: 999px; padding: 10px 16px; font-weight: 800; cursor: pointer;
+  background: var(--fluxrec-blue); color: #fff;
+}
+.fluxrec-btn:disabled { opacity: .55; cursor: not-allowed; }
+.fluxrec-btn.is-ghost { background: transparent; color: var(--fluxrec-blue); border: 1px solid currentColor; }
+.fluxrec-hero .fluxrec-btn { background: #fff; color: #1748b8; }
+.fluxrec-progress { height: 8px; border-radius: 999px; background: rgba(127,127,127,.18); overflow: hidden; }
+.fluxrec-progress > span { display: block; height: 100%; background: var(--fluxrec-grad); border-radius: inherit; }
+.fluxrec-muted { color: var(--v8-muted, #8899a6); font-size: 13px; }
+.fluxrec-section-title { font-weight: 900; font-size: 18px; padding: 16px 16px 8px; }
+.fluxrec-note { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 10px 12px; border-radius: 14px; background: rgba(46,139,255,.1); color: inherit; }
+.fluxrec-form-hint { display: flex; gap: 6px; align-items: center; font-weight: 800; color: var(--fluxrec-blue); }
+.fluxrec-other-toggle { display: flex; gap: 6px; align-items: center; margin: 20px auto 0; font-weight: 700; font-size: 14px; color: var(--v8-muted, #8899a6); background: none; border: 0; cursor: pointer; }
+.fluxrec-photos { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); padding: 8px 16px 16px; }
+.fluxrec-photo { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 16/10; background: rgba(127,127,127,.15); }
+.fluxrec-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fluxrec-photo .fluxrec-btn { position: absolute; right: 8px; bottom: 8px; padding: 6px 12px; font-size: 13px; }
+.fluxrec-photo figcaption { position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000a; }
+.fluxrec-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px 14px; scrollbar-width: none; }
+.fluxrec-strip .fluxrec-photo { flex: 0 0 200px; }
+.fluxrec-tabs { display: flex; gap: 8px; padding: 8px 16px; }
+.fluxrec-tabs button { border-radius: 999px; padding: 6px 14px; font-weight: 800; border: 1px solid var(--v8-line, rgba(127,127,127,.3)); background: none; cursor: pointer; color: inherit; }
+.fluxrec-tabs button[aria-selected="true"] { background: var(--fluxrec-blue); color: #fff; border-color: transparent; }
+.fluxrec-gamecard { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 16px; padding: 10px 14px; border-radius: 16px; background: rgba(46,139,255,.1); font-size: 14px; }
+.fluxrec-gamecard b { font-weight: 900; }
+.fluxrec-plus { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: var(--fluxrec-grad); color: #fff; }
+.fluxrec-dialog { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(0,0,0,.55); padding: 16px; }
+.fluxrec-dialog > div { width: min(480px, 100%); border-radius: 22px; padding: 18px; background: var(--v8-bg, #fff); color: var(--v8-text, inherit); display: flex; flex-direction: column; gap: 12px; }
+.fluxrec-dialog textarea { width: 100%; min-height: 90px; border-radius: 14px; padding: 10px; border: 1px solid var(--v8-line, rgba(127,127,127,.3)); background: transparent; color: inherit; }
+.fluxrec-input { width: 100%; border-radius: 14px; padding: 10px 12px; border: 1px solid var(--v8-line, rgba(127,127,127,.3)); background: transparent; color: inherit; }

@@ -15,6 +15,7 @@ import { MobileAppHeader } from "@/components/layout/mobile-app-header";
 import { RightRail } from "@/components/layout/right-rail";
 import { IncomingCallBanner } from "@/components/messages/incoming-call-banner";
 import { RouteProgress } from "@/components/layout/route-progress";
+import { FluxRecSessionKeeper } from "@/components/fluxrec/session-keeper";
 
 export default function MainLayout({
   children,
@@ -180,6 +181,7 @@ export default function MainLayout({
         Skip to content
       </a>
       <RouteProgress />
+      <FluxRecSessionKeeper />
       <IncomingCallBanner />
       <div className="xxshell-inner">
         <Sidebar />

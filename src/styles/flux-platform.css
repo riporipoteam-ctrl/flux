@@ -9,7 +9,7 @@
 }
 :root {
   --font-geist-sans: "Flux Geist", Arial, sans-serif;
-  --p-accent: #087cf0;
+  --p-accent: #1f7ae8;
   --p-radius: 14px;
   --p-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --p-header: 72px;

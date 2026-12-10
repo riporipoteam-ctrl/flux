@@ -26,6 +26,7 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import { XHeader, XPage, XRow, XSectionTitle } from "@/components/x/x-ui";
 import { formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
+import { GameAccountSettings } from "@/components/fluxrec/game-account-settings";
 
 const BACKGROUND_LABEL: Record<"light" | "dim" | "dark", string> = {
   light: "Light",
@@ -112,6 +113,7 @@ export default function SettingsPage() {
             />
           ) : null}
         </section>
+        <GameAccountSettings />
         <section>
           <XSectionTitle>Make it yours</XSectionTitle>
           <XRow

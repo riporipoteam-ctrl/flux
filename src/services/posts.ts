@@ -25,6 +25,7 @@ import { createNotification } from "./notifications";
 import { uploadPostMedia, fileToMediaType } from "./media";
 import { COIN_REWARDS } from "@/lib/constants";
 import { stripUndefined } from "@/lib/firestore-safe";
+import { reportActivity } from "./fluxrec-account";
 
 function mapPost(id: string, data: DocumentData): Post {
   return {
@@ -128,8 +129,12 @@ export async function createPost(input: {
   isDraft?: boolean;
   groupId?: string | null;
   eventId?: string | null;
+  /** Deterministic document id (e.g. gamephoto_<id>). */
+  postId?: string;
+  /** Don't report Flux Rec earning activity for this post. */
+  skipActivity?: boolean;
 }): Promise<string> {
-  const postRef = doc(collection(db, "posts"));
+  const postRef = input.postId ? doc(db, "posts", input.postId) : doc(collection(db, "posts"));
   const postId = postRef.id;
 
   const media: MediaItem[] = [...(input.extraMedia || [])];
@@ -262,6 +267,13 @@ export async function createPost(input: {
         postId: postId,
       });
     }
+  }
+
+  if (!input.isDraft && !input.skipActivity && input.type !== "repost") {
+    reportActivity(
+      input.parentId ? "comment" : media.some((m) => m.type === "image" || m.type === "gif") ? "photo_post" : "post",
+      postId
+    );
   }
 
   return postId;
@@ -483,6 +495,7 @@ export async function toggleLike(
   batch.set(userLikeRef, { postId, createdAt: serverTimestamp() });
   batch.update(postRef, { likesCount: increment(1) });
   await batch.commit();
+  reportActivity("like", postId);
 
   try {
     const { bumpChallengeProgress } = await import("./shop");
@@ -564,6 +577,7 @@ export async function toggleRepost(
     type: "repost",
     repostOfId: postId,
   });
+  reportActivity("repost", postId);
 
   const post = await getDoc(doc(db, "posts", postId));
   if (post.exists()) {

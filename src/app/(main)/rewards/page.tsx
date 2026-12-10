@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { activePlan, claimCreatorReward } from "@/services/flux-platform";
 import { Reveal, XCard, XHeader, XPage, XSectionTitle, XStat } from "@/components/x/x-ui";
 import { formatCount } from "@/lib/utils";
+import { DailyChallenges } from "@/components/fluxrec/daily-challenges";
 
 const RULES = [
   { icon: MessageCircle, title: "Publish", text: "Consistent public posts raise the base reward." },
@@ -58,11 +59,13 @@ export default function RewardsPage() {
   return (
     <XPage>
       <XHeader
-        title="Rewards"
+        title="Daily challenges"
         subtitle={`${formatCount(profile?.coins || 0)} Coins available`}
         icon={Gift}
         hideOnMobile
       />
+
+      <DailyChallenges />
 
       <section className="x-hero">
         <p className="mb-3 text-[11px] font-black uppercase tracking-[0.16em] text-[var(--v8-accent)]">Daily claim</p>
