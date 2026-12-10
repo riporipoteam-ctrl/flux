@@ -3,8 +3,8 @@
    without throwing away stable behavior from the existing components. */
 
 :root[data-flux-ui="v10"] {
-  --flux-v10-blue: #1d9bf0;
-  --flux-v10-blue-soft: rgba(29, 155, 240, .10);
+  --flux-v10-blue: #2e8bff;
+  --flux-v10-blue-soft: rgba(46,139,255, .10);
   --flux-v10-card: color-mix(in srgb, var(--background) 94%, var(--foreground) 6%);
   --flux-v10-line: color-mix(in srgb, var(--foreground) 13%, transparent);
   --flux-v10-muted: color-mix(in srgb, var(--foreground) 64%, transparent);
@@ -24,7 +24,7 @@
 html[data-flux-ui="v10"] { scroll-behavior: smooth; }
 html[data-flux-ui="v10"] body {
   background:
-    radial-gradient(circle at 42% -12%, rgba(29,155,240,.075), transparent 30rem),
+    radial-gradient(circle at 42% -12%, rgba(46,139,255,.075), transparent 30rem),
     var(--background);
   letter-spacing: -.006em;
 }
@@ -84,7 +84,7 @@ html[data-flux-ui="v10"] .flux8-sidebar-link.is-active .flux8-sidebar-icon { col
 html[data-flux-ui="v10"] .flux8-sidebar-icon { width: 28px; height: 28px; }
 html[data-flux-ui="v10"] .flux8-sidebar-icon em {
   border: 2px solid var(--background);
-  box-shadow: 0 0 0 1px rgba(29,155,240,.12);
+  box-shadow: 0 0 0 1px rgba(46,139,255,.12);
 }
 html[data-flux-ui="v10"] .flux8-sidebar-create {
   margin-top: 9px;
@@ -96,10 +96,10 @@ html[data-flux-ui="v10"] .flux8-sidebar-create {
   color: white;
   font-size: 16px;
   font-weight: 800;
-  box-shadow: 0 8px 24px rgba(29,155,240,.22);
+  box-shadow: 0 8px 24px rgba(46,139,255,.22);
   transition: filter .16s ease, transform .16s ease, box-shadow .16s ease;
 }
-html[data-flux-ui="v10"] .flux8-sidebar-create:hover { filter: brightness(.94); transform: translateY(-1px); box-shadow: 0 12px 30px rgba(29,155,240,.28); }
+html[data-flux-ui="v10"] .flux8-sidebar-create:hover { filter: brightness(.94); transform: translateY(-1px); box-shadow: 0 12px 30px rgba(46,139,255,.28); }
 html[data-flux-ui="v10"] .flux8-sidebar-profile {
   margin-top: auto;
   border-radius: 999px;
@@ -156,7 +156,7 @@ html[data-flux-ui="v10"] .flux8-composer-card {
 }
 html[data-flux-ui="v10"] .flux8-story-card {
   border-bottom: 1px solid var(--flux-v10-line);
-  background: linear-gradient(180deg, rgba(29,155,240,.035), transparent);
+  background: linear-gradient(180deg, rgba(46,139,255,.035), transparent);
 }
 html[data-flux-ui="v10"] .flux8-post-wrap {
   border-bottom: 1px solid var(--flux-v10-line);
@@ -201,10 +201,10 @@ html[data-flux-ui="v10"] .social-page-header {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 42px; padding-inline: 18px; border-radius: 999px;
   background: var(--flux-v10-blue); color: white; font-size: 13px; font-weight: 820;
-  box-shadow: 0 8px 22px rgba(29,155,240,.18);
+  box-shadow: 0 8px 22px rgba(46,139,255,.18);
   transition: transform .15s ease, filter .15s ease, box-shadow .15s ease;
 }
-.flux10-primary:hover { transform: translateY(-1px); filter: brightness(.95); box-shadow: 0 12px 26px rgba(29,155,240,.24); }
+.flux10-primary:hover { transform: translateY(-1px); filter: brightness(.95); box-shadow: 0 12px 26px rgba(46,139,255,.24); }
 .flux10-secondary {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 40px; padding-inline: 15px; border: 1px solid var(--flux-v10-line);
@@ -216,8 +216,8 @@ html[data-flux-ui="v10"] .social-page-header {
   position: relative; overflow: hidden;
   border-bottom: 1px solid var(--flux-v10-line);
   background:
-    radial-gradient(circle at 78% 20%, rgba(29,155,240,.24), transparent 32%),
-    linear-gradient(135deg, rgba(29,155,240,.11), transparent 54%);
+    radial-gradient(circle at 78% 20%, rgba(46,139,255,.24), transparent 32%),
+    linear-gradient(135deg, rgba(46,139,255,.11), transparent 54%);
 }
 .flux10-glow-orb { position: absolute; border-radius: 999px; filter: blur(46px); pointer-events: none; opacity: .45; }
 .flux10-panel {
@@ -240,7 +240,7 @@ html[data-flux-ui="v10"] .social-page-header {
 .flux10-games-hero-media img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.01); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 .flux10-games-hero:hover .flux10-games-hero-media img { transform: scale(1.035); }
 .flux10-games-hero-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 38%, rgba(0,0,0,.72)); }
-.flux10-games-hero-copy { display: flex; flex-direction: column; justify-content: center; padding: 28px; background: linear-gradient(155deg, rgba(29,155,240,.09), transparent 60%); }
+.flux10-games-hero-copy { display: flex; flex-direction: column; justify-content: center; padding: 28px; background: linear-gradient(155deg, rgba(46,139,255,.09), transparent 60%); }
 .flux10-game-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
 .flux10-game-card {
   overflow: hidden; border: 1px solid var(--flux-v10-line); border-radius: 22px;
@@ -256,7 +256,7 @@ html[data-flux-ui="v10"] .social-page-header {
   background: color-mix(in srgb, var(--foreground) 5%, transparent); font-size: 14px; font-weight: 600; outline: none;
   transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
-.flux10-search:focus { border-color: var(--flux-v10-blue); background: var(--background); box-shadow: 0 0 0 3px rgba(29,155,240,.11); }
+.flux10-search:focus { border-color: var(--flux-v10-blue); background: var(--background); box-shadow: 0 0 0 3px rgba(46,139,255,.11); }
 
 /* Live */
 .flux10-live-hero { padding: 34px 22px 28px; }
@@ -264,7 +264,7 @@ html[data-flux-ui="v10"] .social-page-header {
 .flux10-live-card { display: block; min-width: 0; }
 .flux10-live-preview {
   position: relative; overflow: hidden; aspect-ratio: 16/9; border-radius: 18px;
-  background: radial-gradient(circle at 70% 20%, rgba(29,155,240,.28), transparent 34%), #08090a;
+  background: radial-gradient(circle at 70% 20%, rgba(46,139,255,.28), transparent 34%), #08090a;
   border: 1px solid rgba(255,255,255,.08);
   box-shadow: 0 12px 28px rgba(0,0,0,.14);
   transition: transform .2s ease, box-shadow .2s ease;

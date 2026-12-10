@@ -49,6 +49,8 @@ function mapUser(id: string, data: DocumentData): UserProfile {
     uid: id,
     email,
     username: data.username ?? "",
+    gameAccountId: typeof data.gameAccountId === "number" ? data.gameAccountId : null,
+    gameUsername: data.gameUsername ?? null,
     displayName: data.displayName ?? "",
     bio: data.bio ?? "",
     avatarUrl: data.avatarUrl ?? null,

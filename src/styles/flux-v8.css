@@ -29,12 +29,12 @@
   --v8-line-strong: #cfd9de;
 
   /* Brand + semantic */
-  --v8-accent: #1d9bf0;
-  --v8-accent-2: #1a8cd8;
-  --v8-accent-3: #0f7cc0;
+  --v8-accent: #2e8bff;
+  --v8-accent-2: #1f74e0;
+  --v8-accent-3: #1a5fc4;
   --v8-accent-soft: color-mix(in srgb, var(--v8-accent) 10%, transparent);
   --v8-accent-ring: color-mix(in srgb, var(--v8-accent) 22%, transparent);
-  --v8-blue: #1d9bf0;
+  --v8-blue: #2e8bff;
   --v8-green: #00ba7c;
   --v8-green-soft: rgba(0, 186, 124, 0.1);
   --v8-red: #f4212e;
@@ -117,8 +117,8 @@
   --v8-line-2: #38444d;
   --v8-line-strong: #536471;
 
-  --v8-accent: #1d9bf0;
-  --v8-accent-2: #1a8cd8;
+  --v8-accent: #2e8bff;
+  --v8-accent-2: #1f74e0;
   --v8-accent-3: #1683c9;
   --v8-accent-soft: color-mix(in srgb, var(--v8-accent) 14%, transparent);
   --v8-accent-ring: color-mix(in srgb, var(--v8-accent) 32%, transparent);
@@ -186,7 +186,7 @@
    variables. Soft and ring are derived so every accent gets matching washes.
    -------------------------------------------------------------------------- */
 
-[data-accent="blue"] { --v8-accent: #1d9bf0; --v8-accent-2: #1a8cd8; --v8-accent-3: #0f7cc0; }
+[data-accent="blue"] { --v8-accent: #2e8bff; --v8-accent-2: #1f74e0; --v8-accent-3: #1a5fc4; }
 [data-accent="yellow"] { --v8-accent: #ffd400; --v8-accent-2: #e6bf00; --v8-accent-3: #ccaa00; }
 [data-accent="pink"] { --v8-accent: #f91880; --v8-accent-2: #de1370; --v8-accent-3: #c00f60; }
 [data-accent="purple"] { --v8-accent: #7856ff; --v8-accent-2: #6845e6; --v8-accent-3: #5836cc; }

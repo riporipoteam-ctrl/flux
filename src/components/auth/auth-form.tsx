@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Gamepad2, Loader2 } from "lucide-react";
+import { loginGame, registerGame, FluxRecApiError } from "@/services/fluxrec-account";
+import { signInFirebaseWithGameSession } from "@/services/fluxrec-bridge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/auth-context";
@@ -25,6 +27,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [nextQuery, setNextQuery] = useState("");
+  const [gameUser, setGameUser] = useState("");
+  const [gamePass, setGamePass] = useState("");
+  const [gameName, setGameName] = useState("");
+  const [gameLoading, setGameLoading] = useState(false);
+  const [showOther, setShowOther] = useState(false);
 
   useEffect(() => {
     const next = safeInternalPath(new URLSearchParams(window.location.search).get("next"));
@@ -55,6 +62,28 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       setAuthError(friendlyAuthError(err));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const onGameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setGameLoading(true);
+    try {
+      const session = mode === "login"
+        ? await loginGame(gameUser, gamePass)
+        : await registerGame(gameUser, gamePass, gameName || gameUser);
+      await signInFirebaseWithGameSession(session);
+      if (mode === "signup" || session.newAccount) {
+        toast.success("Flux Rec account created", { description: "Install Flux Rec and log in with this username and password to finish your avatar and the tutorial.", duration: 15000 });
+      } else {
+        toast.success("Welcome back");
+      }
+      router.replace(returnAfterAuth());
+    } catch (err: unknown) {
+      setAuthError(err instanceof FluxRecApiError ? err.message : friendlyAuthError(err));
+    } finally {
+      setGameLoading(false);
     }
   };
 
@@ -90,8 +119,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </h1>
         <p className="flux-auth-subtitle">
           {isSignup
-            ? "Create your account and start posting in seconds."
-            : "Sign in to see what's happening."}
+            ? "One account for Flux and Flux Rec."
+            : "Sign in with your Flux Rec account."}
         </p>
       </motion.div>
 
@@ -101,114 +130,145 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         transition={{ duration: 0.4, delay: 0.12 }}
         className="mt-8"
       >
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="flux-auth-google"
-          disabled={googleLoading || loading}
-          onClick={onGoogle}
-        >
-          {googleLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <GoogleIcon />
-          )}
-          Continue with Google
-        </Button>
-
-        <div className="my-6 flex items-center gap-3">
-          <Separator className="flex-1" />
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            or
-          </span>
-          <Separator className="flex-1" />
-        </div>
-
         {authError ? (
           <div className="flux-auth-error" role="alert">
             {authError}
           </div>
         ) : null}
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onGameSubmit} className="space-y-4">
+          <p className="fluxrec-form-hint"><Gamepad2 className="h-4 w-4" /> {isSignup ? "Create your Flux Rec account" : "Use your Flux Rec account"}</p>
           {isSignup ? (
             <div>
-              <label className="flux-field-label" htmlFor="name">
-                Your name
-              </label>
-              <Input
-                id="name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Display name"
-                autoComplete="name"
-                required
-                disabled={loading}
-                className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
-              />
+              <label className="flux-field-label" htmlFor="game-name">Display name</label>
+              <Input id="game-name" value={gameName} onChange={(e) => setGameName(e.target.value)} placeholder="Display name" autoComplete="nickname" disabled={gameLoading} className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]" />
             </div>
           ) : null}
           <div>
-            <label className="flux-field-label" htmlFor="email">
-              Email address
-            </label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-              disabled={loading}
-              className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
-            />
+            <label className="flux-field-label" htmlFor="game-user">Flux Rec username</label>
+            <Input id="game-user" value={gameUser} onChange={(e) => setGameUser(e.target.value)} placeholder="username" autoComplete="username" required minLength={3} disabled={gameLoading} className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]" />
           </div>
-          <div className="relative">
-            <label className="flux-field-label" htmlFor="password">
-              Password
-            </label>
-            <Input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete={isSignup ? "new-password" : "current-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              minLength={6}
-              required
-              disabled={loading}
-              className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 pr-12 text-[15px]"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              disabled={loading}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className={cn(
-                "flux-password-toggle absolute right-3 bottom-2 rounded-full p-1",
-                "text-muted-foreground transition-colors hover:text-foreground",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              )}
-            >
-              {showPassword ? (
-                <EyeOff className="h-4.5 w-4.5" />
-              ) : (
-                <Eye className="h-4.5 w-4.5" />
-              )}
-            </button>
+          <div>
+            <label className="flux-field-label" htmlFor="game-pass">Password</label>
+            <Input id="game-pass" type={showPassword ? "text" : "password"} value={gamePass} onChange={(e) => setGamePass(e.target.value)} placeholder="Password" autoComplete={isSignup ? "new-password" : "current-password"} required minLength={6} disabled={gameLoading} className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]" />
           </div>
-
-          <Button
-            type="submit"
-            size="lg"
-            className="xxauth-submit flux-auth-submit"
-            loading={loading}
-            disabled={loading || googleLoading}
-          >
-            {isSignup ? "Create account" : "Sign in"}
+          <Button type="submit" size="lg" className="xxauth-submit flux-auth-submit" loading={gameLoading} disabled={gameLoading || loading || googleLoading}>
+            {isSignup ? "Create Flux Rec account" : "Sign in"}
           </Button>
+          {isSignup ? (
+            <p className="fluxrec-note" role="note"><Gamepad2 className="h-4 w-4 shrink-0" /> <span>Install Flux Rec and log in with this username and password to finish your avatar and the tutorial.</span></p>
+          ) : null}
         </form>
+
+        <button type="button" className="fluxrec-other-toggle" onClick={() => setShowOther((v) => !v)} aria-expanded={showOther}>
+          Other ways to sign in <ChevronDown className={cn("h-4 w-4 transition-transform", showOther && "rotate-180")} />
+        </button>
+        {showOther ? (
+          <div className="mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="flux-auth-google"
+              disabled={googleLoading || loading}
+              onClick={onGoogle}
+            >
+              {googleLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <GoogleIcon />
+              )}
+              Continue with Google
+            </Button>
+
+            <div className="my-6 flex items-center gap-3">
+              <Separator className="flex-1" />
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                or
+              </span>
+              <Separator className="flex-1" />
+            </div>
+
+            <form onSubmit={onSubmit} className="space-y-4">
+              {isSignup ? (
+                <div>
+                  <label className="flux-field-label" htmlFor="name">
+                    Your name
+                  </label>
+                  <Input
+                    id="name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Display name"
+                    autoComplete="name"
+                    required
+                    disabled={loading}
+                    className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
+                  />
+                </div>
+              ) : null}
+              <div>
+                <label className="flux-field-label" htmlFor="email">
+                  Email address
+                </label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  disabled={loading}
+                  className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
+                />
+              </div>
+              <div className="relative">
+                <label className="flux-field-label" htmlFor="password">
+                  Password
+                </label>
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={isSignup ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password"
+                  minLength={6}
+                  required
+                  disabled={loading}
+                  className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 pr-12 text-[15px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  disabled={loading}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className={cn(
+                    "flux-password-toggle absolute right-3 bottom-2 rounded-full p-1",
+                    "text-muted-foreground transition-colors hover:text-foreground",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  )}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4.5 w-4.5" />
+                  ) : (
+                    <Eye className="h-4.5 w-4.5" />
+                  )}
+                </button>
+              </div>
+
+              <Button
+                type="submit"
+                size="lg"
+                className="xxauth-submit flux-auth-submit"
+                loading={loading}
+                disabled={loading || googleLoading || gameLoading}
+              >
+                {isSignup ? "Create account" : "Sign in"}
+              </Button>
+            </form>
+          </div>
+        ) : null}
 
         <p className="flux-auth-switch">
           {isSignup ? (

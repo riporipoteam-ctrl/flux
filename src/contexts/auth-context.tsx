@@ -27,6 +27,7 @@ import {
 } from "@/lib/onboarding-state";
 import { ensureUserDocument, touchUserPresence } from "@/services/users";
 import type { UserProfile } from "@/types";
+import { clearSession as clearGameSession } from "@/services/fluxrec-account";
 
 interface AuthContextValue {
   user: User | null;
@@ -212,6 +213,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (user && typeof window !== "undefined") localStorage.removeItem(cacheKey(user.uid));
+    clearGameSession();
     // Deliberately keep the UID-specific completion marker. Signing out does not
     // turn an existing account into a new account on the next sign-in.
     if (!isFirebaseConfigured) {

@@ -31,14 +31,16 @@ html.dark {
   --p-muted: #9eada4;
   --p-strong: #465d4e;
 }
+/* Flux Rec blue is the default highlight. */
 html[data-accent="blue"] {
-  --p-accent: #0c8669;
-  --p-accent-soft: #e9f6f0;
+  --p-accent: #1f7ae8;
+  --p-accent-soft: #e8f2ff;
+  --fluxrec-grad: linear-gradient(135deg, #2e8bff 0%, #1f6fe0 55%, #1748b8 100%);
 }
 html.dark[data-accent="blue"],
 html.dim[data-accent="blue"] {
-  --p-accent: #45c9a1;
-  --p-accent-soft: #1c3c2f;
+  --p-accent: #4da3ff;
+  --p-accent-soft: #12294a;
 }
 .flux-logo {
   display: inline-flex;

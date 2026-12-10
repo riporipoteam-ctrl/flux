@@ -128,7 +128,7 @@
 .flux8-mobile-tab:hover { background:var(--flux-surface-2); color:var(--flux-text); }
 .flux8-mobile-tab:active { transform:scale(.94); }
 .flux8-mobile-tab.is-active { background:var(--flux-brand-soft); color:var(--flux-brand); }
-.flux8-mobile-tab-create { background:var(--flux-brand); color:#fff; box-shadow:0 8px 22px rgba(29,155,240,.24); }
+.flux8-mobile-tab-create { background:var(--flux-brand); color:#fff; box-shadow:0 8px 22px rgba(46,139,255,.24); }
 .flux8-mobile-tab-create:hover { background:var(--flux-brand-2); color:#fff; }
 .flux-mobile-dock-label { font-size:9px; line-height:1; font-weight:850; letter-spacing:.01em; }
 

@@ -33,6 +33,7 @@ import {
   VerifiedBadge,
 } from "@/components/shared/verified-badge";
 import { PostCard } from "@/components/posts/post-card";
+import { GamePhotosPanel, GameProfileCard } from "@/components/fluxrec/game-photos";
 import {
   Dialog,
   DialogContent,
@@ -49,7 +50,7 @@ import {
 import { assetUrl } from "@/lib/asset-url";
 import { absoluteAppUrl, profilePath } from "@/lib/routes";
 
-type ProfileTab = "posts" | "replies" | "media" | "photos" | "likes";
+type ProfileTab = "posts" | "replies" | "media" | "photos" | "likes" | "gamephotos" | "gameprivate";
 
 const TAB_DEFS: { id: ProfileTab; label: string }[] = [
   { id: "posts", label: "Posts" },
@@ -118,7 +119,7 @@ export default function ProfilePage(
         setFollowsMe(theyFollow);
       }
       const canSeePrivate = user?.uid === p.uid || !p.isPrivate || (user ? await isFollowing(p.uid, user.uid) : false);
-      let list = canSeePrivate ? await getUserPosts(
+      let list = canSeePrivate && tab !== "gamephotos" && tab !== "gameprivate" ? await getUserPosts(
         p.uid,
         tab as "posts" | "replies" | "media" | "likes",
         user?.uid
@@ -365,6 +366,7 @@ export default function ProfilePage(
           </p>
         ) : null}
         {profile.bio ? <p className="xxprof-bio">{profile.bio}</p> : null}
+        {profile.gameUsername ? <GameProfileCard username={profile.gameUsername} /> : null}
 
         <div className="xxprof-meta">
           {profile.location ? (
@@ -424,7 +426,11 @@ export default function ProfilePage(
       ) : (
         <>
           <div className="xxtabs" role="tablist" aria-label="Profile" style={{ borderBottom: "1px solid var(--xx-line)" }}>
-            {TAB_DEFS.map((t) => (
+            {[
+              ...TAB_DEFS,
+              ...(profile.gameAccountId ? [{ id: "gamephotos" as ProfileTab, label: "Flux Rec photos" }] : []),
+              ...(profile.gameAccountId && isOwn ? [{ id: "gameprivate" as ProfileTab, label: "Private" }] : []),
+            ].map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -453,6 +459,8 @@ export default function ProfilePage(
                 </div>
               ))}
             </div>
+          ) : (tab === "gamephotos" || tab === "gameprivate") && profile.gameAccountId ? (
+            <GamePhotosPanel accountId={profile.gameAccountId} mode={tab === "gameprivate" && isOwn ? "private" : "public"} />
           ) : tab === "photos" ? (
             <PhotosPanel
               visibility={photoVisibility}

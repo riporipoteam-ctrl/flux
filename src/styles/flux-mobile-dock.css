@@ -83,7 +83,7 @@
     width: 5px !important;
     height: 5px !important;
     border-radius: 999px !important;
-    background: var(--v8-accent, #1d9bf0) !important;
+    background: var(--v8-accent, #2e8bff) !important;
     transform: translateX(-50%) !important;
   }
 

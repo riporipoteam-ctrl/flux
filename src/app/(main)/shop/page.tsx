@@ -27,6 +27,7 @@ import {
   weekKey,
 } from "@/services/shop";
 import type { ShopItem } from "@/types";
+import { TokenShop } from "@/components/fluxrec/token-shop";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -215,14 +216,17 @@ export default function ShopPage() {
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-bold">
-          <Coins className="h-4 w-4 text-[#1d9bf0]" />
+          <Coins className="h-4 w-4 text-[#2e8bff]" />
           {formatCount(profile?.coins ?? 0)}
         </div>
       </header>
 
+      <TokenShop />
+      <h2 className="fluxrec-section-title">Flux Coins weekly drop</h2>
+
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-[#1d9bf0]" />
+          <Loader2 className="h-6 w-6 animate-spin text-[#2e8bff]" />
         </div>
       ) : (
         <motion.div
@@ -231,7 +235,7 @@ export default function ShopPage() {
           className="space-y-6 p-4"
         >
           {/* Daily check-in */}
-          <section className="rounded-2xl border border-border bg-gradient-to-br from-[#1d9bf0]/10 to-transparent p-4">
+          <section className="rounded-2xl border border-border bg-gradient-to-br from-[#2e8bff]/10 to-transparent p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="mb-1 flex items-center gap-2 font-bold">
@@ -261,7 +265,7 @@ export default function ShopPage() {
 
           <section className="rounded-2xl border border-border p-4">
             <div className="mb-3 flex items-center gap-2 font-bold">
-              <Trophy className="h-4 w-4 text-[#1d9bf0]" />
+              <Trophy className="h-4 w-4 text-[#2e8bff]" />
               Daily challenges
             </div>
             <div className="space-y-3">
@@ -289,7 +293,7 @@ export default function ShopPage() {
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-[#1d9bf0]"
+                        className="h-full rounded-full bg-[#2e8bff]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -314,7 +318,7 @@ export default function ShopPage() {
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold">
-                <ShoppingBag className="h-4 w-4 text-[#1d9bf0]" />
+                <ShoppingBag className="h-4 w-4 text-[#2e8bff]" />
                 Catalog
               </div>
               <p className="text-xs text-muted-foreground">
@@ -329,7 +333,7 @@ export default function ShopPage() {
                   onClick={() => setFilter(f)}
                   className={
                     filter === f
-                      ? "rounded-full bg-[#1d9bf0] px-3 py-1 text-xs font-bold text-white"
+                      ? "rounded-full bg-[#2e8bff] px-3 py-1 text-xs font-bold text-white"
                       : "rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-muted"
                   }
                 >
@@ -393,7 +397,7 @@ export default function ShopPage() {
                           </span>
                         ) : null}
                         {isEquipped ? (
-                          <span className="absolute right-2 top-2 rounded-full bg-[#1d9bf0] px-2 py-0.5 text-[10px] font-bold text-white">
+                          <span className="absolute right-2 top-2 rounded-full bg-[#2e8bff] px-2 py-0.5 text-[10px] font-bold text-white">
                             Equipped
                           </span>
                         ) : null}
@@ -411,7 +415,7 @@ export default function ShopPage() {
                         </p>
                         <div className="flex items-center justify-between gap-2">
                           <span className="flex items-center gap-1 text-sm font-bold">
-                            <Coins className="h-3.5 w-3.5 text-[#1d9bf0]" />
+                            <Coins className="h-3.5 w-3.5 text-[#2e8bff]" />
                             {item.price}
                           </span>
                           <div className="flex gap-1.5">
