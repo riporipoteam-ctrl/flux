@@ -1,0 +1,166 @@
+/* Flux Rec blue — the single authoritative theme layer for the Flux site.
+   Imported LAST in layout.tsx so it wins the cascade over every older
+   versioned sheet (v8/v10/v11/v12/v13/x/platform). The site's brand is one
+   blue, everywhere, in every theme mode, no matter which accent a stored
+   preference once picked. Flux Rec blue: #1d9bf0 (hover #1a8cd8). */
+
+:root {
+  --flux-rec-blue: #1d9bf0;
+  --flux-rec-blue-hover: #1a8cd8;
+  --flux-rec-blue-deep: #0f7fd0;
+  --flux-rec-blue-soft: #e8f5fe;
+  --flux-rec-blue-soft-dark: #0e2a3f;
+}
+
+/* Lock the accent to Flux Rec blue for every stored accent value. */
+html[data-accent="blue"],
+html[data-accent="orange"],
+html[data-accent="green"],
+html[data-accent="yellow"],
+html[data-accent="pink"],
+html[data-accent="purple"],
+html:not([data-accent]) {
+  --p-accent: var(--flux-rec-blue);
+  --p-accent-soft: var(--flux-rec-blue-soft);
+  --flux-brand: var(--flux-rec-blue);
+  --flux-brand-2: var(--flux-rec-blue);
+  --flux-brand-soft: var(--flux-rec-blue-soft);
+  --v8-accent: var(--flux-rec-blue);
+  --v8-accent-2: var(--flux-rec-blue);
+  --v8-accent-soft: var(--flux-rec-blue-soft);
+  --xx-blue: var(--flux-rec-blue);
+  --xx-blue-hover: var(--flux-rec-blue-hover);
+  --link: var(--flux-rec-blue);
+  --ring: var(--flux-rec-blue);
+}
+
+html.dim[data-accent],
+html.dark[data-accent] {
+  --p-accent-soft: var(--flux-rec-blue-soft-dark);
+  --flux-brand-soft: var(--flux-rec-blue-soft-dark);
+  --v8-accent-soft: var(--flux-rec-blue-soft-dark);
+}
+
+/* Blue-tinted dark canvas (deeper blue-grey than the old neutral dark). */
+html.dim {
+  --p-canvas: #0e1826;
+  --p-surface: #16222f;
+  --p-soft: #1e2e40;
+  --p-line: #2c3f55;
+}
+html.dark {
+  --p-canvas: #0b1119;
+  --p-surface: #121b26;
+  --p-soft: #1b2836;
+  --p-line: #27394d;
+}
+
+/* Brand gradients go blue — never purple/green. */
+.text-gradient,
+.text-gradient-brand {
+  background: linear-gradient(100deg, #1d9bf0 0%, #4f7dff 55%, #1d9bf0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.bg-gradient-brand {
+  background: linear-gradient(135deg, #1d9bf0 0%, #4f7dff 55%, #0f7fd0 100%);
+}
+
+/* Primary buttons and links resolve to Flux Rec blue even where an older
+   sheet hardcoded another accent. */
+html[data-flux-ui="x5"] .btn-primary,
+html[data-flux-ui="x5"] button[data-variant="primary"] {
+  background: var(--flux-rec-blue);
+  border-color: var(--flux-rec-blue);
+}
+html[data-flux-ui="x5"] a:hover {
+  color: var(--flux-rec-blue);
+}
+
+/* In-game photos: visibility badges + post-to-feed (Flux Rec #11).
+   Photos are private (owner-only) until posted; public ones go to the feed. */
+.frx-photo {
+  margin: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--flux-line);
+  background: var(--flux-surface);
+}
+.frx-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  aspect-ratio: 1;
+}
+.frx-photo figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.frx-photo-vis {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.frx-photo-vis-public {
+  color: var(--flux-rec-blue);
+  background: var(--flux-rec-blue-soft);
+}
+.frx-photo-vis-private {
+  color: var(--flux-muted);
+  background: var(--flux-surface-2);
+}
+.frx-photo-post-btn,
+.frx-photo-post button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--flux-rec-blue);
+  border: 1px solid var(--flux-rec-blue);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.frx-photo-post-btn:hover,
+.frx-photo-post button:hover:not(:disabled) {
+  background: var(--flux-rec-blue-hover);
+}
+.frx-photo-post button:disabled { opacity: 0.6; cursor: wait; }
+.frx-photo-post {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+.frx-photo-post input {
+  flex: 1;
+  min-width: 140px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--flux-line-strong);
+  background: var(--flux-surface);
+  color: var(--flux-text);
+}
+.frx-photo-post button:last-child {
+  background: transparent;
+  color: var(--flux-muted);
+  border-color: transparent;
+}
+.frx-photo-posted {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--flux-success);
+}
