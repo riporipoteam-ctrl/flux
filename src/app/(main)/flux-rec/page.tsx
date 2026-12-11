@@ -5,11 +5,14 @@ import {
   Camera,
   Flame,
   Gamepad2,
+  Globe,
   Heart,
   Image as ImageIcon,
   Link2,
   Loader2,
+  Lock,
   Play,
+  Send,
   Star,
   Trophy,
   Users,
@@ -17,11 +20,13 @@ import {
 } from "lucide-react";
 import { XHeader, XPage } from "@/components/x/x-ui";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useAuth } from "@/contexts/auth-context";
 import {
   fetchFluxRecRooms,
   fetchLinkedPhotos,
   fetchLinkedRooms,
   formatCompact,
+  postPhotoToFeed,
   type FluxRecPhoto,
   type FluxRecRoom,
 } from "@/data/flux-rec-rooms";
@@ -189,6 +194,7 @@ function SkeletonGrid() {
 }
 
 export default function FluxRecPage() {
+  const { user } = useAuth();
   const [rooms, setRooms] = useState<FluxRecRoom[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<FluxRecRoom | null>(null);
@@ -198,6 +204,31 @@ export default function FluxRecPage() {
   const [myRooms, setMyRooms] = useState<FluxRecRoom[]>([]);
   const [myPhotos, setMyPhotos] = useState<FluxRecPhoto[]>([]);
   const [mineLoading, setMineLoading] = useState(false);
+  // Posting a private photo to the feed: which photo + its text.
+  const [postingId, setPostingId] = useState<string | null>(null);
+  const [postText, setPostText] = useState("");
+  const [postBusy, setPostBusy] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
+
+  const handlePostPhoto = useCallback(async (photo: FluxRecPhoto) => {
+    if (!user?.uid || postBusy) return;
+    setPostBusy(true);
+    setPostError(null);
+    try {
+      await postPhotoToFeed(photo, user.uid, postText);
+      setMyPhotos((prev) =>
+        prev.map((p) =>
+          p.id === photo.id ? { ...p, visibility: "public", postedToFeed: true } : p
+        )
+      );
+      setPostingId(null);
+      setPostText("");
+    } catch {
+      setPostError("Couldn't post that photo — try again in a bit.");
+    } finally {
+      setPostBusy(false);
+    }
+  }, [user?.uid, postBusy, postText]);
 
   useEffect(() => {
     let alive = true;
@@ -346,10 +377,54 @@ export default function FluxRecPage() {
           ) : (
             <div className="frx-photo-grid">
               {myPhotos.map((p) => (
-                <img key={p.id} src={p.url} alt={p.caption || "In-game photo"} loading="lazy" title={p.caption} />
+                <figure key={p.id} className="frx-photo">
+                  <img src={p.url} alt={p.caption || "In-game photo"} loading="lazy" title={p.caption} />
+                  <figcaption>
+                    <span className={`frx-photo-vis frx-photo-vis-${p.visibility}`}>
+                      {p.visibility === "public" ? (
+                        <><Globe className="h-3 w-3" /> Public</>
+                      ) : (
+                        <><Lock className="h-3 w-3" /> Private — only you</>
+                      )}
+                    </span>
+                    {p.visibility === "private" && !p.postedToFeed ? (
+                      postingId === p.id ? (
+                        <span className="frx-photo-post">
+                          <input
+                            value={postText}
+                            onChange={(e) => setPostText(e.target.value)}
+                            placeholder="Say something about this photo…"
+                            aria-label="Post text"
+                          />
+                          <button
+                            type="button"
+                            disabled={postBusy}
+                            onClick={() => void handlePostPhoto(p)}
+                          >
+                            <Send className="h-3.5 w-3.5" /> {postBusy ? "Posting…" : "Post"}
+                          </button>
+                          <button type="button" onClick={() => { setPostingId(null); setPostText(""); }}>
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="frx-photo-post-btn"
+                          onClick={() => { setPostingId(p.id); setPostText(p.caption || ""); setPostError(null); }}
+                        >
+                          <Send className="h-3.5 w-3.5" /> Post to feed
+                        </button>
+                      )
+                    ) : p.postedToFeed ? (
+                      <span className="frx-photo-posted">Posted to feed</span>
+                    ) : null}
+                  </figcaption>
+                </figure>
               ))}
             </div>
           )}
+          {postError ? <p className="frx-empty" role="alert">{postError}</p> : null}
         </section>
       ) : null}
 

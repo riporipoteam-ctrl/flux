@@ -33,6 +33,10 @@ export interface FluxRecPhoto {
   url: string;
   caption: string;
   createdAt?: string | null;
+  /** In-game photos are private (owner-only) until posted to the feed. */
+  visibility: "public" | "private";
+  /** True once this photo has been posted to the Flux feed. */
+  postedToFeed?: boolean;
 }
 
 const ROOMS_API = "https://rooms.ripo-ripoteam.workers.dev";
@@ -115,19 +119,49 @@ export async function fetchLinkedRooms(token: string): Promise<FluxRecRoom[]> {
   return pickList(data, ["rooms", "Rooms", "results", "Results"]).map(toRoom);
 }
 
-/** Photos the linked game account took in game. */
+/** Photos the linked game account took in game. Private until posted. */
 export async function fetchLinkedPhotos(token: string): Promise<FluxRecPhoto[]> {
   const data = await authedGet<unknown>("/fluxsocial/photos", token);
   return pickList(data, ["photos", "Photos", "results", "Results"]).map(
-    (p, i) => ({
-      id: String(p.id ?? p.Id ?? p.photoId ?? `photo-${i}`),
-      url: String(
-        p.url ?? p.Url ?? p.imageUrl ?? p.ImageUrl ?? p.src ?? ""
-      ),
-      caption: String(p.caption ?? p.Caption ?? p.title ?? p.Title ?? ""),
-      createdAt: (p.createdAt ?? p.CreatedAt ?? null) as string | null,
-    })
+    (p, i): FluxRecPhoto => {
+      const rawVis = String(p.visibility ?? p.Visibility ?? "").toLowerCase();
+      const isPublic =
+        rawVis === "public" || p.isPublic === true || p.IsPublic === true;
+      const isPrivate =
+        rawVis === "private" || p.isPrivate === true || p.IsPrivate === true;
+      return {
+        id: String(p.id ?? p.Id ?? p.photoId ?? `photo-${i}`),
+        url: String(
+          p.url ?? p.Url ?? p.imageUrl ?? p.ImageUrl ?? p.src ?? ""
+        ),
+        caption: String(p.caption ?? p.Caption ?? p.title ?? p.Title ?? ""),
+        createdAt: (p.createdAt ?? p.CreatedAt ?? null) as string | null,
+        // Default private: an in-game photo stays owner-only until the
+        // user posts it to the feed (see postPhotoToFeed).
+        visibility: isPublic && !isPrivate ? "public" : "private",
+        postedToFeed: Boolean(p.postedToFeed ?? p.PostedToFeed ?? isPublic),
+      };
+    }
   ).filter((p) => p.url);
+}
+
+/**
+ * Post a private in-game photo to the Flux feed with optional text.
+ * The feed post is the public artifact; the photo is marked public locally
+ * (the game backend persists visibility server-side — see /fluxsocial/photos).
+ * Returns the new post id.
+ */
+export async function postPhotoToFeed(
+  photo: FluxRecPhoto,
+  authorId: string,
+  text: string
+): Promise<string> {
+  const { createPost } = await import("@/services/posts");
+  return createPost({
+    authorId,
+    text: text.trim() || photo.caption || "From Flux Rec",
+    extraMedia: [{ type: "image", url: photo.url }],
+  });
 }
 
 export function formatCompact(n: number): string {

@@ -20,6 +20,7 @@ import "@/styles/flux-x.css";
 import "@/styles/askai-grok.css";
 import "@/styles/flux-platform.css";
 import "@/styles/flux-social-navigation.css";
+import "@/styles/flux-rec-blue.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
