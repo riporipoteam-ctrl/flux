@@ -60,7 +60,9 @@ function mapUser(id: string, data: DocumentData): UserProfile {
     interests: data.interests ?? [],
     isVerified: data.isVerified ?? false,
     verifiedType: data.verifiedType ?? null,
-    isAdmin: owner,
+    // Owner email, or an explicit admin flag granted in Firestore. A linked
+    // developer game account also unlocks admin UI (see useFluxLink).
+    isAdmin: owner || data.isAdmin === true,
     isOwner: owner,
     isPrivate: data.isPrivate ?? false,
     onboardingComplete,

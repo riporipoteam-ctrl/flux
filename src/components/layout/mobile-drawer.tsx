@@ -21,6 +21,7 @@ import {
 import { Logo } from "@/components/shared/logo";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { useAuth } from "@/contexts/auth-context";
+import { useFluxLink } from "@/hooks/use-flux-link";
 import { useTheme } from "@/contexts/theme-context";
 import { fluxDestinations } from "@/lib/flux-navigation";
 import { isNavPathActive, profilePath } from "@/lib/routes";
@@ -36,6 +37,8 @@ export function MobileDrawer({
 }) {
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
+  const linkedGame = useFluxLink();
+  const isAdmin = profile?.isAdmin || linkedGame?.isDeveloper;
   const { resolved, setTheme } = useTheme();
   const [signingOut, setSigningOut] = useState(false);
   const logout = async () => {
@@ -134,7 +137,7 @@ export function MobileDrawer({
                     !["/settings", "/help"].includes(item.href),
                 )
                 .map(renderItem)}
-              {profile?.isAdmin ? (
+              {isAdmin ? (
                 <Link
                   href="/admin"
                   onClick={onClose}

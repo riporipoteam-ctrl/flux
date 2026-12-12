@@ -38,11 +38,14 @@ import {
   clearStoredFluxToken,
   exchangePairingCode,
   getFluxSocialMe,
+  linkWithCredentials,
   readStoredFluxToken,
   storeFluxToken,
+  syncGameAvatarToProfile,
   unlinkFluxSocial,
   type FluxSocialLinkedAccount,
 } from "@/services/fluxrec-pairing";
+import { refreshFluxLink } from "@/hooks/use-flux-link";
 
 function RoomCard({ room, onOpen }: { room: FluxRecRoom; onOpen: () => void }) {
   return (
@@ -122,25 +125,52 @@ function PairDialog({
   open,
   onClose,
   onLinked,
+  defaultUsername,
 }: {
   open: boolean;
   onClose: () => void;
   onLinked: (token: string, account: FluxSocialLinkedAccount) => void;
+  defaultUsername?: string;
 }) {
+  const [mode, setMode] = useState<"credentials" | "code">("credentials");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const submit = async () => {
+  useEffect(() => {
+    if (open && defaultUsername) setUsername((u) => u || defaultUsername);
+  }, [open, defaultUsername]);
+
+  const finish = async (token: string) => {
+    storeFluxToken(token);
+    const me = await getFluxSocialMe(token);
+    onLinked(token, me);
+    setCode("");
+    setPassword("");
+    onClose();
+  };
+
+  const submitCredentials = async () => {
+    setErr(null);
+    setBusy(true);
+    try {
+      const result = await linkWithCredentials(username, password);
+      await finish(result.token);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Linking failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitCode = async () => {
     setErr(null);
     setBusy(true);
     try {
       const result = await exchangePairingCode(code);
-      storeFluxToken(result.token);
-      const me = await getFluxSocialMe(result.token);
-      onLinked(result.token, me);
-      setCode("");
-      onClose();
+      await finish(result.token);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Linking failed.");
     } finally {
@@ -149,33 +179,109 @@ function PairDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) { setCode(""); setErr(null); onClose(); } }}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setCode("");
+          setPassword("");
+          setErr(null);
+          onClose();
+        }
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogTitle>Connect Flux Rec account</DialogTitle>
-        <p className="mt-2 text-[15px] leading-6 text-foreground/80">
-          In Flux Rec, open <strong>Settings → Connect Flux account</strong> and
-          enter the 6-digit code shown there.
-        </p>
-        <div className="frx-code-row">
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            placeholder="••••••"
-            inputMode="numeric"
-            aria-label="6-digit pairing code"
-            onKeyDown={(e) => { if (e.key === "Enter" && code.length === 6 && !busy) void submit(); }}
-          />
-        </div>
-        {err ? <p className="frx-dialog-err">{err}</p> : null}
-        <button
-          type="button"
-          className="frx-play-btn"
-          disabled={code.length !== 6 || busy}
-          onClick={() => void submit()}
-        >
-          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Link2 className="h-5 w-5" />}
-          Link accounts
-        </button>
+        {mode === "credentials" ? (
+          <>
+            <p className="mt-2 text-[15px] leading-6 text-foreground/80">
+              Sign in with your <strong>Flux Rec username and password</strong> —
+              the same ones you use in the game. Your rooms, photos, tokens and
+              profile picture sync straight over.
+            </p>
+            <div className="frx-cred-col">
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Flux Rec username"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label="Flux Rec username"
+              />
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+                type="password"
+                autoComplete="current-password"
+                aria-label="Flux Rec password"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && username.trim() && password && !busy)
+                    void submitCredentials();
+                }}
+              />
+            </div>
+            {err ? <p className="frx-dialog-err">{err}</p> : null}
+            <button
+              type="button"
+              className="frx-play-btn"
+              disabled={!username.trim() || !password || busy}
+              onClick={() => void submitCredentials()}
+            >
+              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Link2 className="h-5 w-5" />}
+              Connect account
+            </button>
+            <button
+              type="button"
+              className="frx-dialog-alt"
+              onClick={() => {
+                setErr(null);
+                setMode("code");
+              }}
+            >
+              Use a pairing code from the game instead
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-[15px] leading-6 text-foreground/80">
+              In Flux Rec, open <strong>Settings → Connect Flux account</strong> and
+              enter the 6-digit code shown there.
+            </p>
+            <div className="frx-code-row">
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="••••••"
+                inputMode="numeric"
+                aria-label="6-digit pairing code"
+                onKeyDown={(e) => { if (e.key === "Enter" && code.length === 6 && !busy) void submitCode(); }}
+              />
+            </div>
+            {err ? <p className="frx-dialog-err">{err}</p> : null}
+            <button
+              type="button"
+              className="frx-play-btn"
+              disabled={code.length !== 6 || busy}
+              onClick={() => void submitCode()}
+            >
+              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Link2 className="h-5 w-5" />}
+              Link accounts
+            </button>
+            <button
+              type="button"
+              className="frx-dialog-alt"
+              onClick={() => {
+                setErr(null);
+                setMode("credentials");
+              }}
+            >
+              Sign in with username and password instead
+            </button>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -198,7 +304,7 @@ function SkeletonGrid() {
 }
 
 export default function FluxRecPage() {
-  const { user } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const [rooms, setRooms] = useState<FluxRecRoom[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<FluxRecRoom | null>(null);
@@ -287,10 +393,22 @@ export default function FluxRecPage() {
     if (token && linked) void loadMine(token);
   }, [token, linked, loadMine]);
 
+  // Profile picture sync: the Flux avatar is exactly the in-game one. Runs
+  // whenever the linked account is known, so outfit changes in game follow.
+  useEffect(() => {
+    if (!user?.uid || !linked?.profileImage) return;
+    void syncGameAvatarToProfile(user.uid, linked.profileImage, profile?.avatarUrl).then(
+      (changed) => {
+        if (changed) void refreshProfile();
+      }
+    );
+  }, [user?.uid, linked?.profileImage, profile?.avatarUrl, refreshProfile]);
+
   const handleLinked = useCallback(
     (t: string, account: FluxSocialLinkedAccount) => {
       setToken(t);
       setLinked(account);
+      refreshFluxLink();
     },
     []
   );
@@ -307,6 +425,7 @@ export default function FluxRecPage() {
     setShop(null);
     setBuyError(null);
     setBuyDone(null);
+    refreshFluxLink();
   }, [token]);
 
   const handleBuy = useCallback(async (item: FluxRecShopItemId) => {
@@ -601,6 +720,7 @@ export default function FluxRecPage() {
         open={pairOpen}
         onClose={() => setPairOpen(false)}
         onLinked={handleLinked}
+        defaultUsername={profile?.username || undefined}
       />
     </XPage>
   );

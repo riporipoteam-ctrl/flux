@@ -190,16 +190,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Sign-in accepts a username OR an email. Firebase Auth is email-based, so a
   // username is resolved to the account's email first (the profile document
   // already carries it for the public profile lookup).
+  //
+  // One account everywhere: when signing in with a username, the same
+  // username + password is tried against the Flux Rec game account. If it
+  // matches, the game account links automatically (no pairing code) and the
+  // Flux profile picture syncs to the in-game one. Best-effort — a mismatch
+  // (different game password) never blocks sign-in; the pairing code on the
+  // Flux Rec page still works.
   const signIn = useCallback(async (identifier: string, password: string) => {
     if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
     const id = identifier.trim();
     let email = id;
+    let fluxProfile: UserProfile | null = null;
     if (!id.includes("@")) {
-      const profile = await getUserByUsername(id).catch(() => null);
-      if (!profile?.email) throw new Error("auth/user-not-found");
-      email = profile.email;
+      fluxProfile = await getUserByUsername(id).catch(() => null);
+      if (!fluxProfile?.email) throw new Error("auth/user-not-found");
+      email = fluxProfile.email;
     }
-    await signInWithEmailAndPassword(auth, email, password);
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    if (!id.includes("@")) {
+      void (async () => {
+        try {
+          const {
+            linkWithCredentials,
+            readStoredFluxToken,
+            storeFluxToken,
+            syncGameAvatarToProfile,
+          } = await import("@/services/fluxrec-pairing");
+          if (readStoredFluxToken()) return;
+          const linked = await linkWithCredentials(id, password);
+          storeFluxToken(linked.token);
+          await syncGameAvatarToProfile(
+            cred.user.uid,
+            linked.profileImage,
+            fluxProfile?.avatarUrl
+          );
+          const { refreshFluxLink } = await import("@/hooks/use-flux-link");
+          refreshFluxLink();
+        } catch {
+          /* game credentials differ — pairing code remains available */
+        }
+      })();
+    }
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, displayName: string) => {

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogOut, MoreHorizontal, Settings } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { useFluxLink } from "@/hooks/use-flux-link";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Logo } from "@/components/shared/logo";
 import { NavIcon, type NavIconName } from "@/components/navigation/nav-icon";
@@ -38,6 +39,8 @@ const primary: { href: string; label: string; icon: NavIconName }[] = [
 export function Sidebar() {
   const pathname = usePathname();
   const { profile, user, signOut } = useAuth();
+  const linkedGame = useFluxLink();
+  const isAdmin = profile?.isAdmin || linkedGame?.isDeveloper;
   const [unread, setUnread] = useState(0);
   const [composeOpen, setComposeOpen] = useState(false);
   useEffect(() => {
@@ -117,7 +120,7 @@ export function Sidebar() {
                   </Link>
                 </DropdownMenuItem>
               ))}
-            {profile?.isAdmin ? (
+            {isAdmin ? (
               <DropdownMenuItem asChild>
                 <Link href="/admin">Admin controls</Link>
               </DropdownMenuItem>
