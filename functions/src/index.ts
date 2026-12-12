@@ -578,3 +578,97 @@ export const fluxRecSignIn = onCall({
     return { email, password: issued, sessionToken: linked.token, account };
   }
 });
+
+/**
+ * Buy a Flux Rec token pack with Flux Coins.
+ *
+ * Debits the caller's Flux Coins in Firestore, then mints a Firebase ID
+ * token whose signed `fluxGrant` claims name the game account, token amount
+ * and idempotency key. The site presents that token to the accounts worker
+ * (POST /fluxsocial/shop/credit-tokens), which verifies Google's signature
+ * and credits the game balance — econ's ledger makes the credit idempotent,
+ * so the site can retry the credit step safely without a second debit.
+ */
+const TOKEN_PACKS: Record<string, { tokens: number; coins: number }> = {
+  tokens1000: { tokens: 1000, coins: 500 },
+  tokens5000: { tokens: 5000, coins: 2000 },
+  tokens15000: { tokens: 15000, coins: 5000 },
+};
+// Public web API key (shipped to every browser in the site config); used to
+// exchange the grant custom token for an ID token server-side.
+const FIREBASE_WEB_API_KEY = "<redacted>";
+
+export const buyTokenPack = onCall({
+  region: "europe-west1",
+  timeoutSeconds: 60,
+}, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in first.");
+  }
+  const packId = String(request.data?.packId || "");
+  const pack = TOKEN_PACKS[packId];
+  if (!pack) {
+    throw new HttpsError("invalid-argument", "Unknown token pack.");
+  }
+  const uid = request.auth.uid;
+  const firestore = getFirestore();
+  const userRef = firestore.collection("users").doc(uid);
+
+  const idempotencyKey = crypto.randomUUID();
+  const { accountId, coinsAfter } = await firestore.runTransaction(async (tx) => {
+    const snap = await tx.get(userRef);
+    const profile = snap.exists ? snap.data() : undefined;
+    const linkedId =
+      typeof profile?.fluxRecAccountId === "number" ? profile.fluxRecAccountId : null;
+    const uidMatch = /^fluxrec:(\d+)$/.exec(uid);
+    const gameAccountId = linkedId ?? (uidMatch ? Number(uidMatch[1]) : null);
+    if (gameAccountId === null) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Sign in with your Flux Rec account first so tokens land in the game."
+      );
+    }
+    const coins = typeof profile?.coins === "number" ? profile.coins : 0;
+    if (coins < pack.coins) {
+      throw new HttpsError(
+        "failed-precondition",
+        `Not enough Flux Coins: this pack costs ${pack.coins}, you have ${coins}.`
+      );
+    }
+    tx.update(userRef, { coins: coins - pack.coins });
+    tx.set(firestore.collection("tokenGrants").doc(idempotencyKey), {
+      uid,
+      accountId: gameAccountId,
+      packId,
+      tokens: pack.tokens,
+      coins: pack.coins,
+      status: "debited",
+      createdAt: Timestamp.now(),
+    });
+    return { accountId: gameAccountId, coinsAfter: coins - pack.coins };
+  });
+
+  const customToken = await getAuth().createCustomToken(uid, {
+    fluxGrant: {
+      accountId,
+      tokens: pack.tokens,
+      packId,
+      idempotencyKey,
+    },
+  });
+  const exchange = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${FIREBASE_WEB_API_KEY}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: customToken, returnSecureToken: true }),
+    }
+  );
+  if (!exchange.ok) {
+    // Coins are debited and the grant is recorded; the site can retry the
+    // purchase flow and support can re-issue from tokenGrants if needed.
+    throw new HttpsError("internal", "Token grant could not be issued. Your coins were debited — contact support with your username.");
+  }
+  const { idToken } = (await exchange.json()) as { idToken: string };
+  return { grantToken: idToken, tokens: pack.tokens, coins: coinsAfter, packId };
+});

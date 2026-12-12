@@ -35,6 +35,7 @@ import {
   type FluxRecShopItemId,
 } from "@/data/flux-rec-rooms";
 import {
+  buyTokenPack,
   clearStoredFluxToken,
   exchangePairingCode,
   getFluxSocialMe,
@@ -42,8 +43,10 @@ import {
   readStoredFluxToken,
   storeFluxToken,
   syncGameAvatarToProfile,
+  TOKEN_PACKS,
   unlinkFluxSocial,
   type FluxSocialLinkedAccount,
+  type TokenPackId,
 } from "@/services/fluxrec-pairing";
 import { refreshFluxLink } from "@/hooks/use-flux-link";
 
@@ -317,6 +320,7 @@ export default function FluxRecPage() {
   // Flux-site shop: Plus and room boosts for game tokens.
   const [shop, setShop] = useState<FluxRecShop | null>(null);
   const [buyBusy, setBuyBusy] = useState<FluxRecShopItemId | null>(null);
+  const [packBusy, setPackBusy] = useState<TokenPackId | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
   const [buyDone, setBuyDone] = useState<string | null>(null);
   // Posting a private photo to the feed: which photo + its text.
@@ -470,6 +474,33 @@ export default function FluxRecPage() {
         : prev
     );
   }, [token, buyBusy, shop]);
+
+  const handleBuyPack = useCallback(async (packId: TokenPackId) => {
+    if (packBusy) return;
+    setPackBusy(packId);
+    setBuyError(null);
+    setBuyDone(null);
+    try {
+      const result = await buyTokenPack(packId);
+      const pack = TOKEN_PACKS.find((p) => p.id === packId);
+      setBuyDone(
+        `${formatCompact(pack?.tokens ?? 0)} tokens added — your game balance is now ${formatCompact(result.tokens)}.`
+      );
+      setShop((prev) => (prev ? { ...prev, tokens: result.tokens } : prev));
+      await refreshProfile();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      setBuyError(
+        message.includes("Not enough Flux Coins")
+          ? message
+          : message.includes("Sign in with your Flux Rec account")
+            ? message
+            : "Couldn't complete that token purchase — try again in a bit."
+      );
+    } finally {
+      setPackBusy(null);
+    }
+  }, [packBusy, refreshProfile]);
 
   const totalVisits = rooms.reduce((n, r) => n + r.visits, 0);
 
@@ -654,6 +685,30 @@ export default function FluxRecPage() {
                               : !afford
                                 ? "Not enough tokens"
                                 : "Buy"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="frx-empty">
+                Need tokens? Trade Flux Coins — you have {formatCompact(profile?.coins ?? 0)}.
+                Tokens land in the game instantly.
+              </p>
+              <div className="frx-shop-grid">
+                {TOKEN_PACKS.map((pack) => {
+                  const afford = (profile?.coins ?? 0) >= pack.coins;
+                  return (
+                    <div key={pack.id} className="frx-shop-card">
+                      <h3>{formatCompact(pack.tokens)} tokens</h3>
+                      <p>Flux Rec tokens for Plus, boosts and the store.</p>
+                      <div className="frx-shop-price">{formatCompact(pack.coins)} Flux Coins</div>
+                      <button
+                        type="button"
+                        className="frx-shop-buy"
+                        disabled={packBusy !== null || !afford}
+                        onClick={() => void handleBuyPack(pack.id)}
+                      >
+                        {packBusy === pack.id ? "Buying…" : afford ? "Buy" : "Not enough coins"}
                       </button>
                     </div>
                   );
