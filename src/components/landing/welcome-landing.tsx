@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 import Link from "next/link";
 
 /**
@@ -93,8 +94,8 @@ const SLIDES = [
     kicker: "The game",
     title: "Welcome to Flux Rec",
     body: "The public Rec Room revival. Hang out in rooms, play games with friends, build your own worlds with the Maker Pen and earn tokens as you play.",
-    image: "/game-thumbs/FluxRecPoster.png",
-    imageAlt: "Flux Rec poster",
+    image: FLUXREC_MARK_DATA_URL,
+    imageAlt: "Flux Rec logo",
     features: [
       "Rooms, games and hangouts with friends",
       "Create your own rooms and inventions",

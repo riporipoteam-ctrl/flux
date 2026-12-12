@@ -1,7 +1,7 @@
 "use client";
 
 import { SafeImg } from "@/components/shared/safe-img";
-import { FluxMark } from "@/components/shared/logo";
+import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 import { MediaLightbox } from "@/components/posts/media-lightbox";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -529,7 +529,7 @@ export default function FluxRecPage() {
       {/* Hero — real Flux Rec logo */}
       <section className="frx-hero">
         <div className="frx-hero-logo" role="img" aria-label="Flux Rec">
-          <FluxMark size={92} />
+          <img src={FLUXREC_MARK_DATA_URL} width={92} height={92} alt="Flux Rec" />
         </div>
         <div className="frx-hero-text">
           <p className="frx-hero-kicker">The public Rec Room revival</p>
