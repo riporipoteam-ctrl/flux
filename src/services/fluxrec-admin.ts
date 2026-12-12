@@ -61,3 +61,38 @@ export const listGameBans = () => adminCall<{ bans: unknown[] }>("/api/admin/v1/
 
 export const listOnlinePlayers = () =>
   adminCall<{ players: unknown[] }>("/api/admin/v1/players/online");
+
+export interface LoadingScreen {
+  id: string;
+  title: string;
+  description: string;
+  imageName: string;
+  imageUrl: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export const listLoadingScreens = () =>
+  adminCall<{ screens: LoadingScreen[] }>("/api/admin/v1/loading-screens/list");
+
+export async function publishLoadingScreen(title: string, description: string, image: File) {
+  const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+  const form = new FormData();
+  form.set("title", title);
+  form.set("description", description);
+  form.set("image", image);
+  const res = await fetch(`${API_BASE}/api/admin/v1/loading-screens/create`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(data.error || `Publish failed (${res.status})`);
+  return data;
+}
+
+export const deleteLoadingScreen = (id: string) =>
+  adminCall("/api/admin/v1/loading-screens/delete", { id });
+
+export const toggleLoadingScreen = (id: string, active: boolean) =>
+  adminCall("/api/admin/v1/loading-screens/toggle", { id, active });

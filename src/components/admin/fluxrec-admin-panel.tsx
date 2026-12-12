@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Ban, Coins, Crown, Gamepad2, Loader2, Rocket, Search, UserCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Ban, Coins, Crown, Gamepad2, ImagePlus, Loader2, Rocket, Search, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +10,13 @@ import {
   grantGameTokens,
   grantRoomBoosts,
   liftGameBan,
+  deleteLoadingScreen,
+  listLoadingScreens,
+  publishLoadingScreen,
   searchGamePlayers,
   setGamePlus,
+  toggleLoadingScreen,
+  type LoadingScreen,
   type GamePlayer,
 } from "@/services/fluxrec-admin";
 
@@ -173,6 +178,104 @@ export default function FluxRecAdminPanel() {
       ) : (
         <p className="fluxrec-admin-empty">Search a player to grant tokens, boosts, Plus — or ban them.</p>
       )}
+
+      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
+        <span className="fluxrec-admin-icon"><ImagePlus className="h-6 w-6" /></span>
+        <div>
+          <h2>Loading screens</h2>
+          <p>Publish promo screens shown while players switch rooms. Publish as many as you want — active screens rotate in-game.</p>
+        </div>
+      </div>
+      <LoadingScreensManager />
     </section>
+  );
+}
+
+
+function LoadingScreensManager() {
+  const [screens, setScreens] = useState<LoadingScreen[]>([]);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+
+  const load = async () => {
+    try {
+      const data = await listLoadingScreens();
+      setScreens(data.screens ?? []);
+    } catch {
+      /* panel still usable for publishing */
+    }
+  };
+  useEffect(() => { void load(); }, []);
+
+  const pick = (file: File | null) => {
+    setImage(file);
+    setPreview(file ? URL.createObjectURL(file) : null);
+  };
+
+  const publish = async () => {
+    if (!title.trim() || !image) return;
+    setWorking(true);
+    try {
+      await publishLoadingScreen(title.trim(), description.trim(), image);
+      toast.success("Loading screen published — it will rotate in-game");
+      setTitle(""); setDescription(""); pick(null);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Publish failed");
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="fluxrec-admin-grid">
+        <article>
+          <h3><ImagePlus className="h-5 w-5" /> New loading screen</h3>
+          <p>Title and short description appear over the image while rooms load.</p>
+          <div style={{ display: "grid", gap: 10 }}>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" maxLength={120} className="h-11 rounded-2xl" />
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short description" maxLength={240} className="h-11 rounded-2xl" />
+            <Input type="file" accept="image/png,image/jpeg" className="h-11 rounded-2xl"
+              onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="Loading screen preview" style={{ width: "100%", borderRadius: 16 }} />
+            ) : null}
+            <Button disabled={working || !title.trim() || !image} className="rounded-full font-black" onClick={() => void publish()}>
+              {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+              Publish loading screen
+            </Button>
+          </div>
+        </article>
+        {screens.map((s) => (
+          <article key={s.id}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.imageUrl} alt={s.title} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
+            <h3>{s.title}</h3>
+            <p>{s.description || "—"} · {s.active ? "Active (rotating)" : "Paused"}</p>
+            <div className="fluxrec-admin-row">
+              <Button variant="outline" className="rounded-full" disabled={working}
+                onClick={() => void toggleLoadingScreen(s.id, !s.active).then(load)}>
+                {s.active ? "Pause" : "Activate"}
+              </Button>
+              <Button variant="destructive" className="rounded-full" disabled={working}
+                onClick={() => {
+                  if (window.confirm(`Delete loading screen "${s.title}"?`))
+                    void deleteLoadingScreen(s.id).then(load);
+                }}>
+                <Trash2 className="h-4 w-4" /> Delete
+              </Button>
+            </div>
+          </article>
+        ))}
+      </div>
+      {screens.length === 0 ? (
+        <p className="fluxrec-admin-empty">No loading screens published yet.</p>
+      ) : null}
+    </div>
   );
 }
