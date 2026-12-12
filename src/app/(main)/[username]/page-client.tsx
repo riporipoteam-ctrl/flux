@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { getUserByUsername } from "@/services/users";
 import {
+  fetchGameTokens,
   fetchLinkedPhotos,
   fetchPublicPhotos,
   setPhotoVisibility,
@@ -88,6 +89,22 @@ export default function ProfilePage(
   );
   const [listUsers, setListUsers] = useState<UserProfile[]>([]);
   const [bannerView, setBannerView] = useState(false);
+  const [gameTokens, setGameTokens] = useState<number | null>(null);
+
+  useEffect(() => {
+    const accountId = profile?.fluxRecAccountId;
+    if (!accountId) {
+      setGameTokens(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchGameTokens(accountId).then((tokens) => {
+      if (!cancelled) setGameTokens(tokens);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.fluxRecAccountId]);
 
   // Reset to a clean state when navigating between profiles so stale data
   // never renders as the new profile while it loads.
@@ -410,6 +427,11 @@ export default function ProfilePage(
           <button type="button" onClick={() => openList("followers")}>
             <b>{formatCount(profile.followersCount)}</b> <span className="lbl">Followers</span>
           </button>
+          {gameTokens !== null ? (
+            <span>
+              <b>{formatCount(gameTokens)}</b> <span className="lbl">Flux Rec tokens</span>
+            </span>
+          ) : null}
         </div>
 
         {profile.mood ? (() => {
