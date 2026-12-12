@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Flux</title>
+<script>
+// GitHub Pages serves this for unknown paths. Map share/profile URLs onto
+// the static-export-safe query routes, then bounce everything else home.
+(function () {
+  var path = window.location.pathname.replace(/\/+$/, "");
+  var photo = path.match(/^\/photo\/(\d+)$/);
+  if (photo) { window.location.replace("/photo/?id=" + photo[1]); return; }
+  var seg = path.split("/").filter(Boolean);
+  if (seg.length === 1 && /^[A-Za-z0-9_.-]+$/.test(seg[0])) {
+    window.location.replace("/profile/?username=" + encodeURIComponent(seg[0]));
+    return;
+  }
+  window.location.replace("/");
+})();
+</script></head><body></body></html>
