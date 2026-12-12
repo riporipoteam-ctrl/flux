@@ -9,7 +9,8 @@ export type NavIconName =
   | "communities"
   | "more"
   | "menu"
-  | "create";
+  | "create"
+  | "game";
 export function NavIcon({
   name,
   active = false,
@@ -95,6 +96,17 @@ export function NavIcon({
         </>
       ) : null}
       {name === "create" ? <path d="M12 4v16M4 12h16" /> : null}
+      {name === "game" ? (
+        <>
+          <path
+            fill={solid}
+            d="M7.5 6h9A5.5 5.5 0 0 1 22 11.5c0 3-2.2 5.5-4.9 5.5-1.5 0-2.6-.7-3.6-1.7H10.5c-1 1-2.1 1.7-3.6 1.7C4.2 17 2 14.5 2 11.5A5.5 5.5 0 0 1 7.5 6z"
+          />
+          <path d="M7 10v4M5 12h4" stroke={active ? "var(--p-surface)" : "currentColor"} />
+          <circle cx="16" cy="10.5" r=".9" fill={active ? "var(--p-surface)" : "currentColor"} stroke="none" />
+          <circle cx="18.5" cy="13" r=".9" fill={active ? "var(--p-surface)" : "currentColor"} stroke="none" />
+        </>
+      ) : null}
     </svg>
   );
 }

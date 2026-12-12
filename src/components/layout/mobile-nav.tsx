@@ -37,6 +37,7 @@ export function MobileNav() {
   >(
     () => [
       { href: "/home", icon: "home", label: "Home" },
+      { href: "/flux-rec", icon: "game", label: "Flux Rec" },
       { href: "/explore", icon: "explore", label: "Explore" },
       {
         href: "/notifications",

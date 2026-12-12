@@ -22,6 +22,7 @@ import "@/styles/flux-platform.css";
 import "@/styles/flux-social-navigation.css";
 import "@/styles/flux-rec-blue.css";
 import "@/styles/flux-v14-redesign.css";
+import "@/styles/flux-v15-redesign.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
@@ -93,9 +94,15 @@ export default function RootLayout({
     >
       <head>
         <meta name="flux-compat-ui" content="x5" data-flux-ui="x5" />
+        <link rel="preconnect" href="https://img.ripo-ripoteam.workers.dev" />
+        <link rel="preconnect" href="https://accounts.ripo-ripoteam.workers.dev" />
+        <link rel="preconnect" href="https://firestore.googleapis.com" />
+        <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
+        <link rel="dns-prefetch" href="https://api.ripo-ripoteam.workers.dev" />
+        <link rel="dns-prefetch" href="https://rooms.ripo-ripoteam.workers.dev" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("flux-theme-v2");var a=localStorage.getItem("flux-accent-v1");var r=document.documentElement;if(!t){t="light";try{localStorage.setItem("flux-theme-v2","light")}catch(e){}}if(t==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="light"||t==="dim"||t==="dark"){r.classList.remove("light","dim","dark");r.classList.add(t);r.style.colorScheme=t==="light"?"light":"dark"}if(a){r.dataset.accent=a}}catch(e){}})()`,
+            __html: `(function(){try{var t=localStorage.getItem("flux-theme-v2");var a=localStorage.getItem("flux-accent-v1");var r=document.documentElement;if(!t){t="dark";try{localStorage.setItem("flux-theme-v2","dark")}catch(e){}}if(t==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="light"||t==="dim"||t==="dark"){r.classList.remove("light","dim","dark");r.classList.add(t);r.style.colorScheme=t==="light"?"light":"dark"}if(a){r.dataset.accent=a}}catch(e){}})()`,
           }}
         />
       </head>
