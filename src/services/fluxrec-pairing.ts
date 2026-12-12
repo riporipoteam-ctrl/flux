@@ -26,6 +26,8 @@ export interface FluxSocialLinkedAccount {
   username: string;
   displayName: string;
   profileImage?: string | null;
+  isDeveloper?: boolean;
+  isModerator?: boolean;
   privacy: FluxSocialPrivacy;
 }
 
@@ -34,6 +36,7 @@ export interface FluxSocialExchangeResult {
   accountId: number;
   username: string;
   displayName: string;
+  profileImage?: string | null;
   linkedAt: string;
 }
 
@@ -64,10 +67,14 @@ export const FLUX_TOKEN_STORAGE_KEY = "fluxrec.link.token";
 const LEGACY_CODE_STORAGE_KEY = "fluxrec.linked";
 
 /** Accounts worker base URL, e.g. https://accounts.fluxrec.net — no trailing slash. */
+const DEFAULT_FLUXREC_API = "https://accounts.ripo-ripoteam.workers.dev";
+
 export function getFluxRecApiBase(): string | null {
   const raw = process.env.NEXT_PUBLIC_FLUXREC_API?.trim();
-  if (!raw) return null;
-  return raw.replace(/\/+$/, "");
+  // The env var was never set in the Netlify/Pages builds, which silently
+  // disabled pairing, the shop, photos and rooms on the live site. Default to
+  // the production accounts worker so the integration works out of the box.
+  return (raw || DEFAULT_FLUXREC_API).replace(/\/+$/, "");
 }
 
 function requireBase(): string {
@@ -81,7 +88,26 @@ function requireBase(): string {
   return base;
 }
 
-function mapHttpError(status: number, context: "exchange" | "session"): FluxPairingError {
+function mapHttpError(
+  status: number,
+  context: "exchange" | "session" | "credentials"
+): FluxPairingError {
+  if (context === "credentials") {
+    if (status === 401) {
+      return new FluxPairingError(
+        "unauthorized",
+        "That username or password doesn't match a Flux Rec account.",
+        status
+      );
+    }
+    if (status === 429) {
+      return new FluxPairingError(
+        "throttled",
+        "Too many attempts — wait a minute and try again.",
+        status
+      );
+    }
+  }
   if (context === "exchange") {
     if (status === 400) {
       return new FluxPairingError(
@@ -117,7 +143,12 @@ function mapHttpError(status: number, context: "exchange" | "session"): FluxPair
 
 async function request<T>(
   path: string,
-  opts: { method?: string; token?: string; body?: unknown; context: "exchange" | "session" }
+  opts: {
+    method?: string;
+    token?: string;
+    body?: unknown;
+    context: "exchange" | "session" | "credentials";
+  }
 ): Promise<T> {
   const base = requireBase();
   let res: Response;
@@ -159,12 +190,59 @@ export async function exchangePairingCode(code: string): Promise<FluxSocialExcha
   });
 }
 
+/**
+ * Link with the Flux Rec username + password — the same credentials used to
+ * sign in to the game (and to Flux Social), so no pairing code is needed.
+ * The password is verified server-side against the game account and never
+ * stored. Returns the website session token, like the code exchange.
+ */
+export async function linkWithCredentials(
+  username: string,
+  password: string
+): Promise<FluxSocialExchangeResult> {
+  return request<FluxSocialExchangeResult>("/fluxsocial/link-credentials", {
+    method: "POST",
+    body: { username: username.trim(), password },
+    context: "credentials",
+  });
+}
+
 /** Validate the stored session token — call on page load. */
 export async function getFluxSocialMe(token: string): Promise<FluxSocialLinkedAccount> {
   return request<FluxSocialLinkedAccount>("/fluxsocial/me", {
     token,
     context: "session",
   });
+}
+
+const IMG_API = "https://img.ripo-ripoteam.workers.dev";
+
+/** Full URL for a game profile image value (object key or already a URL). */
+export function gameAvatarUrl(profileImage?: string | null): string | null {
+  const value = profileImage?.trim();
+  if (!value) return null;
+  return value.startsWith("http") ? value : `${IMG_API}/${value}`;
+}
+
+/**
+ * Make the Flux profile picture exactly the in-game one. The game is the
+ * source of truth: whenever the linked account's profile image differs from
+ * the Flux avatar, overwrite it. Best-effort — never blocks linking.
+ */
+export async function syncGameAvatarToProfile(
+  uid: string,
+  profileImage?: string | null,
+  currentAvatarUrl?: string | null
+): Promise<boolean> {
+  const url = gameAvatarUrl(profileImage);
+  if (!uid || !url || url === currentAvatarUrl) return false;
+  try {
+    const { updateUserProfile } = await import("@/services/users");
+    await updateUserProfile(uid, { avatarUrl: url });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Lightweight link status (accepts either game JWT or website token). */

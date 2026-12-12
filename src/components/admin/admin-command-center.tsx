@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
+import { useFluxLink } from "@/hooks/use-flux-link";
 import {
   adjustCoins,
   adminDeleteAccount,
@@ -70,6 +71,8 @@ type AdminTab = "overview" | "users" | "reports" | "content" | "logs";
 
 export default function AdminCommandCenter() {
   const { user, profile } = useAuth();
+  const linkedGame = useFluxLink();
+  const isAdmin = profile?.isAdmin || linkedGame?.isDeveloper;
   const [tab, setTab] = useState<AdminTab>("overview");
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -127,7 +130,7 @@ export default function AdminCommandCenter() {
     }
   };
 
-  if (!profile?.isAdmin || !user) {
+  if (!isAdmin || !user) {
     return <main className="grid min-h-screen place-items-center bg-[#f5f6f8] p-6 text-center dark:bg-black"><div><span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-red-500/10 text-red-600"><Shield className="h-8 w-8" /></span><h1 className="mt-5 text-3xl font-black tracking-tight">Owner access required</h1><p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">The command center is locked to the Ripo Team owner account.</p></div></main>;
   }
 

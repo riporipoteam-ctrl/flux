@@ -222,3 +222,28 @@ html[data-flux-ui="x5"] a:hover {
 .flux-brand-mark img {
   filter: hue-rotate(36deg) saturate(1.05) brightness(1.3);
 }
+
+/* Connect dialog: username + password form (pairing code is the alternative). */
+.frx-cred-col { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+.frx-cred-col input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--xx-border, rgba(0, 0, 0, 0.15));
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.frx-cred-col input:focus { border-color: var(--flux-rec-blue); }
+.frx-dialog-alt {
+  display: block;
+  margin: 12px auto 0;
+  background: none;
+  border: none;
+  color: var(--flux-rec-blue);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.frx-dialog-alt:hover { text-decoration: underline; }
