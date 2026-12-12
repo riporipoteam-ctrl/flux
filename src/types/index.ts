@@ -92,6 +92,8 @@ export interface UserProfile {
   accountType: AccountType;
   businessName?: string | null;
   coins: number;
+  /** Linked Flux Rec game account id, when signed in with the game account. */
+  fluxRecAccountId?: number | null;
   planTier: FluxPlanTier;
   planExpiresAt: Timestamp | Date | null;
   askAIUsage: AskAIUsage;

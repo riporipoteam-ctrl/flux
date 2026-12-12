@@ -124,9 +124,7 @@ export async function fetchLinkedRooms(token: string): Promise<FluxRecRoom[]> {
   return pickList(data, ["rooms", "Rooms", "results", "Results"]).map(toRoom);
 }
 
-/** Photos the linked game account took in game. Private until posted. */
-export async function fetchLinkedPhotos(token: string): Promise<FluxRecPhoto[]> {
-  const data = await authedGet<unknown>("/fluxsocial/photos", token);
+function toPhotos(data: unknown): FluxRecPhoto[] {
   return pickList(data, ["photos", "Photos", "results", "Results"]).map(
     (p, i): FluxRecPhoto => {
       const rawVis = String(p.visibility ?? p.Visibility ?? "").toLowerCase();
@@ -150,6 +148,24 @@ export async function fetchLinkedPhotos(token: string): Promise<FluxRecPhoto[]> 
       };
     }
   ).filter((p) => p.url);
+}
+
+/** Photos the linked game account took in game. Private until posted. */
+export async function fetchLinkedPhotos(token: string): Promise<FluxRecPhoto[]> {
+  return toPhotos(await authedGet<unknown>("/fluxsocial/photos", token));
+}
+
+/** A game account's public in-game photos (profile Photos tab). */
+export async function fetchPublicPhotos(accountId: number): Promise<FluxRecPhoto[]> {
+  const base = getFluxRecApiBase();
+  if (!base) return [];
+  try {
+    const res = await fetch(`${base}/fluxsocial/photos/public/${accountId}`);
+    if (!res.ok) return [];
+    return toPhotos(await res.json());
+  } catch {
+    return [];
+  }
 }
 
 /**
