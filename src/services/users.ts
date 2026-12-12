@@ -69,6 +69,7 @@ function mapUser(id: string, data: DocumentData): UserProfile {
     accountType: data.accountType === "business" ? "business" : "personal",
     businessName: data.businessName ?? null,
     coins: data.coins ?? 0,
+    fluxRecAccountId: typeof data.fluxRecAccountId === "number" ? data.fluxRecAccountId : null,
     planTier,
     planExpiresAt: data.planExpiresAt ?? null,
     askAIUsage: {

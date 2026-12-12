@@ -17,6 +17,13 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { getUserByUsername } from "@/services/users";
+import {
+  fetchLinkedPhotos,
+  fetchPublicPhotos,
+  setPhotoVisibility,
+  type FluxRecPhoto,
+} from "@/data/flux-rec-rooms";
+import { readStoredFluxToken } from "@/services/fluxrec-pairing";
 import { getUserPosts } from "@/services/posts";
 import {
   followUser,
@@ -458,6 +465,7 @@ export default function ProfilePage(
               visibility={photoVisibility}
               onVisibilityChange={setPhotoVisibility}
               isOwn={isOwn}
+              accountId={profile.fluxRecAccountId ?? null}
             />
           ) : posts.length === 0 ? (
             <TabEmpty tab={tab} username={profile.username} isOwn={isOwn} />
@@ -571,11 +579,50 @@ function PhotosPanel({
   visibility,
   onVisibilityChange,
   isOwn,
+  accountId,
 }: {
   visibility: "public" | "private";
   onVisibilityChange: (v: "public" | "private") => void;
   isOwn: boolean;
+  accountId: number | null;
 }) {
+  const [photos, setPhotos] = useState<FluxRecPhoto[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const load = async () => {
+      const token = isOwn ? readStoredFluxToken() : null;
+      const list = token
+        ? await fetchLinkedPhotos(token)
+        : accountId
+          ? await fetchPublicPhotos(accountId)
+          : [];
+      if (!cancelled) {
+        setPhotos(list);
+        setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwn, accountId]);
+
+  const shown = photos.filter((p) => p.visibility === visibility);
+
+  const toggle = async (photo: FluxRecPhoto) => {
+    const token = readStoredFluxToken();
+    if (!token) return;
+    const next = photo.visibility === "public" ? "private" : "public";
+    if (await setPhotoVisibility(token, photo.id, next)) {
+      setPhotos((prev) =>
+        prev.map((p) => (p.id === photo.id ? { ...p, visibility: next } : p))
+      );
+    }
+  };
+
   return (
     <div style={{ padding: "16px" }}>
       <div
@@ -616,18 +663,58 @@ function PhotosPanel({
           Private
         </button>
       </div>
-      <div className="xxempty" style={{ padding: "32px 16px" }}>
-        <h3 style={{ fontSize: 24 }}>{visibility === "public" ? "No public photos yet" : "No private photos yet"}</h3>
-        <p>
-          {visibility === "public"
-            ? isOwn
-              ? "Photos marked Public in Flux Rec will appear here for everyone to see."
-              : "Public Flux Rec photos will appear here."
-            : isOwn
-              ? "Only you can see these. Snap a photo in Flux Rec and mark it Private."
-              : "Private photos are only visible to the account owner."}
-        </p>
-      </div>
+      {loading ? (
+        <p style={{ color: "var(--xx-gray)" }}>Loading photos…</p>
+      ) : shown.length > 0 ? (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
+            gap: 8,
+          }}
+        >
+          {shown.map((photo) => (
+            <figure key={photo.id} style={{ margin: 0 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={photo.url}
+                alt={photo.caption || "Flux Rec photo"}
+                loading="lazy"
+                style={{
+                  width: "100%",
+                  aspectRatio: "4 / 3",
+                  objectFit: "cover",
+                  borderRadius: 12,
+                  display: "block",
+                }}
+              />
+              {isOwn ? (
+                <button
+                  type="button"
+                  onClick={() => void toggle(photo)}
+                  className="mt-1 text-xs font-bold"
+                  style={{ color: "var(--xx-gray)" }}
+                >
+                  {photo.visibility === "public" ? "Make private" : "Make public"}
+                </button>
+              ) : null}
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <div className="xxempty" style={{ padding: "32px 16px" }}>
+          <h3 style={{ fontSize: 24 }}>{visibility === "public" ? "No public photos yet" : "No private photos yet"}</h3>
+          <p>
+            {visibility === "public"
+              ? isOwn
+                ? "Photos marked Public in Flux Rec will appear here for everyone to see."
+                : "Public Flux Rec photos will appear here."
+              : isOwn
+                ? "Only you can see these. Snap a photo in Flux Rec and mark it Private."
+                : "Private photos are only visible to the account owner."}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
