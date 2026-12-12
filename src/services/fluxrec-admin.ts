@@ -70,17 +70,34 @@ export interface LoadingScreen {
   imageUrl: string;
   active: boolean;
   createdAt: string;
+  /** ISO instant the screen stops rotating; null = permanent. */
+  expiresAt: string | null;
+  expired: boolean;
+  remainingMs: number | null;
 }
+
+export type LoadingScreenDuration = "1h" | "1d" | "7d" | "30d" | "permanent" | "custom";
 
 export const listLoadingScreens = () =>
   adminCall<{ screens: LoadingScreen[] }>("/api/admin/v1/loading-screens/list");
 
-export async function publishLoadingScreen(title: string, description: string, image: File) {
+export async function publishLoadingScreen(
+  title: string,
+  description: string,
+  image: File,
+  duration: LoadingScreenDuration = "permanent",
+  custom?: { months: number; days: number }
+) {
   const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
   const form = new FormData();
   form.set("title", title);
   form.set("description", description);
   form.set("image", image);
+  form.set("duration", duration);
+  if (duration === "custom") {
+    form.set("custom_months", String(custom?.months ?? 0));
+    form.set("custom_days", String(custom?.days ?? 0));
+  }
   const res = await fetch(`${API_BASE}/api/admin/v1/loading-screens/create`, {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -96,3 +113,14 @@ export const deleteLoadingScreen = (id: string) =>
 
 export const toggleLoadingScreen = (id: string, active: boolean) =>
   adminCall("/api/admin/v1/loading-screens/toggle", { id, active });
+
+export interface BanAppeal {
+  id: number;
+  username: string;
+  code: string | null;
+  message: string;
+  created_at: string;
+}
+
+export const listBanAppeals = () =>
+  adminCall<{ appeals: BanAppeal[] }>("/api/admin/v1/ban-appeals/list");

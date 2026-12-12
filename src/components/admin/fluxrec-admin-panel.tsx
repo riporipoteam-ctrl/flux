@@ -10,6 +10,8 @@ import {
   grantGameTokens,
   grantRoomBoosts,
   liftGameBan,
+  listBanAppeals,
+  type BanAppeal,
   deleteLoadingScreen,
   listLoadingScreens,
   publishLoadingScreen,
@@ -17,8 +19,31 @@ import {
   setGamePlus,
   toggleLoadingScreen,
   type LoadingScreen,
+  type LoadingScreenDuration,
   type GamePlayer,
 } from "@/services/fluxrec-admin";
+
+const SCREEN_DURATIONS: Array<{ label: string; value: LoadingScreenDuration }> = [
+  { label: "1 hour", value: "1h" },
+  { label: "1 day", value: "1d" },
+  { label: "7 days", value: "7d" },
+  { label: "30 days", value: "30d" },
+  { label: "Permanent", value: "permanent" },
+  { label: "Custom", value: "custom" },
+];
+
+function expiryLabel(s: LoadingScreen): string {
+  if (!s.expiresAt) return "Permanent";
+  const remaining = s.remainingMs ?? Date.parse(s.expiresAt) - Date.now();
+  if (s.expired || remaining <= 0) return "Expired";
+  const minutes = Math.round(remaining / 60000);
+  if (minutes < 60) return `Expires in ${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `Expires in ${hours}h`;
+  const days = Math.round(hours / 24);
+  if (days < 60) return `Expires in ${days} days`;
+  return `Expires in ${Math.round(days / 30)} months`;
+}
 
 const BAN_DURATIONS: Array<{ label: string; minutes: number }> = [
   { label: "1 hour", minutes: 60 },
@@ -187,6 +212,15 @@ export default function FluxRecAdminPanel() {
         </div>
       </div>
       <LoadingScreensManager />
+
+      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
+        <span className="fluxrec-admin-icon"><Ban className="h-6 w-6" /></span>
+        <div>
+          <h2>Ban appeals</h2>
+          <p>Appeals submitted at flux.sitey.my/appeal. Search the player above and hit Lift ban to approve — it takes effect in-game immediately.</p>
+        </div>
+      </div>
+      <BanAppealsList />
     </section>
   );
 }
@@ -198,6 +232,9 @@ function LoadingScreensManager() {
   const [description, setDescription] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [duration, setDuration] = useState<LoadingScreenDuration>("permanent");
+  const [customMonths, setCustomMonths] = useState("1");
+  const [customDays, setCustomDays] = useState("0");
   const [working, setWorking] = useState(false);
 
   const load = async () => {
@@ -219,7 +256,10 @@ function LoadingScreensManager() {
     if (!title.trim() || !image) return;
     setWorking(true);
     try {
-      await publishLoadingScreen(title.trim(), description.trim(), image);
+      await publishLoadingScreen(title.trim(), description.trim(), image, duration, {
+        months: Number(customMonths) || 0,
+        days: Number(customDays) || 0,
+      });
       toast.success("Loading screen published — it will rotate in-game");
       setTitle(""); setDescription(""); pick(null);
       await load();
@@ -241,11 +281,34 @@ function LoadingScreensManager() {
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short description" maxLength={240} className="h-11 rounded-2xl" />
             <Input type="file" accept="image/png,image/jpeg" className="h-11 rounded-2xl"
               onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+            <p style={{ margin: 0 }}>How long should this screen stay up?</p>
+            <div className="fluxrec-admin-durations" style={{ margin: 0 }}>
+              {SCREEN_DURATIONS.map((d) => (
+                <button key={d.value} type="button"
+                  className={duration === d.value ? "is-selected" : ""}
+                  style={duration === d.value ? { background: "#1d9bf0", borderColor: "#1d9bf0", color: "#fff" } : undefined}
+                  onClick={() => setDuration(d.value)}>{d.label}</button>
+              ))}
+            </div>
+            {duration === "custom" ? (
+              <div className="fluxrec-admin-row">
+                <label style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>
+                  Months
+                  <Input type="number" min={0} max={120} value={customMonths}
+                    onChange={(e) => setCustomMonths(e.target.value)} className="h-11 rounded-full" />
+                </label>
+                <label style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>
+                  Days
+                  <Input type="number" min={0} max={3650} value={customDays}
+                    onChange={(e) => setCustomDays(e.target.value)} className="h-11 rounded-full" />
+                </label>
+              </div>
+            ) : null}
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="Loading screen preview" style={{ width: "100%", borderRadius: 16 }} />
             ) : null}
-            <Button disabled={working || !title.trim() || !image} className="rounded-full font-black" onClick={() => void publish()}>
+            <Button disabled={working || !title.trim() || !image || (duration === "custom" && (Number(customMonths) || 0) + (Number(customDays) || 0) === 0)} className="rounded-full font-black" onClick={() => void publish()}>
               {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
               Publish loading screen
             </Button>
@@ -256,7 +319,7 @@ function LoadingScreensManager() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={s.imageUrl} alt={s.title} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
             <h3>{s.title}</h3>
-            <p>{s.description || "—"} · {s.active ? "Active (rotating)" : "Paused"}</p>
+            <p>{s.description || "—"} · {s.active ? "Active (rotating)" : "Paused"} · {expiryLabel(s)}</p>
             <div className="fluxrec-admin-row">
               <Button variant="outline" className="rounded-full" disabled={working}
                 onClick={() => void toggleLoadingScreen(s.id, !s.active).then(load)}>
@@ -276,6 +339,27 @@ function LoadingScreensManager() {
       {screens.length === 0 ? (
         <p className="fluxrec-admin-empty">No loading screens published yet.</p>
       ) : null}
+    </div>
+  );
+}
+
+
+function BanAppealsList() {
+  const [appeals, setAppeals] = useState<BanAppeal[]>([]);
+  useEffect(() => {
+    listBanAppeals()
+      .then((d) => setAppeals(d.appeals ?? []))
+      .catch(() => undefined);
+  }, []);
+  if (!appeals.length) return <p className="fluxrec-admin-empty">No ban appeals yet.</p>;
+  return (
+    <div className="fluxrec-admin-results">
+      {appeals.map((a) => (
+        <div key={a.id} style={{ padding: "14px 18px", borderRadius: 18, border: "1px solid rgba(127,127,127,.25)" }}>
+          <strong>@{a.username}</strong> <span>{a.code ?? ""} · {new Date(a.created_at).toLocaleString()}</span>
+          <p style={{ margin: "6px 0 0" }}>{a.message}</p>
+        </div>
+      ))}
     </div>
   );
 }
