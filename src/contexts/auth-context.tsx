@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   onAuthStateChanged,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
@@ -187,51 +188,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user]);
 
-  // Sign-in accepts a username OR an email. Firebase Auth is email-based, so a
-  // username is resolved to the account's email first (the profile document
-  // already carries it for the public profile lookup).
+  // Sign-in accepts a username OR an email.
   //
-  // One account everywhere: when signing in with a username, the same
-  // username + password is tried against the Flux Rec game account. If it
-  // matches, the game account links automatically (no pairing code) and the
-  // Flux profile picture syncs to the in-game one. Best-effort — a mismatch
-  // (different game password) never blocks sign-in; the pairing code on the
-  // Flux Rec page still works.
+  // A username is your Flux Rec account: the game username + password sign
+  // you straight in, fully synced (profile picture, rooms, photos, shop) —
+  // no separate Flux account and no connect step. Only if the game
+  // credentials don't match do we fall back to a Flux-native account with
+  // that username (resolved to its email for Firebase Auth).
   const signIn = useCallback(async (identifier: string, password: string) => {
     if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
     const id = identifier.trim();
-    let email = id;
-    let fluxProfile: UserProfile | null = null;
+
     if (!id.includes("@")) {
-      fluxProfile = await getUserByUsername(id).catch(() => null);
-      if (!fluxProfile?.email) throw new Error("auth/user-not-found");
-      email = fluxProfile.email;
-    }
-    const cred = await signInWithEmailAndPassword(auth, email, password);
-    if (!id.includes("@")) {
-      void (async () => {
-        try {
-          const {
-            linkWithCredentials,
-            readStoredFluxToken,
-            storeFluxToken,
-            syncGameAvatarToProfile,
-          } = await import("@/services/fluxrec-pairing");
-          if (readStoredFluxToken()) return;
-          const linked = await linkWithCredentials(id, password);
-          storeFluxToken(linked.token);
-          await syncGameAvatarToProfile(
-            cred.user.uid,
-            linked.profileImage,
-            fluxProfile?.avatarUrl
-          );
-          const { refreshFluxLink } = await import("@/hooks/use-flux-link");
-          refreshFluxLink();
-        } catch {
-          /* game credentials differ — pairing code remains available */
+      try {
+        const { signInWithFluxRecAccount, storeFluxToken } = await import(
+          "@/services/fluxrec-pairing"
+        );
+        const result = await signInWithFluxRecAccount(id, password);
+        if (result.customToken) {
+          await signInWithCustomToken(auth, result.customToken);
+        } else if (result.email && result.password) {
+          await signInWithEmailAndPassword(auth, result.email, result.password);
+        } else {
+          throw new Error("Flux Rec sign-in returned no session.");
         }
-      })();
+        storeFluxToken(result.sessionToken);
+        const { refreshFluxLink } = await import("@/hooks/use-flux-link");
+        refreshFluxLink();
+        return;
+      } catch (error) {
+        // Game credentials didn't match (or the function is unreachable):
+        // fall through to the Flux-native username sign-in below. A wrong
+        // password for both still ends in the same friendly error.
+        const code = String((error as { code?: string })?.code || "");
+        if (code === "functions/resource-exhausted") throw error;
+      }
+      const fluxProfile = await getUserByUsername(id).catch(() => null);
+      if (!fluxProfile?.email) throw new Error("auth/user-not-found");
+      await signInWithEmailAndPassword(auth, fluxProfile.email, password);
+      return;
     }
+
+    await signInWithEmailAndPassword(auth, id, password);
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, displayName: string) => {

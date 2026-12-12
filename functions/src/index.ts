@@ -449,3 +449,132 @@ export const adminDeleteAccount = onCall({
 
   return { ok: true as const };
 });
+
+/**
+ * Sign in to Flux Social with the Flux Rec game account — one account
+ * everywhere, no separate Flux signup and no pairing code.
+ *
+ * The username + password are verified against the game account (accounts
+ * worker). On success this returns a Firebase session for a deterministic
+ * uid (`fluxrec:{accountId}`) plus the website session token the site uses
+ * for rooms/photos/shop, and syncs the profile: username = game username,
+ * profile picture = exactly the in-game one.
+ */
+const FLUXREC_ACCOUNTS_API = "https://accounts.ripo-ripoteam.workers.dev";
+const FLUXREC_IMG_API = "https://img.ripo-ripoteam.workers.dev";
+
+export const fluxRecSignIn = onCall({
+  region: "europe-west1",
+  timeoutSeconds: 60,
+}, async (request) => {
+  const username = String(request.data?.username || "").trim();
+  const password = String(request.data?.password || "");
+  if (!username || !password) {
+    throw new HttpsError("invalid-argument", "Username and password are required.");
+  }
+
+  let linked: {
+    token: string;
+    accountId: number;
+    username: string;
+    displayName: string;
+    profileImage?: string | null;
+  };
+  try {
+    const res = await fetch(`${FLUXREC_ACCOUNTS_API}/fluxsocial/link-credentials`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (res.status === 401) {
+      throw new HttpsError(
+        "unauthenticated",
+        "That username or password doesn't match a Flux Rec account."
+      );
+    }
+    if (res.status === 429) {
+      throw new HttpsError("resource-exhausted", "Too many attempts — wait a minute and try again.");
+    }
+    if (!res.ok) {
+      throw new HttpsError("unavailable", "Flux Rec sign-in is unavailable right now.");
+    }
+    linked = await res.json() as typeof linked;
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    throw new HttpsError("unavailable", "Flux Rec sign-in is unavailable right now.");
+  }
+
+  const uid = `fluxrec:${linked.accountId}`;
+  const displayName = linked.displayName || linked.username;
+  const avatarUrl = linked.profileImage
+    ? (linked.profileImage.startsWith("http")
+      ? linked.profileImage
+      : `${FLUXREC_IMG_API}/${linked.profileImage}`)
+    : null;
+
+  const adminAuth = getAuth();
+  try {
+    await adminAuth.getUser(uid);
+    await adminAuth.updateUser(uid, {
+      displayName,
+      ...(avatarUrl ? { photoURL: avatarUrl } : {}),
+    });
+  } catch (error) {
+    const code = String((error as { code?: string }).code || "");
+    if (code !== "auth/user-not-found") {
+      throw new HttpsError("internal", "Could not prepare your Flux account.");
+    }
+    await adminAuth.createUser({
+      uid,
+      displayName,
+      ...(avatarUrl ? { photoURL: avatarUrl } : {}),
+    });
+  }
+
+  // Sync the Flux profile to the game account. The game username is claimed
+  // when free (or already ours); a Flux-native account holding it keeps it.
+  const firestore = getFirestore();
+  const userRef = firestore.collection("users").doc(uid);
+  const gameUsername = linked.username.trim().toLowerCase();
+  let claimUsername = false;
+  if (gameUsername) {
+    const nameRef = firestore.collection("usernames").doc(gameUsername);
+    const nameSnap = await nameRef.get();
+    if (!nameSnap.exists || nameSnap.data()?.uid === uid) {
+      claimUsername = true;
+      if (!nameSnap.exists) await nameRef.set({ uid });
+    }
+  }
+  await userRef.set({
+    ...(claimUsername ? { username: gameUsername } : {}),
+    displayName,
+    ...(avatarUrl ? { avatarUrl } : {}),
+    fluxRecAccountId: linked.accountId,
+    fluxRecUsername: linked.username,
+    onboardingComplete: true,
+    updatedAt: Timestamp.now(),
+  }, { merge: true });
+
+  const account = {
+    accountId: linked.accountId,
+    username: linked.username,
+    displayName,
+    profileImage: linked.profileImage ?? null,
+  };
+
+  // Preferred: a Firebase custom token for the game-bound uid.
+  try {
+    const customToken = await adminAuth.createCustomToken(uid, {
+      fluxRecAccountId: linked.accountId,
+    });
+    return { customToken, sessionToken: linked.token, account };
+  } catch {
+    // Fallback when the function's service account cannot sign custom
+    // tokens: rotate a server-issued password and hand it to the client
+    // once, over the same TLS channel that just proved the game password.
+    const email = `fluxrec-${linked.accountId}@flux.sitey.my`;
+    const issued = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+    await adminAuth.updateUser(uid, { email, password: issued, emailVerified: true });
+    return { email, password: issued, sessionToken: linked.token, account };
+  }
+});
