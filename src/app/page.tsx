@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { LoadingScreen } from "@/components/shared/loading-screen";
+import { WelcomeLanding } from "@/components/landing/welcome-landing";
 
 export default function RootPage() {
   const { user, profile, loading } = useAuth();
@@ -16,11 +17,7 @@ export default function RootPage() {
   );
 
   useEffect(() => {
-    if (loading) return;
-    if (!user) {
-      router.replace("/login");
-      return;
-    }
+    if (loading || !user) return;
     if (profile && !onboarded) {
       router.replace("/onboarding");
       return;
@@ -28,5 +25,8 @@ export default function RootPage() {
     router.replace("/home");
   }, [user, profile, onboarded, loading, router]);
 
+  if (loading) return <LoadingScreen />;
+  // Signed out: welcome landing with download, instead of a login redirect.
+  if (!user) return <WelcomeLanding />;
   return <LoadingScreen />;
 }
