@@ -90,11 +90,11 @@ jobs:
 
       - name: Deploy owner account controls without optional provider secret
         if: steps.credentials.outputs.ready == 'true' && steps.credentials.outputs.groq == 'false'
-        run: firebase deploy --only functions:adminDeleteAccount,firestore:rules --project flux-544a6 --non-interactive
+        run: firebase deploy --only functions:adminDeleteAccount,functions:fluxRecSignIn,firestore:rules --project flux-544a6 --non-interactive
 
       - name: Deploy AskAI, account controls and rules when provider is configured
         if: steps.credentials.outputs.ready == 'true' && steps.credentials.outputs.groq == 'true'
-        run: firebase deploy --only functions:askaiGroq,functions:adminDeleteAccount,firestore:rules --project flux-544a6 --non-interactive
+        run: firebase deploy --only functions:askaiGroq,functions:adminDeleteAccount,functions:fluxRecSignIn,firestore:rules --project flux-544a6 --non-interactive
 
       - name: Verify deployed health endpoint
         if: steps.credentials.outputs.ready == 'true' && steps.credentials.outputs.groq == 'true'
