@@ -208,16 +208,17 @@ export async function linkWithCredentials(
 }
 
 /**
- * Sign in to Flux Social with the Flux Rec game account itself — the
- * fluxRecSignIn Cloud Function verifies the game credentials and returns a
- * Firebase session (custom token, or a one-time server-issued password)
- * plus the website session token for rooms/photos/shop. One account
- * everywhere: no separate Flux signup, no pairing code.
+ * Sign in to Flux Social with the Flux Rec game account itself — one account
+ * everywhere, no separate Flux signup and no pairing code.
+ *
+ * The accounts worker verifies the game username + password
+ * (link-credentials) and returns the website session token. The Firebase
+ * session uses a deterministic email per game account and a password derived
+ * from the game password, so only someone who knows the game password can
+ * ever produce it. (Cloud Functions would mint custom tokens instead, but
+ * the Firebase project has no billing, so functions cannot deploy.)
  */
 export interface FluxRecSignInResult {
-  customToken?: string;
-  email?: string;
-  password?: string;
   sessionToken: string;
   account: {
     accountId: number;
@@ -227,20 +228,72 @@ export interface FluxRecSignInResult {
   };
 }
 
+async function deriveFluxPassword(accountId: number, gamePassword: string): Promise<string> {
+  const data = new TextEncoder().encode(`flux-signin-v1:${accountId}:${gamePassword}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
 export async function signInWithFluxRecAccount(
   username: string,
   password: string
 ): Promise<FluxRecSignInResult> {
-  const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([
-    import("firebase/functions"),
-    import("@/lib/firebase"),
-  ]);
-  const callable = httpsCallable<
-    { username: string; password: string },
-    FluxRecSignInResult
-  >(getFunctions(app, "europe-west1"), "fluxRecSignIn");
-  const result = await callable({ username: username.trim(), password });
-  return result.data;
+  const linked = await linkWithCredentials(username, password);
+  const email = `fluxrec-${linked.accountId}@flux.sitey.my`;
+  const derived = await deriveFluxPassword(linked.accountId, password);
+
+  const [{ getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword }, { app, db }] =
+    await Promise.all([import("firebase/auth"), import("@/lib/firebase")]);
+  const auth = getAuth(app);
+  let uid: string;
+  try {
+    uid = (await signInWithEmailAndPassword(auth, email, derived)).user.uid;
+  } catch (error) {
+    const code = String((error as { code?: string })?.code || "");
+    if (code !== "auth/user-not-found" && code !== "auth/invalid-credential") throw error;
+    uid = (await createUserWithEmailAndPassword(auth, email, derived)).user.uid;
+  }
+
+  // Sync the Flux profile from the game account: same username, exactly the
+  // in-game profile picture, onboarding already done in the game.
+  try {
+    const { doc, getDoc, setDoc } = await import("firebase/firestore");
+    const avatarUrl = linked.profileImage ? gameAvatarUrl(linked.profileImage) : null;
+    const userRef = doc(db, "users", uid);
+    const existing = await getDoc(userRef);
+    const data = existing.exists() ? existing.data() : {};
+    const patch: Record<string, unknown> = {
+      email,
+      displayName: linked.displayName || linked.username,
+      fluxRecAccountId: linked.accountId,
+      onboardingComplete: true,
+    };
+    if (avatarUrl) patch.avatarUrl = avatarUrl;
+    const gameUsername = linked.username.toLowerCase();
+    if (!data.username && /^[a-z0-9_]{3,}$/.test(gameUsername)) {
+      const reservation = await getDoc(doc(db, "usernames", gameUsername));
+      if (!reservation.exists() || reservation.data()?.uid === uid) {
+        patch.username = gameUsername;
+        await setDoc(doc(db, "usernames", gameUsername), { uid }, { merge: true });
+      }
+    }
+    await setDoc(userRef, patch, { merge: true });
+  } catch {
+    // Profile sync is best-effort; the session itself is what matters.
+  }
+
+  return {
+    sessionToken: linked.token,
+    account: {
+      accountId: linked.accountId,
+      username: linked.username,
+      displayName: linked.displayName,
+      profileImage: linked.profileImage ?? null,
+    },
+  };
 }
 
 /** Validate the stored session token — call on page load. */
@@ -368,36 +421,38 @@ export interface TokenPackPurchase {
 }
 
 /**
- * Buy a token pack with Flux Coins: the buyTokenPack function debits coins
- * and mints a signed grant; the accounts worker verifies it and credits the
- * game balance live. The credit step is idempotent, so one retry is safe.
+ * Buy a token pack with Flux Coins. The accounts worker verifies the
+ * Firebase ID token, debits the coins in Firestore (with the caller's own
+ * token, so rules see the owner), and credits the game balance live.
+ * (No Cloud Function: the Firebase project has no billing.)
  */
 export async function buyTokenPack(packId: TokenPackId): Promise<TokenPackPurchase> {
-  const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([
-    import("firebase/functions"),
+  const [{ getAuth }, { app }] = await Promise.all([
+    import("firebase/auth"),
     import("@/lib/firebase"),
   ]);
-  const callable = httpsCallable<
-    { packId: TokenPackId },
-    { grantToken: string; tokens: number; coins: number; packId: TokenPackId }
-  >(getFunctions(app, "europe-west1"), "buyTokenPack");
-  const { data } = await callable({ packId });
+  const user = getAuth(app).currentUser;
+  if (!user) throw new Error("Sign in first.");
+  const idToken = await user.getIdToken();
 
   const base = getFluxRecApiBase();
   if (!base) throw new Error("not_configured");
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(`${base}/fluxsocial/shop/credit-tokens`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${data.grantToken}` },
-      });
-      if (!res.ok) throw new Error(`credit failed: ${res.status}`);
-      const body = (await res.json()) as { tokens: number };
-      return { tokens: body.tokens, coins: data.coins, packId: data.packId };
-    } catch (error) {
-      lastError = error;
-    }
+  const res = await fetch(`${base}/fluxsocial/shop/buy-token-pack`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ packId }),
+  });
+  const body = (await res.json().catch(() => null)) as
+    | { tokens: number; coins: number; packId: TokenPackId }
+    | { error?: string }
+    | null;
+  if (!res.ok || !body || !("tokens" in body)) {
+    throw new Error(
+      body && "error" in body && body.error ? body.error : `purchase failed: ${res.status}`
+    );
   }
-  throw lastError instanceof Error ? lastError : new Error("credit failed");
+  return { tokens: body.tokens, coins: body.coins, packId: body.packId };
 }
