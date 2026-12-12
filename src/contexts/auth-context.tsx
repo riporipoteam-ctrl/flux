@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   onAuthStateChanged,
-  signInWithCustomToken,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
@@ -205,13 +204,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "@/services/fluxrec-pairing"
         );
         const result = await signInWithFluxRecAccount(id, password);
-        if (result.customToken) {
-          await signInWithCustomToken(auth, result.customToken);
-        } else if (result.email && result.password) {
-          await signInWithEmailAndPassword(auth, result.email, result.password);
-        } else {
-          throw new Error("Flux Rec sign-in returned no session.");
-        }
         storeFluxToken(result.sessionToken);
         const { refreshFluxLink } = await import("@/hooks/use-flux-link");
         refreshFluxLink();
