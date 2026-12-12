@@ -19,10 +19,23 @@ service cloud.firestore {
     // ---- Social collections: fully open to signed-in users ----
     match /users/{uid} {
       allow read: if true;
-      allow create: if signedIn();
-      allow update: if signedIn()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isOwner'])
-        || isAdmin();
+      // Coin guard (2026-12-12): Flux Coins now convert to game tokens via
+      // token packs, so minting must stop. Own-doc coin increases are capped
+      // at the largest legit client credit (welcome/check-in 50); cross-user
+      // writes are limited to follow/like counters and tiny coin rewards.
+      // NOTE: animated-gift claims above 50 coins will fail until crediting
+      // moves server-side.
+      allow create: if signedIn()
+        && request.resource.data.get('coins', 0) <= 50;
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isOwner'])
+          && request.resource.data.get('coins', 0) - resource.data.get('coins', 0) <= 50)
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['followersCount', 'followingCount', 'likesCount', 'coins', 'updatedAt'])
+          && request.resource.data.get('coins', 0) - resource.data.get('coins', 0) >= 0
+          && request.resource.data.get('coins', 0) - resource.data.get('coins', 0) <= 2);
       allow delete: if isAdmin();
 
       match /following/{targetId} {
