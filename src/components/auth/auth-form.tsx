@@ -150,15 +150,18 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           ) : null}
           <div>
             <label className="flux-field-label" htmlFor="email">
-              Email address
+              {isSignup ? "Email address" : "Username or email"}
             </label>
             <Input
               id="email"
-              type="email"
-              autoComplete="email"
+              type={isSignup ? "email" : "text"}
+              autoComplete={isSignup ? "email" : "username"}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder={isSignup ? "you@example.com" : "Username or email"}
               required
               disabled={loading}
               className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
@@ -247,7 +250,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 function friendlyAuthError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes("auth/invalid-credential") || raw.includes("wrong-password"))
-    return "Wrong email or password.";
+    return "Wrong username/email or password.";
+  if (raw.includes("auth/user-not-found"))
+    return "No account with that username or email.";
   if (raw.includes("auth/operation-not-allowed"))
     return "Email sign-in is temporarily unavailable. Try Google sign-in or return later.";
   if (raw.includes("auth/invalid-api-key"))

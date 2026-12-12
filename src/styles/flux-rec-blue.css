@@ -215,3 +215,10 @@ html[data-flux-ui="x5"] a:hover {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* The brand mark artwork (flux-symbol.png) is the old green/teal logo.
+   Rotate it to Flux Rec blue so the logo matches the theme everywhere,
+   including for visitors whose browser cached the old image. */
+.flux-brand-mark img {
+  filter: hue-rotate(36deg) saturate(1.05) brightness(1.3);
+}

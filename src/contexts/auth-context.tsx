@@ -25,7 +25,7 @@ import {
   markOnboardingPending,
   markStickyOnboardingComplete,
 } from "@/lib/onboarding-state";
-import { ensureUserDocument, touchUserPresence } from "@/services/users";
+import { ensureUserDocument, getUserByUsername, touchUserPresence } from "@/services/users";
 import type { UserProfile } from "@/types";
 
 interface AuthContextValue {
@@ -187,8 +187,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  // Sign-in accepts a username OR an email. Firebase Auth is email-based, so a
+  // username is resolved to the account's email first (the profile document
+  // already carries it for the public profile lookup).
+  const signIn = useCallback(async (identifier: string, password: string) => {
     if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
+    const id = identifier.trim();
+    let email = id;
+    if (!id.includes("@")) {
+      const profile = await getUserByUsername(id).catch(() => null);
+      if (!profile?.email) throw new Error("auth/user-not-found");
+      email = profile.email;
+    }
     await signInWithEmailAndPassword(auth, email, password);
   }, []);
 
