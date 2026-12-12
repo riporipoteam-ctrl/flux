@@ -281,11 +281,12 @@ export async function signInWithFluxRecAccount(
       /^[a-z0-9_]{3,}$/.test(usernameKey) &&
       (!currentUsername || currentUsername.toLowerCase() === usernameKey)
     ) {
-      const reservation = await getDoc(doc(db, "usernames", usernameKey));
-      if (!reservation.exists() || reservation.data()?.uid === uid) {
-        patch.username = gameUsername;
-        await setDoc(doc(db, "usernames", usernameKey), { uid }, { merge: true });
-      }
+      // The game account is the source of truth and the password just proved
+      // ownership, so claim the handle even if an older site-only account
+      // reserved it — otherwise the profile shows "@flux" with no username
+      // and the public profile never resolves.
+      patch.username = gameUsername;
+      await setDoc(doc(db, "usernames", usernameKey), { uid }, { merge: true });
     }
     await setDoc(userRef, patch, { merge: true });
   } catch {
