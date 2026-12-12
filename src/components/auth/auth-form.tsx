@@ -91,7 +91,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <p className="flux-auth-subtitle">
           {isSignup
             ? "Create your account and start posting in seconds."
-            : "Sign in to see what's happening."}
+            : "Use your Flux Rec username and password — everything syncs."}
         </p>
       </motion.div>
 

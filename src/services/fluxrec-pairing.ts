@@ -207,6 +207,42 @@ export async function linkWithCredentials(
   });
 }
 
+/**
+ * Sign in to Flux Social with the Flux Rec game account itself — the
+ * fluxRecSignIn Cloud Function verifies the game credentials and returns a
+ * Firebase session (custom token, or a one-time server-issued password)
+ * plus the website session token for rooms/photos/shop. One account
+ * everywhere: no separate Flux signup, no pairing code.
+ */
+export interface FluxRecSignInResult {
+  customToken?: string;
+  email?: string;
+  password?: string;
+  sessionToken: string;
+  account: {
+    accountId: number;
+    username: string;
+    displayName: string;
+    profileImage?: string | null;
+  };
+}
+
+export async function signInWithFluxRecAccount(
+  username: string,
+  password: string
+): Promise<FluxRecSignInResult> {
+  const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([
+    import("firebase/functions"),
+    import("@/lib/firebase"),
+  ]);
+  const callable = httpsCallable<
+    { username: string; password: string },
+    FluxRecSignInResult
+  >(getFunctions(app, "europe-west1"), "fluxRecSignIn");
+  const result = await callable({ username: username.trim(), password });
+  return result.data;
+}
+
 /** Validate the stored session token — call on page load. */
 export async function getFluxSocialMe(token: string): Promise<FluxSocialLinkedAccount> {
   return request<FluxSocialLinkedAccount>("/fluxsocial/me", {
