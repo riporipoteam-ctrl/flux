@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3,
   Film,
+  Gamepad2,
   ImageIcon,
   Loader2,
   ShieldCheck,
@@ -15,6 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/shared/user-avatar";
+import { SafeImg } from "@/components/shared/safe-img";
 import { useAuth } from "@/contexts/auth-context";
 import { createPost } from "@/services/posts";
 import { assertContentAllowed, evaluateContent } from "@/lib/automod";
@@ -51,6 +53,10 @@ export function SafeComposeBox({
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [gifMedia, setGifMedia] = useState<MediaItem[]>([]);
+  const [gameMedia, setGameMedia] = useState<MediaItem[]>([]);
+  const [showGamePhotos, setShowGamePhotos] = useState(false);
+  const [gamePhotos, setGamePhotos] = useState<{ id: string; url: string; caption: string }[] | null>(null);
+  const [gamePhotosError, setGamePhotosError] = useState<string | null>(null);
   const [showPoll, setShowPoll] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [showGif, setShowGif] = useState(false);
@@ -63,7 +69,7 @@ export function SafeComposeBox({
   useEffect(() => () => previewRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   const remaining = MAX_POST_LENGTH - text.length;
-  const mediaCount = files.length + gifMedia.length;
+  const mediaCount = files.length + gifMedia.length + gameMedia.length;
   const moderation = evaluateContent(text, "post");
   const canPost = Boolean(user) && !posting && remaining >= 0 && (text.trim().length > 0 || mediaCount > 0) && moderation.allowed;
 
@@ -77,7 +83,7 @@ export function SafeComposeBox({
 
   const onFiles = (list: FileList | null) => {
     if (!list) return;
-    const room = Math.max(0, MAX_IMAGES_PER_POST - gifMedia.length);
+    const room = Math.max(0, MAX_IMAGES_PER_POST - gifMedia.length - gameMedia.length);
     const accepted = Array.from(list)
       .filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"))
       .slice(0, room);
@@ -93,11 +99,49 @@ export function SafeComposeBox({
     setShowGif(false);
   };
 
+  const openGamePhotos = async () => {
+    setShowGamePhotos((v) => !v);
+    setShowEmoji(false);
+    setShowGif(false);
+    if (gamePhotos !== null) return;
+    setGamePhotosError(null);
+    try {
+      const [{ readStoredFluxToken }, { fetchLinkedPhotos }] = await Promise.all([
+        import("@/services/fluxrec-pairing"),
+        import("@/data/flux-rec-rooms"),
+      ]);
+      const token = readStoredFluxToken();
+      if (!token) {
+        setGamePhotos([]);
+        setGamePhotosError("Sign in with your Flux Rec account to use your in-game photos.");
+        return;
+      }
+      setGamePhotos(await fetchLinkedPhotos(token));
+    } catch {
+      setGamePhotos([]);
+      setGamePhotosError("Couldn't load your Flux Rec photos — try again.");
+    }
+  };
+
+  const onGamePhoto = (photo: { id: string; url: string }) => {
+    if (gameMedia.some((m) => m.url === photo.url)) {
+      setGameMedia((items) => items.filter((m) => m.url !== photo.url));
+      return;
+    }
+    if (mediaCount >= MAX_IMAGES_PER_POST) {
+      toast.error(`Maximum ${MAX_IMAGES_PER_POST} media items`);
+      return;
+    }
+    setGameMedia((items) => [...items, { type: "image", url: photo.url }]);
+  };
+
   const reset = () => {
     setText("");
     clearDraft();
     replaceFiles([]);
     setGifMedia([]);
+    setGameMedia([]);
+    setShowGamePhotos(false);
     setShowPoll(false);
     setShowEmoji(false);
     setShowGif(false);
@@ -116,7 +160,7 @@ export function SafeComposeBox({
         authorId: user.uid,
         text,
         files,
-        extraMedia: gifMedia,
+        extraMedia: [...gifMedia, ...gameMedia],
         parentId: parentId ?? null,
         quoteOfId: quoteOfId ?? null,
         groupId: groupId ?? null,
@@ -174,10 +218,11 @@ export function SafeComposeBox({
           {!moderation.allowed ? <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2.5 py-1 text-[9px] font-black text-red-700 dark:text-red-300"><ShieldCheck className="h-3 w-3" />Blocked by AutoMod</span> : null}
         </div>
 
-        {previews.length || gifMedia.length ? (
+        {previews.length || gifMedia.length || gameMedia.length ? (
           <div className={cn("mb-3 grid gap-1.5 overflow-hidden rounded-2xl", mediaCount === 1 ? "grid-cols-1" : "grid-cols-2")}>
             {previews.map((src, index) => <MediaPreview key={src} src={src} onRemove={() => replaceFiles(files.filter((_, itemIndex) => itemIndex !== index))} />)}
             {gifMedia.map((media, index) => <MediaPreview key={`${media.url}-${index}`} src={media.url} label="GIF" onRemove={() => setGifMedia((items) => items.filter((_, itemIndex) => itemIndex !== index))} />)}
+            {gameMedia.map((media, index) => <MediaPreview key={`${media.url}-${index}`} src={media.url} label="Flux Rec" onRemove={() => setGameMedia((items) => items.filter((_, itemIndex) => itemIndex !== index))} />)}
           </div>
         ) : null}
 
@@ -186,11 +231,48 @@ export function SafeComposeBox({
         {showEmoji ? <div className="mb-3 flex flex-wrap gap-1 rounded-2xl border border-border bg-card p-2">{QUICK_EMOJIS.map((emoji) => <button key={emoji} type="button" onClick={() => setText((value) => value + emoji)} className="grid h-9 w-9 place-items-center rounded-xl text-lg hover:bg-muted active:scale-90">{emoji}</button>)}</div> : null}
         <GifPicker open={showGif} onClose={() => setShowGif(false)} onSelect={onGif} />
 
+        {showGamePhotos ? (
+          <div className="flux-game-picker mb-3 rounded-2xl border border-border bg-card p-3">
+            <p className="mb-2 flex items-center gap-2 text-xs font-black">
+              <Gamepad2 className="h-4 w-4 text-primary" /> Your Flux Rec photos
+            </p>
+            {gamePhotos === null ? (
+              <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading your in-game photos…
+              </p>
+            ) : gamePhotosError ? (
+              <p className="py-4 text-sm text-muted-foreground">{gamePhotosError}</p>
+            ) : gamePhotos.length === 0 ? (
+              <p className="py-4 text-sm text-muted-foreground">No in-game photos yet — snap one in Flux Rec and it will show up here.</p>
+            ) : (
+              <div className="flux-game-picker-grid">
+                {gamePhotos.map((photo) => {
+                  const selected = gameMedia.some((m) => m.url === photo.url);
+                  return (
+                    <button
+                      key={photo.id}
+                      type="button"
+                      onClick={() => onGamePhoto(photo)}
+                      aria-pressed={selected}
+                      aria-label={selected ? "Remove photo from post" : "Attach photo to post"}
+                      className={cn("flux-game-picker-item", selected && "is-selected")}
+                    >
+                      <SafeImg src={photo.url} alt={photo.caption || "Flux Rec photo"} />
+                      {selected ? <span className="flux-game-picker-check">✓</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : null}
+
         <div className="flex items-center justify-between border-t border-border/70 pt-3">
           <div className="flex items-center gap-0.5">
             <input ref={fileRef} type="file" accept="image/*,video/*,.gif" multiple className="hidden" onChange={(event) => { onFiles(event.target.files); event.currentTarget.value = ""; }} />
             <ToolButton title="Photo or video" onClick={() => fileRef.current?.click()}><ImageIcon className="h-5 w-5" /></ToolButton>
-            <ToolButton title="GIF" active={showGif} onClick={() => { setShowGif((value) => !value); setShowEmoji(false); }}><Film className="h-5 w-5" /></ToolButton>
+            <ToolButton title="GIF" active={showGif} onClick={() => { setShowGif((value) => !value); setShowEmoji(false); setShowGamePhotos(false); }}><Film className="h-5 w-5" /></ToolButton>
+            <ToolButton title="Flux Rec photos" active={showGamePhotos} onClick={() => void openGamePhotos()}><Gamepad2 className="h-5 w-5" /></ToolButton>
             <ToolButton title="Poll" active={showPoll} onClick={() => setShowPoll((value) => !value)}><BarChart3 className="h-5 w-5" /></ToolButton>
             <ToolButton title="Emoji" active={showEmoji} onClick={() => { setShowEmoji((value) => !value); setShowGif(false); }}><Smile className="h-5 w-5" /></ToolButton>
           </div>
@@ -205,7 +287,7 @@ export function SafeComposeBox({
 }
 
 function MediaPreview({ src, label, onRemove }: { src: string; label?: string; onRemove: () => void }) {
-  return <div className="relative min-h-36 overflow-hidden bg-muted"><img src={src} alt="" className="h-44 w-full object-cover sm:h-56" />{label ? <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">{label}</span> : null}<button type="button" onClick={onRemove} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/65 text-white" aria-label="Remove media"><X className="h-4 w-4" /></button></div>;
+  return <div className="relative min-h-36 overflow-hidden bg-muted"><SafeImg src={src} alt="" className="h-44 w-full object-cover sm:h-56" />{label ? <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">{label}</span> : null}<button type="button" onClick={onRemove} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/65 text-white" aria-label="Remove media"><X className="h-4 w-4" /></button></div>;
 }
 
 function ToolButton({ children, onClick, title, active }: { children: ReactNode; onClick: () => void; title: string; active?: boolean }) {

@@ -278,3 +278,141 @@ img[src=""] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ============================================================
+   v15.1 — refresh-flash skeleton, glass type bars, lightbox,
+   Flux Rec photo picker, smoother motion.
+   ============================================================ */
+
+/* ---- Account skeleton (auth still resolving, never generic text) ---- */
+.flux-account-skeleton {
+  display: block;
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--p-soft) 40%, var(--p-accent-soft) 50%, var(--p-soft) 60%);
+  background-size: 200% 100%;
+  animation: v15-shimmer 1.1s linear infinite;
+}
+.flux-account-skeleton-avatar { width: 40px; height: 40px; flex: none; }
+.flux-account-skeleton-line { width: 104px; height: 12px; margin: 3px 0; }
+.flux-account-skeleton-line.short { width: 64px; height: 10px; }
+
+/* ---- Type bars: one glass treatment everywhere, no white boxes ---- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+textarea,
+select {
+  background: color-mix(in srgb, var(--p-soft) 72%, transparent) !important;
+  border: 1px solid var(--p-line) !important;
+  color: var(--p-ink) !important;
+  border-radius: 16px;
+  caret-color: var(--v15-blue);
+  transition: border-color .18s var(--v15-ease), box-shadow .18s var(--v15-ease), background .18s var(--v15-ease);
+}
+input::placeholder, textarea::placeholder { color: var(--p-muted) !important; opacity: .85; }
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus,
+select:focus {
+  outline: none !important;
+  border-color: color-mix(in srgb, var(--v15-blue) 65%, transparent) !important;
+  box-shadow: 0 0 0 3px var(--p-accent-soft), 0 8px 24px rgba(29,155,240,.12) !important;
+  background: color-mix(in srgb, var(--p-surface) 88%, transparent) !important;
+}
+/* Composer textarea stays borderless inside its glass shell */
+.flux-composer textarea {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0;
+}
+.flux-composer {
+  transition: box-shadow .25s var(--v15-ease), background .25s var(--v15-ease);
+}
+.flux-composer:focus-within {
+  background: color-mix(in srgb, var(--p-soft) 45%, transparent);
+  box-shadow: inset 0 0 0 1px var(--p-line), 0 12px 32px rgba(0,0,0,.18);
+}
+/* Search bars get the pill treatment */
+input[type="search"], input[placeholder*="Search" i] { border-radius: 999px !important; }
+/* Autofill never paints white/yellow in dark mode */
+input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill {
+  -webkit-text-fill-color: var(--p-ink) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--p-soft) inset !important;
+  caret-color: var(--v15-blue);
+}
+
+/* ---- Lightbox ---- */
+.flux-lightbox { animation: v15-fade .22s var(--v15-ease); }
+.flux-lightbox-img {
+  transition: transform .28s var(--v15-ease);
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.flux-lightbox-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.flux-lightbox-action {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border-radius: 999px;
+  background: rgba(255,255,255,.12); color: #fff;
+  font-size: 14px; font-weight: 800;
+  backdrop-filter: blur(12px);
+  transition: background .18s var(--v15-ease), transform .18s var(--v15-ease);
+}
+button.flux-lightbox-action:hover { background: rgba(255,255,255,.22); transform: translateY(-1px); }
+button.flux-lightbox-action:active { transform: scale(.97); }
+.flux-lightbox-action.primary { background: var(--v15-blue); }
+button.flux-lightbox-action.primary:hover { background: var(--v15-blue-deep); }
+.flux-lightbox-action:disabled { opacity: .6; pointer-events: none; }
+
+/* ---- Flux Rec photo picker (composer) ---- */
+.flux-game-picker { animation: v15-rise .3s var(--v15-ease); }
+.flux-game-picker-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px; max-height: 320px; overflow-y: auto; padding: 2px;
+}
+.flux-game-picker-item {
+  position: relative; padding: 0; border: 2px solid transparent; border-radius: 14px;
+  overflow: hidden; background: var(--p-soft); cursor: pointer;
+  transition: transform .18s var(--v15-ease), border-color .18s var(--v15-ease);
+}
+.flux-game-picker-item img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; }
+.flux-game-picker-item:hover { transform: translateY(-2px) scale(1.02); }
+.flux-game-picker-item.is-selected { border-color: var(--v15-blue); }
+.flux-game-picker-check {
+  position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
+  display: grid; place-items: center; border-radius: 999px;
+  background: var(--v15-blue); color: #fff; font-size: 13px; font-weight: 900;
+  animation: v15-pop .25s var(--v15-ease);
+}
+
+/* ---- Flux Rec hero logo: blue mark on glass, no orange box ---- */
+.frx-hero-logo {
+  background: radial-gradient(120% 120% at 30% 20%, rgba(29,155,240,.35), rgba(5,11,20,.65)) !important;
+  border: 1px solid var(--p-strong);
+  box-shadow: 0 18px 44px rgba(29,155,240,.28);
+}
+.frx-photo-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.frx-photo-open img { transition: transform .35s var(--v15-ease); }
+.frx-photo-open:hover img { transform: scale(1.04); }
+
+/* ---- Motion: feed, pages, modals, menus (transform/opacity only) ---- */
+@keyframes v15-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes v15-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes v15-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes v15-post-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.xxpost { animation: v15-post-in .38s var(--v15-ease) both; }
+.flux-page-column > * { animation: v15-fade .3s var(--v15-ease) both; }
+[role="dialog"] { animation: v15-rise .32s var(--v15-ease); }
+[data-radix-popper-content-wrapper] > * { animation: v15-pop .2s var(--v15-ease); transform-origin: top left; }
+.flux-sidebar-link, .flux-sidebar-account, .flux-sidebar-post {
+  transition: background .18s var(--v15-ease), transform .18s var(--v15-ease), color .18s var(--v15-ease);
+}
+.flux-sidebar-link:active, .flux-sidebar-post:active { transform: scale(.97); }
+button { transition-timing-function: var(--v15-ease); }
+img { transition: opacity .3s var(--v15-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flux-lightbox, .flux-game-picker, .xxpost, .flux-page-column > *,
+  [role="dialog"], [data-radix-popper-content-wrapper] > *,
+  .flux-account-skeleton, .flux-game-picker-check { animation: none !important; }
+  .flux-lightbox-img, .frx-photo-open img, .flux-game-picker-item { transition: none !important; }
+}

@@ -39,7 +39,7 @@ const primary: { href: string; label: string; icon: NavIconName }[] = [
 ];
 export function Sidebar() {
   const pathname = usePathname();
-  const { profile, user, signOut } = useAuth();
+  const { profile, user, signOut, loading } = useAuth();
   const linkedGame = useFluxLink();
   const isAdmin = profile?.isAdmin || linkedGame?.isDeveloper;
   const [unread, setUnread] = useState(0);
@@ -157,11 +157,23 @@ export function Sidebar() {
             className="flux-sidebar-account"
             aria-label="Account menu"
           >
-            <UserAvatar user={profile} size="md" clickable={false} />
-            <span>
-              <strong>{profile?.displayName || "Your account"}</strong>
-              <small>@{profile?.username || "flux"}</small>
-            </span>
+            {loading && !profile ? (
+              <>
+                <span className="flux-account-skeleton flux-account-skeleton-avatar" aria-hidden="true" />
+                <span aria-hidden="true">
+                  <span className="flux-account-skeleton flux-account-skeleton-line" />
+                  <span className="flux-account-skeleton flux-account-skeleton-line short" />
+                </span>
+              </>
+            ) : (
+              <>
+                <UserAvatar user={profile} size="md" clickable={false} />
+                <span>
+                  <strong>{profile?.displayName || "Your account"}</strong>
+                  <small>@{profile?.username || "flux"}</small>
+                </span>
+              </>
+            )}
             <MoreHorizontal size={20} />
           </button>
         </DropdownMenuTrigger>

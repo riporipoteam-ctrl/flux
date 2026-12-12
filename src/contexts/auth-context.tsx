@@ -43,6 +43,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const googleProvider = new GoogleAuthProvider();
 const PROFILE_CACHE_PREFIX = "flux-profile-cache-v1-";
+const LAST_PROFILE_KEY = "flux-profile-cache-v1-last";
 
 function cacheKey(uid: string): string {
   return `${PROFILE_CACHE_PREFIX}${uid}`;
@@ -66,6 +67,10 @@ function writeCachedProfile(profile: UserProfile | null): void {
   if (typeof window === "undefined" || !profile) return;
   try {
     localStorage.setItem(cacheKey(profile.uid), JSON.stringify(profile));
+    // Snapshot of the last signed-in account so a refresh can paint the real
+    // account immediately instead of a generic placeholder while Firebase
+    // auth resolves. Cleared on sign-out; replaced once auth confirms.
+    localStorage.setItem(LAST_PROFILE_KEY, JSON.stringify(profile));
   } catch {
     // Private browsing and full storage should not break authentication.
   }
@@ -122,6 +127,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Paint the last signed-in account instantly on refresh; onAuthStateChanged
+    // below confirms/replaces it (and clears it if actually signed out).
+    try {
+      const snap = JSON.parse(localStorage.getItem(LAST_PROFILE_KEY) || "null") as UserProfile | null;
+      if (snap?.uid && snap.username) setProfile((cur) => cur ?? snap);
+    } catch { /* ignore */ }
     if (!isFirebaseConfigured) {
       setLoading(false);
       return;
@@ -139,6 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(u);
       if (!u) {
+        try { localStorage.removeItem(LAST_PROFILE_KEY); } catch { /* ignore */ }
         setProfile(null);
         setLoading(false);
         return;
@@ -243,7 +255,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    if (user && typeof window !== "undefined") localStorage.removeItem(cacheKey(user.uid));
+    if (user && typeof window !== "undefined") {
+      localStorage.removeItem(cacheKey(user.uid));
+      localStorage.removeItem(LAST_PROFILE_KEY);
+    }
     // Deliberately keep the UID-specific completion marker. Signing out does not
     // turn an existing account into a new account on the next sign-in.
     if (!isFirebaseConfigured) {
