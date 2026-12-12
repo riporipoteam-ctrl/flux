@@ -220,7 +220,7 @@ html[data-flux-ui="x5"] a:hover {
    Rotate it to Flux Rec blue so the logo matches the theme everywhere,
    including for visitors whose browser cached the old image. */
 .flux-brand-mark img {
-  filter: hue-rotate(36deg) saturate(1.05) brightness(1.3);
+  filter: hue-rotate(75deg) saturate(1.05) brightness(1.3);
 }
 
 /* Connect dialog: username + password form (pairing code is the alternative). */
