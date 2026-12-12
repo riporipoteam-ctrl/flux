@@ -168,6 +168,20 @@ export async function fetchPublicPhotos(accountId: number): Promise<FluxRecPhoto
   }
 }
 
+/** In-game token balance, synced live from the game backend. */
+export async function fetchGameTokens(accountId: number): Promise<number | null> {
+  const base = getFluxRecApiBase();
+  if (!base) return null;
+  try {
+    const res = await fetch(`${base}/fluxsocial/tokens/public/${accountId}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { tokens?: number };
+    return typeof data.tokens === "number" ? data.tokens : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Persist one photo's visibility server-side (accounts worker
  * PATCH /fluxsocial/photos/:imageId). Returns true on success.
