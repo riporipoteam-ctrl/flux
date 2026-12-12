@@ -25,10 +25,14 @@ import {
   fetchFluxRecRooms,
   fetchLinkedPhotos,
   fetchLinkedRooms,
+  fetchShop,
   formatCompact,
   postPhotoToFeed,
+  purchaseShopItem,
   type FluxRecPhoto,
   type FluxRecRoom,
+  type FluxRecShop,
+  type FluxRecShopItemId,
 } from "@/data/flux-rec-rooms";
 import {
   clearStoredFluxToken,
@@ -204,6 +208,11 @@ export default function FluxRecPage() {
   const [myRooms, setMyRooms] = useState<FluxRecRoom[]>([]);
   const [myPhotos, setMyPhotos] = useState<FluxRecPhoto[]>([]);
   const [mineLoading, setMineLoading] = useState(false);
+  // Flux-site shop: Plus and room boosts for game tokens.
+  const [shop, setShop] = useState<FluxRecShop | null>(null);
+  const [buyBusy, setBuyBusy] = useState<FluxRecShopItemId | null>(null);
+  const [buyError, setBuyError] = useState<string | null>(null);
+  const [buyDone, setBuyDone] = useState<string | null>(null);
   // Posting a private photo to the feed: which photo + its text.
   const [postingId, setPostingId] = useState<string | null>(null);
   const [postText, setPostText] = useState("");
@@ -215,7 +224,7 @@ export default function FluxRecPage() {
     setPostBusy(true);
     setPostError(null);
     try {
-      await postPhotoToFeed(photo, user.uid, postText);
+      await postPhotoToFeed(photo, user.uid, postText, token ?? undefined);
       setMyPhotos((prev) =>
         prev.map((p) =>
           p.id === photo.id ? { ...p, visibility: "public", postedToFeed: true } : p
@@ -228,7 +237,7 @@ export default function FluxRecPage() {
     } finally {
       setPostBusy(false);
     }
-  }, [user?.uid, postBusy, postText]);
+  }, [user?.uid, postBusy, postText, token]);
 
   useEffect(() => {
     let alive = true;
@@ -259,9 +268,14 @@ export default function FluxRecPage() {
     async (t: string) => {
       setMineLoading(true);
       try {
-        const [r, p] = await Promise.all([fetchLinkedRooms(t), fetchLinkedPhotos(t)]);
+        const [r, p, s] = await Promise.all([
+          fetchLinkedRooms(t),
+          fetchLinkedPhotos(t),
+          fetchShop(t),
+        ]);
         setMyRooms(r);
         setMyPhotos(p);
+        setShop(s);
       } finally {
         setMineLoading(false);
       }
@@ -290,7 +304,53 @@ export default function FluxRecPage() {
     setLinked(null);
     setMyRooms([]);
     setMyPhotos([]);
+    setShop(null);
+    setBuyError(null);
+    setBuyDone(null);
   }, [token]);
+
+  const handleBuy = useCallback(async (item: FluxRecShopItemId) => {
+    if (!token || buyBusy) return;
+    setBuyBusy(item);
+    setBuyError(null);
+    setBuyDone(null);
+    const result = await purchaseShopItem(token, item);
+    setBuyBusy(null);
+    if (!result.ok) {
+      setBuyError(
+        result.error === "insufficient_funds"
+          ? "Not enough game tokens for that — earn more in Flux Rec first."
+          : result.error === "already_owned"
+            ? "You already have Flux Rec+."
+            : result.error === "price changed"
+              ? "The price just changed — reloading the shop."
+              : "Couldn't complete that purchase — try again in a bit."
+      );
+      if (result.error === "price changed") {
+        const fresh = await fetchShop(token);
+        setShop(fresh);
+      }
+      return;
+    }
+    const bought = shop?.items.find((i) => i.id === item);
+    setBuyDone(
+      bought
+        ? item === "plus"
+          ? "Flux Rec+ is yours — it shows up in the game right away."
+          : `${bought.name} added — your boosts are ready in the game.`
+        : "Purchase complete — it shows up in the game right away."
+    );
+    setShop((prev) =>
+      prev
+        ? {
+            ...prev,
+            tokens: result.purchase.tokens ?? prev.tokens,
+            hasPlus: result.purchase.hasPlus,
+            plusUntil: result.purchase.plusUntil,
+          }
+        : prev
+    );
+  }, [token, buyBusy, shop]);
 
   const totalVisits = rooms.reduce((n, r) => n + r.visits, 0);
 
@@ -425,6 +485,65 @@ export default function FluxRecPage() {
             </div>
           )}
           {postError ? <p className="frx-empty" role="alert">{postError}</p> : null}
+        </section>
+      ) : null}
+
+      {/* Linked account: Plus & boosts shop (game tokens) */}
+      {linked ? (
+        <section className="frx-section">
+          <div className="frx-section-head">
+            <h2><Star className="mr-1 inline h-4 w-4" /> Plus &amp; boosts</h2>
+            <span>{shop ? `${formatCompact(shop.tokens)} tokens` : mineLoading ? "Loading…" : ""}</span>
+          </div>
+          {shop === null ? (
+            <p className="frx-empty">Couldn&apos;t load the shop — check your link and try again.</p>
+          ) : (
+            <>
+              <p className="frx-empty">
+                Buy with your in-game tokens — no real money. Purchases sync into the game live, no restart needed.
+              </p>
+              {shop.hasPlus && shop.plusUntil ? (
+                <p className="frx-empty">
+                  Flux Rec+ is active until {new Date(shop.plusUntil).toLocaleDateString()}.
+                </p>
+              ) : null}
+              <div className="frx-shop-grid">
+                {shop.items.map((item) => {
+                  const plusUnavailable = item.id === "plus" && shop.plusPrice === null;
+                  const alreadyPlus = item.id === "plus" && shop.hasPlus;
+                  const afford = shop.tokens >= item.price;
+                  const disabled = buyBusy !== null || plusUnavailable || alreadyPlus || !afford;
+                  return (
+                    <div key={item.id} className="frx-shop-card">
+                      <h3>{item.name}</h3>
+                      <p>{item.description}</p>
+                      <div className="frx-shop-price">
+                        {plusUnavailable ? "Unavailable" : `${formatCompact(item.price)} tokens`}
+                      </div>
+                      <button
+                        type="button"
+                        className="frx-shop-buy"
+                        disabled={disabled}
+                        onClick={() => void handleBuy(item.id)}
+                      >
+                        {buyBusy === item.id
+                          ? "Buying…"
+                          : alreadyPlus
+                            ? "Active"
+                            : plusUnavailable
+                              ? "Unavailable"
+                              : !afford
+                                ? "Not enough tokens"
+                                : "Buy"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          {buyError ? <p className="frx-empty" role="alert">{buyError}</p> : null}
+          {buyDone ? <p className="frx-empty">{buyDone}</p> : null}
         </section>
       ) : null}
 

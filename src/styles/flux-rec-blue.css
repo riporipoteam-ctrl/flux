@@ -164,3 +164,54 @@ html[data-flux-ui="x5"] a:hover {
   font-weight: 700;
   color: var(--flux-success);
 }
+
+/* Plus & boosts shop (Flux Rec #9): token-priced cards + buy buttons. */
+.frx-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.frx-shop-card {
+  border: 1px solid var(--flux-line-strong);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--flux-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.frx-shop-card h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--flux-text);
+}
+.frx-shop-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--flux-muted);
+  flex: 1;
+}
+.frx-shop-price {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--flux-rec-blue);
+}
+.frx-shop-buy {
+  border: 1px solid var(--flux-rec-blue);
+  background: var(--flux-rec-blue);
+  color: #fff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.frx-shop-buy:hover:not(:disabled) {
+  background: var(--flux-rec-blue-hover);
+  border-color: var(--flux-rec-blue-hover);
+}
+.frx-shop-buy:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

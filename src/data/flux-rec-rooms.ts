@@ -10,6 +10,11 @@
  * accounts worker serves the player's own rooms and photos:
  *   GET {base}/fluxsocial/rooms  (Bearer website session token)
  *   GET {base}/fluxsocial/photos (Bearer website session token)
+ *
+ * The same worker sells Flux Rec+ and room boosts for the player's GAME
+ * tokens (not Flux Coins — those are the site's own currency):
+ *   GET {base}/fluxsocial/shop
+ *   POST {base}/fluxsocial/shop/purchase
  */
 
 import { getFluxRecApiBase } from "@/services/fluxrec-pairing";
@@ -130,12 +135,14 @@ export async function fetchLinkedPhotos(token: string): Promise<FluxRecPhoto[]> 
       const isPrivate =
         rawVis === "private" || p.isPrivate === true || p.IsPrivate === true;
       return {
-        id: String(p.id ?? p.Id ?? p.photoId ?? `photo-${i}`),
+        // The server sends `imageId` / `takenAt` (see accounts worker
+        // /fluxsocial/photos); older shapes fall back to id / createdAt.
+        id: String(p.imageId ?? p.ImageId ?? p.id ?? p.Id ?? p.photoId ?? `photo-${i}`),
         url: String(
           p.url ?? p.Url ?? p.imageUrl ?? p.ImageUrl ?? p.src ?? ""
         ),
         caption: String(p.caption ?? p.Caption ?? p.title ?? p.Title ?? ""),
-        createdAt: (p.createdAt ?? p.CreatedAt ?? null) as string | null,
+        createdAt: (p.takenAt ?? p.TakenAt ?? p.createdAt ?? p.CreatedAt ?? null) as string | null,
         // Default private: an in-game photo stays owner-only until the
         // user posts it to the feed (see postPhotoToFeed).
         visibility: isPublic && !isPrivate ? "public" : "private",
@@ -146,26 +153,149 @@ export async function fetchLinkedPhotos(token: string): Promise<FluxRecPhoto[]> 
 }
 
 /**
+ * Persist one photo's visibility server-side (accounts worker
+ * PATCH /fluxsocial/photos/:imageId). Returns true on success.
+ */
+export async function setPhotoVisibility(
+  token: string,
+  photoId: string,
+  visibility: "public" | "private"
+): Promise<boolean> {
+  const base = getFluxRecApiBase();
+  if (!base) return false;
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(
+      `${base}/fluxsocial/photos/${encodeURIComponent(photoId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ visibility }),
+        signal: ctrl.signal,
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
  * Post a private in-game photo to the Flux feed with optional text.
- * The feed post is the public artifact; the photo is marked public locally
- * (the game backend persists visibility server-side — see /fluxsocial/photos).
+ * The feed post is the public artifact; when a linked-account token is
+ * given the photo is also marked public server-side (see
+ * setPhotoVisibility), so the badge survives a reload. The post itself
+ * still succeeds if the visibility call fails.
  * Returns the new post id.
  */
 export async function postPhotoToFeed(
   photo: FluxRecPhoto,
   authorId: string,
-  text: string
+  text: string,
+  token?: string
 ): Promise<string> {
   const { createPost } = await import("@/services/posts");
-  return createPost({
+  const postId = await createPost({
     authorId,
     text: text.trim() || photo.caption || "From Flux Rec",
     extraMedia: [{ type: "image", url: photo.url }],
   });
+  if (token) {
+    const ok = await setPhotoVisibility(token, photo.id, "public");
+    if (!ok) console.warn("postPhotoToFeed: could not persist photo visibility");
+  }
+  return postId;
 }
 
 export function formatCompact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return `${n}`;
+}
+
+/** Shop item ids — 'plus' is Flux Rec+ (1 month), the rest are room-boost packs. */
+export type FluxRecShopItemId = "plus" | "roomBoost3" | "roomBoost10";
+
+export interface FluxRecShopItem {
+  id: FluxRecShopItemId;
+  name: string;
+  description: string;
+  /** Price in GAME tokens (not Flux Coins). */
+  price: number;
+  /** Room boosts granted (boost packs only). */
+  boosts?: number;
+}
+
+export interface FluxRecShop {
+  /** Game token balance. */
+  tokens: number;
+  hasPlus: boolean;
+  plusUntil: string | null;
+  /** Flux Rec+ price in tokens, or null when unconfigured. */
+  plusPrice: number | null;
+  items: FluxRecShopItem[];
+}
+
+export interface FluxRecShopPurchase {
+  item: FluxRecShopItemId;
+  /** Token balance after the purchase (null when the re-read failed — re-fetch the shop). */
+  tokens: number | null;
+  hasPlus: boolean;
+  plusUntil: string | null;
+  boostsGranted?: number;
+}
+
+/** The linked account's shop state: token balance, Plus state, and the catalog. */
+export async function fetchShop(token: string): Promise<FluxRecShop | null> {
+  return authedGet<FluxRecShop>("/fluxsocial/shop", token);
+}
+
+/**
+ * Buy a shop item for game tokens. Returns the purchase on success, or the
+ * server's error code (insufficient_funds, already_owned, price changed, …)
+ * so the page can say why it failed.
+ */
+export async function purchaseShopItem(
+  token: string,
+  item: FluxRecShopItemId
+): Promise<
+  | { ok: true; purchase: FluxRecShopPurchase }
+  | { ok: false; error: string }
+> {
+  const base = getFluxRecApiBase();
+  if (!base) return { ok: false, error: "shop unavailable" };
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const res = await fetch(`${base}/fluxsocial/shop/purchase`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ item }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      let code = "purchase failed";
+      try {
+        const body = (await res.json()) as { error?: unknown };
+        if (typeof body?.error === "string" && body.error) code = body.error;
+      } catch {
+        // Keep the generic message.
+      }
+      return { ok: false, error: code };
+    }
+    return { ok: true, purchase: (await res.json()) as FluxRecShopPurchase };
+  } catch {
+    return { ok: false, error: "shop unavailable" };
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
