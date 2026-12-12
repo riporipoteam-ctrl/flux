@@ -352,3 +352,52 @@ export function clearStoredFluxToken(): void {
     /* storage unavailable */
   }
 }
+
+export type TokenPackId = "tokens1000" | "tokens5000" | "tokens15000";
+
+export const TOKEN_PACKS: Array<{ id: TokenPackId; tokens: number; coins: number }> = [
+  { id: "tokens1000", tokens: 1000, coins: 500 },
+  { id: "tokens5000", tokens: 5000, coins: 2000 },
+  { id: "tokens15000", tokens: 15000, coins: 5000 },
+];
+
+export interface TokenPackPurchase {
+  tokens: number;
+  coins: number;
+  packId: TokenPackId;
+}
+
+/**
+ * Buy a token pack with Flux Coins: the buyTokenPack function debits coins
+ * and mints a signed grant; the accounts worker verifies it and credits the
+ * game balance live. The credit step is idempotent, so one retry is safe.
+ */
+export async function buyTokenPack(packId: TokenPackId): Promise<TokenPackPurchase> {
+  const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([
+    import("firebase/functions"),
+    import("@/lib/firebase"),
+  ]);
+  const callable = httpsCallable<
+    { packId: TokenPackId },
+    { grantToken: string; tokens: number; coins: number; packId: TokenPackId }
+  >(getFunctions(app, "europe-west1"), "buyTokenPack");
+  const { data } = await callable({ packId });
+
+  const base = getFluxRecApiBase();
+  if (!base) throw new Error("not_configured");
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`${base}/fluxsocial/shop/credit-tokens`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.grantToken}` },
+      });
+      if (!res.ok) throw new Error(`credit failed: ${res.status}`);
+      const body = (await res.json()) as { tokens: number };
+      return { tokens: body.tokens, coins: data.coins, packId: data.packId };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("credit failed");
+}
