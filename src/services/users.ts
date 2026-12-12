@@ -110,6 +110,15 @@ export async function getUser(uid: string): Promise<UserProfile | null> {
 
 export async function getUserByUsername(username: string): Promise<UserProfile | null> {
   const uname = formatUsername(username);
+  // Usernames keep their original case on the profile (game usernames like
+  // "Ripo6000"); the reservation collection is keyed lowercase, so resolve
+  // through it first and fall back to the legacy exact query.
+  const reservation = await getDoc(doc(db, "usernames", uname)).catch(() => null);
+  const reservedUid = reservation?.exists() ? reservation.data()?.uid : null;
+  if (typeof reservedUid === "string" && reservedUid) {
+    const userSnap = await getDoc(doc(db, "users", reservedUid));
+    if (userSnap.exists()) return mapUser(userSnap.id, userSnap.data());
+  }
   const q = query(collection(db, "users"), where("username", "==", uname), limit(1));
   const snap = await getDocs(q);
   if (snap.empty) return null;
@@ -265,7 +274,8 @@ export async function claimUsername(uid: string, username: string): Promise<void
     const userRef = doc(db, "users", uid);
     const userSnap = await tx.get(userRef);
     const oldUsername = (userSnap.data()?.username as string) || "";
-    if (oldUsername && oldUsername !== uname) tx.delete(doc(db, "usernames", oldUsername));
+    if (oldUsername && formatUsername(oldUsername) !== uname)
+      tx.delete(doc(db, "usernames", formatUsername(oldUsername)));
     if (!nameSnap.exists()) tx.set(nameRef, { uid });
     tx.update(userRef, { username: uname, updatedAt: serverTimestamp() });
   });
