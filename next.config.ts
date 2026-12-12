@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
       { protocol: "https", hostname: "media.giphy.com" },
       { protocol: "https", hostname: "i.giphy.com" },
+      { protocol: "https", hostname: "img.ripo-ripoteam.workers.dev" },
+      { protocol: "https", hostname: "**.ripo-ripoteam.workers.dev" },
+      { protocol: "https", hostname: "img.recflare.net" },
     ],
   },
   webpack: (config) => {

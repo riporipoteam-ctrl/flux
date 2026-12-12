@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import type { PostWithAuthor } from "@/types";
 import { UserAvatar } from "@/components/shared/user-avatar";
+import { SafeImg } from "@/components/shared/safe-img";
 import {
   BusinessBadge,
   ShopFlairBadge,
@@ -383,8 +384,7 @@ export function PostCard({
                   }}
                   aria-label="View image"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={media.url} alt="" loading="lazy" />
+                  <SafeImg src={media.url} alt="" hideOnError />
                   {media.type === "gif" ? <span style={{ position: "absolute" }} /> : null}
                 </button>
               ))}

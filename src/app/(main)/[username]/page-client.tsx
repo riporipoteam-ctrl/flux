@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeImg } from "@/components/shared/safe-img";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -313,8 +314,7 @@ export default function ProfilePage(
         aria-label={bannerSrc ? "View banner" : undefined}
       >
         {bannerSrc ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={bannerSrc} alt="" />
+          <SafeImg src={bannerSrc} alt="" loading="eager" />
         ) : null}
       </button>
 

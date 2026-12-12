@@ -30,6 +30,7 @@ import { fluxDestinations } from "@/lib/flux-navigation";
 import { cn } from "@/lib/utils";
 const primary: { href: string; label: string; icon: NavIconName }[] = [
   { href: "/home", label: "Home", icon: "home" },
+  { href: "/flux-rec", label: "Flux Rec", icon: "game" },
   { href: "/explore", label: "Explore", icon: "explore" },
   { href: "/notifications", label: "Notifications", icon: "notifications" },
   { href: "/messages", label: "Messages", icon: "messages" },
@@ -89,7 +90,7 @@ export function Sidebar() {
             </Link>
           );
         })}
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button
               className="flux-sidebar-link"
@@ -104,14 +105,14 @@ export function Sidebar() {
             className="flux-more-menu"
             collisionPadding={16}
             side="right"
-            align="end"
+            align="start"
             sideOffset={12}
           >
             <DropdownMenuLabel className="flux-more-menu-title">
               Explore Flux
             </DropdownMenuLabel>
             {fluxDestinations
-              .filter((item) => item.href !== "/groups")
+              .filter((item) => item.href !== "/groups" && item.href !== "/flux-rec")
               .map(({ href, label, icon: Icon }) => (
                 <DropdownMenuItem key={href} asChild>
                   <Link href={href}>
@@ -149,7 +150,7 @@ export function Sidebar() {
           <ComposeBox onSuccess={() => setComposeOpen(false)} autofocus />
         </DialogContent>
       </Dialog>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"

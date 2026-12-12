@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeImg } from "@/components/shared/safe-img";
 import { useCallback, useEffect, useState } from "react";
 import {
   Camera,
@@ -55,7 +56,7 @@ function RoomCard({ room, onOpen }: { room: FluxRecRoom; onOpen: () => void }) {
     <button type="button" onClick={onOpen} className="frx-card" aria-label={`Open ${room.name}`}>
       <div className="frx-thumb">
         {room.imageUrl ? (
-          <img src={room.imageUrl} alt={room.name} loading="lazy" />
+          <SafeImg src={room.imageUrl} alt={room.name} />
         ) : (
           <div className="frx-thumb-fallback">
             <Gamepad2 className="h-10 w-10 text-white/30" />
@@ -87,7 +88,7 @@ function RoomDetail({ room, onClose }: { room: FluxRecRoom; onClose: () => void 
         <DialogTitle className="sr-only">{room.name}</DialogTitle>
         <div className="frx-detail-hero">
           {room.imageUrl ? (
-            <img src={room.imageUrl} alt={room.name} />
+            <SafeImg src={room.imageUrl} alt={room.name} />
           ) : (
             <div className="frx-thumb-fallback">
               <Gamepad2 className="h-16 w-16 text-white/30" />
@@ -588,7 +589,7 @@ export default function FluxRecPage() {
             <div className="frx-photo-grid">
               {myPhotos.map((p) => (
                 <figure key={p.id} className="frx-photo">
-                  <img src={p.url} alt={p.caption || "In-game photo"} loading="lazy" title={p.caption} />
+                  <SafeImg src={p.url} alt={p.caption || "In-game photo"} title={p.caption} />
                   <figcaption>
                     <span className={`frx-photo-vis frx-photo-vis-${p.visibility}`}>
                       {p.visibility === "public" ? (
