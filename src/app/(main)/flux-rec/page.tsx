@@ -1,6 +1,8 @@
 "use client";
 
 import { SafeImg } from "@/components/shared/safe-img";
+import { FluxMark } from "@/components/shared/logo";
+import { MediaLightbox } from "@/components/posts/media-lightbox";
 import { useCallback, useEffect, useState } from "react";
 import {
   Camera,
@@ -29,6 +31,7 @@ import {
   fetchShop,
   formatCompact,
   postPhotoToFeed,
+  setPhotoVisibility,
   purchaseShopItem,
   type FluxRecPhoto,
   type FluxRecRoom,
@@ -329,6 +332,7 @@ export default function FluxRecPage() {
   const [postText, setPostText] = useState("");
   const [postBusy, setPostBusy] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
+  const [photoView, setPhotoView] = useState<number | null>(null);
 
   const handlePostPhoto = useCallback(async (photo: FluxRecPhoto) => {
     if (!user?.uid || postBusy) return;
@@ -349,6 +353,14 @@ export default function FluxRecPage() {
       setPostBusy(false);
     }
   }, [user?.uid, postBusy, postText, token]);
+
+  const handleToggleVisibility = useCallback(async (photo: FluxRecPhoto) => {
+    if (!token) return;
+    const next = photo.visibility === "public" ? "private" : "public";
+    if (await setPhotoVisibility(token, photo.id, next)) {
+      setMyPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, visibility: next } : p)));
+    }
+  }, [token]);
 
   useEffect(() => {
     let alive = true;
@@ -516,14 +528,14 @@ export default function FluxRecPage() {
 
       {/* Hero — real Flux Rec logo */}
       <section className="frx-hero">
-        <div className="frx-hero-logo">
-          <img src="/brand/flux-rec-logo.png" alt="Flux Rec" />
+        <div className="frx-hero-logo" role="img" aria-label="Flux Rec">
+          <FluxMark size={92} />
         </div>
         <div className="frx-hero-text">
-          <p className="frx-hero-kicker">The private Rec Room revival</p>
+          <p className="frx-hero-kicker">The public Rec Room revival</p>
           <h1>Welcome to Flux Rec</h1>
           <p>
-            Ripo Team&apos;s private revival of Rec Room — the social hangout, the
+            Ripo Team&apos;s public revival of Rec Room — the social hangout, the
             games, the maker pen chaos, all running on our own servers. Browse live
             rooms below, and link your game account to see your own rooms and photos
             right here.
@@ -587,9 +599,16 @@ export default function FluxRecPage() {
             </p>
           ) : (
             <div className="frx-photo-grid">
-              {myPhotos.map((p) => (
+              {myPhotos.map((p, photoIndex) => (
                 <figure key={p.id} className="frx-photo">
-                  <SafeImg src={p.url} alt={p.caption || "In-game photo"} title={p.caption} />
+                  <button
+                    type="button"
+                    className="frx-photo-open"
+                    onClick={() => setPhotoView(photoIndex)}
+                    aria-label="View photo"
+                  >
+                    <SafeImg src={p.url} alt={p.caption || "In-game photo"} title={p.caption} />
+                  </button>
                   <figcaption>
                     <span className={`frx-photo-vis frx-photo-vis-${p.visibility}`}>
                       {p.visibility === "public" ? (
@@ -636,6 +655,43 @@ export default function FluxRecPage() {
             </div>
           )}
           {postError ? <p className="frx-empty" role="alert">{postError}</p> : null}
+          <MediaLightbox
+            open={photoView !== null}
+            urls={myPhotos.map((p) => p.url)}
+            index={photoView ?? 0}
+            onClose={() => setPhotoView(null)}
+            onIndex={setPhotoView}
+            caption={photoView !== null ? myPhotos[photoView]?.caption : undefined}
+            actions={
+              photoView !== null && myPhotos[photoView] ? (
+                <>
+                  {!myPhotos[photoView].postedToFeed ? (
+                    <button
+                      type="button"
+                      className="flux-lightbox-action primary"
+                      disabled={postBusy}
+                      onClick={() => void handlePostPhoto(myPhotos[photoView])}
+                    >
+                      <Send className="h-4 w-4" /> {postBusy ? "Publishing…" : "Publish to feed"}
+                    </button>
+                  ) : (
+                    <span className="flux-lightbox-action">Posted to feed</span>
+                  )}
+                  <button
+                    type="button"
+                    className="flux-lightbox-action"
+                    onClick={() => void handleToggleVisibility(myPhotos[photoView])}
+                  >
+                    {myPhotos[photoView].visibility === "public" ? (
+                      <><Lock className="h-4 w-4" /> Make private</>
+                    ) : (
+                      <><Globe className="h-4 w-4" /> Make public</>
+                    )}
+                  </button>
+                </>
+              ) : null
+            }
+          />
         </section>
       ) : null}
 

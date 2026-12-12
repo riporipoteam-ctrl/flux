@@ -9,8 +9,10 @@ import {
   Calendar,
   Link as LinkIcon,
   Loader2,
+  Globe,
   LockKeyhole,
   MapPin,
+  Send,
   MessageCircle,
   Share2,
 } from "lucide-react";
@@ -22,6 +24,7 @@ import {
   fetchGameTokens,
   fetchLinkedPhotos,
   fetchPublicPhotos,
+  postPhotoToFeed,
   setPhotoVisibility,
   type FluxRecPhoto,
 } from "@/data/flux-rec-rooms";
@@ -51,6 +54,7 @@ import {
 import { cn, formatCount } from "@/lib/utils";
 import { MOOD_OPTIONS } from "@/lib/default-avatars";
 import { ImageViewer } from "@/components/shared/image-viewer";
+import { MediaLightbox } from "@/components/posts/media-lightbox";
 import {
   flairForDecoration,
   getCatalogItem,
@@ -487,6 +491,7 @@ export default function ProfilePage(
               visibility={photoVisibility}
               onVisibilityChange={setPhotoVisibility}
               isOwn={isOwn}
+              authorId={user?.uid ?? null}
               accountId={profile.fluxRecAccountId ?? null}
             />
           ) : posts.length === 0 ? (
@@ -601,15 +606,19 @@ function PhotosPanel({
   visibility,
   onVisibilityChange,
   isOwn,
+  authorId,
   accountId,
 }: {
   visibility: "public" | "private";
   onVisibilityChange: (v: "public" | "private") => void;
   isOwn: boolean;
+  authorId: string | null;
   accountId: number | null;
 }) {
   const [photos, setPhotos] = useState<FluxRecPhoto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewIndex, setViewIndex] = useState<number | null>(null);
+  const [publishBusy, setPublishBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -642,6 +651,22 @@ function PhotosPanel({
       setPhotos((prev) =>
         prev.map((p) => (p.id === photo.id ? { ...p, visibility: next } : p))
       );
+    }
+  };
+
+  const publish = async (photo: FluxRecPhoto) => {
+    if (!authorId || publishBusy) return;
+    setPublishBusy(true);
+    try {
+      await postPhotoToFeed(photo, authorId, "", readStoredFluxToken() ?? undefined);
+      setPhotos((prev) =>
+        prev.map((p) => (p.id === photo.id ? { ...p, visibility: "public", postedToFeed: true } : p))
+      );
+      toast.success("Photo published to your feed");
+    } catch {
+      toast.error("Couldn't publish that photo — try again.");
+    } finally {
+      setPublishBusy(false);
     }
   };
 
@@ -695,21 +720,26 @@ function PhotosPanel({
             gap: 8,
           }}
         >
-          {shown.map((photo) => (
+          {shown.map((photo, photoIndex) => (
             <figure key={photo.id} style={{ margin: 0 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photo.url}
-                alt={photo.caption || "Flux Rec photo"}
-                loading="lazy"
-                style={{
-                  width: "100%",
-                  aspectRatio: "4 / 3",
-                  objectFit: "cover",
-                  borderRadius: 12,
-                  display: "block",
-                }}
-              />
+              <button
+                type="button"
+                onClick={() => setViewIndex(photoIndex)}
+                aria-label="View photo"
+                style={{ display: "block", width: "100%", padding: 0, border: "none", background: "transparent", cursor: "zoom-in" }}
+              >
+                <SafeImg
+                  src={photo.url}
+                  alt={photo.caption || "Flux Rec photo"}
+                  style={{
+                    width: "100%",
+                    aspectRatio: "4 / 3",
+                    objectFit: "cover",
+                    borderRadius: 12,
+                    display: "block",
+                  }}
+                />
+              </button>
               {isOwn ? (
                 <button
                   type="button"
@@ -737,6 +767,43 @@ function PhotosPanel({
           </p>
         </div>
       )}
+      <MediaLightbox
+        open={viewIndex !== null}
+        urls={shown.map((p) => p.url)}
+        index={viewIndex ?? 0}
+        onClose={() => setViewIndex(null)}
+        onIndex={setViewIndex}
+        caption={viewIndex !== null ? shown[viewIndex]?.caption : undefined}
+        actions={
+          isOwn && viewIndex !== null && shown[viewIndex] ? (
+            <>
+              {!shown[viewIndex].postedToFeed ? (
+                <button
+                  type="button"
+                  className="flux-lightbox-action primary"
+                  disabled={publishBusy}
+                  onClick={() => void publish(shown[viewIndex])}
+                >
+                  <Send className="h-4 w-4" /> {publishBusy ? "Publishing…" : "Publish to feed"}
+                </button>
+              ) : (
+                <span className="flux-lightbox-action">Posted to feed</span>
+              )}
+              <button
+                type="button"
+                className="flux-lightbox-action"
+                onClick={() => void toggle(shown[viewIndex])}
+              >
+                {shown[viewIndex].visibility === "public" ? (
+                  <><LockKeyhole className="h-4 w-4" /> Make private</>
+                ) : (
+                  <><Globe className="h-4 w-4" /> Make public</>
+                )}
+              </button>
+            </>
+          ) : null
+        }
+      />
     </div>
   );
 }

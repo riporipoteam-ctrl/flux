@@ -36,7 +36,7 @@ export function MobileDrawer({
   onClose: () => void;
 }) {
   const pathname = usePathname();
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, loading } = useAuth();
   const linkedGame = useFluxLink();
   const isAdmin = profile?.isAdmin || linkedGame?.isDeveloper;
   const { resolved, setTheme } = useTheme();
@@ -107,8 +107,17 @@ export function MobileDrawer({
               clickable={false}
               decorations={profile?.decorations}
             />
-            <strong>{profile?.displayName || "Your profile"}</strong>
-            <span>@{profile?.username || "flux"}</span>
+            {loading && !profile ? (
+              <>
+                <span className="flux-account-skeleton flux-account-skeleton-line" aria-hidden="true" />
+                <span className="flux-account-skeleton flux-account-skeleton-line short" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                <strong>{profile?.displayName || "Your profile"}</strong>
+                <span>@{profile?.username || "flux"}</span>
+              </>
+            )}
             <p>
               <b>{formatCount(profile?.followingCount || 0)}</b> following{" "}
               <b>{formatCount(profile?.followersCount || 0)}</b> followers
