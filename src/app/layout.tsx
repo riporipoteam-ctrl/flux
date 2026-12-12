@@ -21,6 +21,7 @@ import "@/styles/askai-grok.css";
 import "@/styles/flux-platform.css";
 import "@/styles/flux-social-navigation.css";
 import "@/styles/flux-rec-blue.css";
+import "@/styles/flux-v14-redesign.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";

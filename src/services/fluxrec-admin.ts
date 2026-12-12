@@ -1,0 +1,63 @@
+import { FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
+
+const API_BASE = "https://api.ripo-ripoteam.workers.dev";
+
+async function adminCall<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error || `Admin request failed (${res.status})`);
+  return data;
+}
+
+export interface GamePlayer {
+  accountId: number;
+  username: string;
+  displayName?: string;
+  profileImage?: string;
+  isDeveloper?: boolean;
+  isModerator?: boolean;
+}
+
+export const searchGamePlayers = (q: string) =>
+  adminCall<{ players: GamePlayer[] }>(`/api/admin/v1/players/search?q=${encodeURIComponent(q)}`);
+
+export const grantGameTokens = (username: string, amount: number) =>
+  adminCall("/api/admin/v1/tokens/grant", { username, amount });
+
+export const grantRoomBoosts = (username: string, count: number) =>
+  adminCall("/api/admin/v1/boosts/grant", { username, count });
+
+/** months: 1, 2, 12… 0 = never expires, -1 = remove. */
+export const setGamePlus = (username: string, durationMonths: number) =>
+  adminCall("/api/admin/v1/membership/set", { username, duration_months: durationMonths });
+
+/** durationMinutes: 0 = permanent. Online players are kicked to their dorm
+ *  and shown the native ban message with the reason. */
+export const banGamePlayer = (
+  username: string,
+  reason: string,
+  durationMinutes: number,
+  voiceBan = false
+) =>
+  adminCall("/api/admin/v1/bans/create", {
+    username,
+    reason,
+    duration_minutes: durationMinutes,
+    voice_ban: voiceBan,
+  });
+
+export const liftGameBan = (username: string) =>
+  adminCall("/api/admin/v1/bans/lift", { username });
+
+export const listGameBans = () => adminCall<{ bans: unknown[] }>("/api/admin/v1/bans/list");
+
+export const listOnlinePlayers = () =>
+  adminCall<{ players: unknown[] }>("/api/admin/v1/players/online");

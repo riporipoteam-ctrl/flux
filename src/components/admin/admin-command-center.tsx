@@ -14,6 +14,7 @@ import {
   Crown,
   Eye,
   FileWarning,
+  Gamepad2,
   Gift,
   Loader2,
   MessageSquareWarning,
@@ -66,8 +67,9 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import { VerifiedBadge } from "@/components/shared/verified-badge";
 import { cn, formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
+import FluxRecAdminPanel from "@/components/admin/fluxrec-admin-panel";
 
-type AdminTab = "overview" | "users" | "reports" | "content" | "logs";
+type AdminTab = "overview" | "fluxrec" | "users" | "reports" | "content" | "logs";
 
 export default function AdminCommandCenter() {
   const { user, profile } = useAuth();
@@ -151,6 +153,7 @@ export default function AdminCommandCenter() {
       <div className="mx-auto max-w-7xl px-3 py-5 sm:px-5 sm:py-7">
         <nav className="flex gap-2 overflow-x-auto pb-3 no-scrollbar">
           <Tab active={tab === "overview"} icon={Activity} label="Overview" onClick={() => setTab("overview")} />
+          <Tab active={tab === "fluxrec"} icon={Gamepad2} label="Flux Rec game" onClick={() => setTab("fluxrec")} />
           <Tab active={tab === "users"} icon={Users} label="Users" onClick={() => setTab("users")} />
           <Tab active={tab === "reports"} icon={FileWarning} label={`Reports ${reports.length ? `(${reports.length})` : ""}`} onClick={() => setTab("reports")} />
           <Tab active={tab === "content"} icon={Eye} label="Content" onClick={() => setTab("content")} />
@@ -169,6 +172,8 @@ export default function AdminCommandCenter() {
             <div className="mt-5 rounded-[28px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114] sm:p-7"><h2 className="text-xl font-black">Recent admin actions</h2><AuditList logs={logs.slice(0, 12)} /></div>
           </section>
         ) : null}
+
+        {tab === "fluxrec" ? <FluxRecAdminPanel /> : null}
 
         {!loading && tab === "users" ? (
           <section className="grid overflow-hidden rounded-[28px] border border-black/7 bg-white dark:border-white/10 dark:bg-[#101114] lg:grid-cols-[380px_minmax(0,1fr)]">
