@@ -272,12 +272,19 @@ export async function signInWithFluxRecAccount(
       onboardingComplete: true,
     };
     if (avatarUrl) patch.avatarUrl = avatarUrl;
-    const gameUsername = linked.username.toLowerCase();
-    if (!data.username && /^[a-z0-9_]{3,}$/.test(gameUsername)) {
-      const reservation = await getDoc(doc(db, "usernames", gameUsername));
+    // Keep the game username's exact case ("Ripo6000", not "ripo6000"); the
+    // reservation key stays lowercase for lookup.
+    const gameUsername = linked.username;
+    const usernameKey = gameUsername.toLowerCase();
+    const currentUsername = typeof data.username === "string" ? data.username : "";
+    if (
+      /^[a-z0-9_]{3,}$/.test(usernameKey) &&
+      (!currentUsername || currentUsername.toLowerCase() === usernameKey)
+    ) {
+      const reservation = await getDoc(doc(db, "usernames", usernameKey));
       if (!reservation.exists() || reservation.data()?.uid === uid) {
         patch.username = gameUsername;
-        await setDoc(doc(db, "usernames", gameUsername), { uid }, { merge: true });
+        await setDoc(doc(db, "usernames", usernameKey), { uid }, { merge: true });
       }
     }
     await setDoc(userRef, patch, { merge: true });
