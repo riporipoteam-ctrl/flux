@@ -168,7 +168,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const ensured = await loadProfile(u);
-        applyProfile(ensured);
+        // Never downgrade a good cached identity with an empty-username
+        // doc (pre-sync race): keep cached username/avatar/displayName.
+        const merged = ensured.username || !cached?.username
+          ? ensured
+          : { ...ensured, username: cached.username,
+              displayName: ensured.displayName || cached.displayName,
+              avatarUrl: ensured.avatarUrl || cached.avatarUrl,
+              onboardingComplete: true };
+        applyProfile(merged);
         if (isCompletedProfile(ensured)) clearOnboardingPending(u.uid);
       } catch (error) {
         console.error("Failed to load profile", error);
@@ -217,6 +225,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
         const result = await signInWithFluxRecAccount(id, password);
         storeFluxToken(result.sessionToken);
+        // Auth listener may have loaded the profile before the game sync
+        // patched the username in; reload so state+cache hold @username.
+        if (auth.currentUser) {
+          const fresh = await loadProfile(auth.currentUser).catch(() => null);
+          if (fresh) applyProfile(fresh.username ? fresh : {
+            ...fresh, username: result.account.username,
+            displayName: fresh.displayName || result.account.displayName,
+            onboardingComplete: true });
+        }
         const { refreshFluxLink } = await import("@/hooks/use-flux-link");
         refreshFluxLink();
         return;
@@ -234,7 +251,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     await signInWithEmailAndPassword(auth, id, password);
-  }, []);
+  }, [applyProfile, loadProfile]);
 
   const signUp = useCallback(async (email: string, password: string, displayName: string) => {
     if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");

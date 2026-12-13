@@ -68,6 +68,7 @@ import { VerifiedBadge } from "@/components/shared/verified-badge";
 import { cn, formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
 import FluxRecAdminPanel from "@/components/admin/fluxrec-admin-panel";
+import { listGameReports, resolveGameReport, type GameReport } from "@/services/fluxrec-admin";
 
 type AdminTab = "overview" | "fluxrec" | "users" | "reports" | "content" | "logs";
 
@@ -78,6 +79,9 @@ export default function AdminCommandCenter() {
   const [tab, setTab] = useState<AdminTab>("overview");
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [reportCategory, setReportCategory] = useState<"flux" | "fluxrec">("flux");
+  const [gameReports, setGameReports] = useState<GameReport[]>([]);
+  const [gameReportKind, setGameReportKind] = useState<string>("all");
   const [content, setContent] = useState<AdminContentItem[]>([]);
   const [logs, setLogs] = useState<Array<Record<string, unknown>>>([]);
   const [selected, setSelected] = useState<UserProfile | null>(null);
@@ -108,6 +112,13 @@ export default function AdminCommandCenter() {
   };
 
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    if (tab !== "reports" || reportCategory !== "fluxrec") return;
+    listGameReports(gameReportKind === "all" ? undefined : gameReportKind)
+      .then((d) => setGameReports(d.reports))
+      .catch((e) => toast.error(e instanceof Error ? e.message : "Could not load Flux Rec reports"));
+  }, [tab, reportCategory, gameReportKind]);
 
   const filteredUsers = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -183,7 +194,17 @@ export default function AdminCommandCenter() {
         ) : null}
 
         {!loading && tab === "reports" ? (
-          <section className="space-y-3">{reports.length ? reports.map((report) => <article key={report.id} className="rounded-[24px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114]"><div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-red-500/10 text-red-600"><AlertTriangle className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-black capitalize">{report.targetType} report</h3><span className="rounded-full bg-muted px-2.5 py-1 text-[9px] font-black">{report.reason}</span></div><p className="mt-2 text-sm leading-6 text-muted-foreground">{report.details || "No additional details."}</p><p className="mt-2 break-all text-[10px] text-muted-foreground">Target: {report.targetId}</p><div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" onClick={() => void run(`dismiss-${report.id}`, () => resolveReport(report.id, user.uid, "dismissed"), "Report dismissed")} disabled={working !== null} className="rounded-full">Dismiss</Button><Button onClick={() => void run(`action-${report.id}`, async () => { if (report.targetType === "post") await moderatePost(user.uid, report.targetId, true); await resolveReport(report.id, user.uid, "actioned"); }, "Report actioned")} disabled={working !== null} className="rounded-full font-black"><Shield className="h-4 w-4" />Take action</Button></div></div></div></article>) : <Empty icon={ShieldCheck} title="No open reports" text="Reported public content and participant-reported messages will appear here." />}</section>
+          <section className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <Button variant={reportCategory === "flux" ? "default" : "outline"} onClick={() => setReportCategory("flux")} className="rounded-full font-black">Flux social</Button>
+              <Button variant={reportCategory === "fluxrec" ? "default" : "outline"} onClick={() => setReportCategory("fluxrec")} className="rounded-full font-black"><Gamepad2 className="h-4 w-4" />Flux Rec</Button>
+              {reportCategory === "fluxrec" ? ["all", "player", "room", "image", "club", "event", "invention", "custom-avatar-item", "chat", "bug", "screenshare"].map((k) => (
+                <Button key={k} variant={gameReportKind === k ? "default" : "outline"} onClick={() => setGameReportKind(k)} className="rounded-full capitalize">{k}</Button>
+              )) : null}
+            </div>
+            {reportCategory === "flux" ? (reports.length ? reports.map((report) => <article key={report.id} className="rounded-[24px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114]"><div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-red-500/10 text-red-600"><AlertTriangle className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-black capitalize">{report.targetType} report</h3><span className="rounded-full bg-muted px-2.5 py-1 text-[9px] font-black">{report.reason}</span></div><p className="mt-2 text-sm leading-6 text-muted-foreground">{report.details || "No additional details."}</p><p className="mt-2 break-all text-[10px] text-muted-foreground">Target: {report.targetId}</p><div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" onClick={() => void run(`dismiss-${report.id}`, () => resolveReport(report.id, user.uid, "dismissed"), "Report dismissed")} disabled={working !== null} className="rounded-full">Dismiss</Button><Button onClick={() => void run(`action-${report.id}`, async () => { if (report.targetType === "post") await moderatePost(user.uid, report.targetId, true); await resolveReport(report.id, user.uid, "actioned"); }, "Report actioned")} disabled={working !== null} className="rounded-full font-black"><Shield className="h-4 w-4" />Take action</Button></div></div></div></article>) : <Empty icon={ShieldCheck} title="No open reports" text="Reported public content and participant-reported messages will appear here." />) : null}
+            {reportCategory === "fluxrec" ? (gameReports.length ? gameReports.map((report) => <article key={report.id} className="rounded-[24px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114]"><div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-500/10 text-sky-600"><Gamepad2 className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-black capitalize">{report.kind} report</h3><span className="rounded-full bg-muted px-2.5 py-1 text-[9px] font-black">category {report.category}</span>{report.banned ? <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-[9px] font-black text-red-600">banned</span> : null}{report.resolvedAt ? <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-black text-emerald-600">resolved</span> : null}</div><p className="mt-2 text-sm leading-6 text-muted-foreground">{report.details || "No additional details."}</p><p className="mt-2 break-all text-[10px] text-muted-foreground">@{report.reporterUsername} reported @{report.reportedUsername}{report.targetId != null ? ` · target ${report.targetId}` : ""}{report.roomId ? ` · room ${report.roomId}` : ""} · {new Date(report.createdAt).toLocaleString()}</p>{report.resolvedAt ? null : <div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" onClick={() => void run(`game-dismiss-${report.id}`, async () => { await resolveGameReport(report.id); setGameReports((prev) => prev.map((r) => r.id === report.id ? { ...r, resolvedAt: new Date().toISOString() } : r)); }, "Report resolved")} disabled={working !== null} className="rounded-full">Resolve</Button></div>}</div></div></article>) : <Empty icon={ShieldCheck} title="No Flux Rec reports" text="In-game player, room, image, club and bug reports will appear here." />) : null}
+          </section>
         ) : null}
 
         {!loading && tab === "content" ? (

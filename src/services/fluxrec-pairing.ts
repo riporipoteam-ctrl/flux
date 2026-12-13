@@ -286,9 +286,15 @@ export async function signInWithFluxRecAccount(
       // reserved it — otherwise the profile shows "@flux" with no username
       // and the public profile never resolves.
       patch.username = gameUsername;
-      await setDoc(doc(db, "usernames", usernameKey), { uid }, { merge: true });
     }
+    // Profile patch FIRST: a denied reservation write must never block the
+    // username landing on the profile (that left refresh showing "@flux").
     await setDoc(userRef, patch, { merge: true });
+    if (patch.username) {
+      try {
+        await setDoc(doc(db, "usernames", usernameKey), { uid }, { merge: true });
+      } catch { /* reservation is lookup sugar; profile already correct */ }
+    }
   } catch {
     // Profile sync is best-effort; the session itself is what matters.
   }
@@ -417,9 +423,9 @@ export function clearStoredFluxToken(): void {
 export type TokenPackId = "tokens1000" | "tokens5000" | "tokens15000";
 
 export const TOKEN_PACKS: Array<{ id: TokenPackId; tokens: number; coins: number }> = [
-  { id: "tokens1000", tokens: 1000, coins: 500 },
-  { id: "tokens5000", tokens: 5000, coins: 2000 },
-  { id: "tokens15000", tokens: 15000, coins: 5000 },
+  { id: "tokens1000", tokens: 1000, coins: 200 },
+  { id: "tokens5000", tokens: 5000, coins: 800 },
+  { id: "tokens15000", tokens: 15000, coins: 2000 },
 ];
 
 export interface TokenPackPurchase {

@@ -171,9 +171,35 @@ export async function ensureUserDocument(
         repair.isVerified = true;
         repair.verifiedType = "flux";
       }
-    } else if (data.isAdmin || data.isOwner) {
-      repair.isAdmin = false;
-      repair.isOwner = false;
+    }
+    // Game-account profiles (fluxrec-{id}@flux.sitey.my) must self-heal on
+    // refresh: if the sign-in sync ever missed, username stayed empty and
+    // the UI fell back to "@flux" until the next logout/login. Recover the
+    // real game username from the public accounts endpoint and repair.
+    const gameMatch = /^fluxrec-(\d+)@flux\.sitey\.my$/i.exec(email || String(data.email || ""));
+    if (gameMatch && !hasUsername) {
+      try {
+        const res = await fetch(
+          `https://accounts.ripo-ripoteam.workers.dev/account/${gameMatch[1]}`,
+          { signal: AbortSignal.timeout(5000) }
+        );
+        if (res.ok) {
+          const acct = (await res.json()) as { username?: string; displayName?: string };
+          if (acct.username) {
+            repair.username = acct.username;
+            repair.displayName = acct.displayName || acct.username;
+            repair.fluxRecAccountId = Number(gameMatch[1]);
+            repair.onboardingComplete = true;
+            try {
+              await setDoc(
+                doc(db, "usernames", acct.username.toLowerCase()),
+                { uid },
+                { merge: true }
+              );
+            } catch { /* best effort */ }
+          }
+        }
+      } catch { /* offline: cache merge in auth-context covers the paint */ }
     }
     if (data.onboardingComplete !== true && (hasUsername || data.onboardingRequired !== true)) {
       repair.onboardingComplete = true;
@@ -190,7 +216,7 @@ export async function ensureUserDocument(
         console.warn("Could not repair legacy user profile", error);
       }
     }
-    return mapUser(existing.id, { ...data, ...repair, isAdmin: owner, isOwner: owner });
+    return mapUser(existing.id, { ...data, ...repair });
   }
 
   // A definitive server response that the document does not exist means this

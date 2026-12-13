@@ -124,3 +124,59 @@ export interface BanAppeal {
 
 export const listBanAppeals = () =>
   adminCall<{ appeals: BanAppeal[] }>("/api/admin/v1/ban-appeals/list");
+
+export interface OfficialAnnouncement {
+  announcementId: number;
+  title: string;
+  body: string;
+  imageName: string;
+  imageUrl: string;
+  createdAt: string;
+}
+
+export const listAnnouncements = () =>
+  adminCall<{ announcements: OfficialAnnouncement[] }>("/api/admin/v1/announcements/list");
+
+/** Image optional. Pushes live to every online player's Official tab. */
+export async function publishAnnouncement(title: string, body: string, image?: File | null) {
+  const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+  const form = new FormData();
+  form.set("title", title);
+  form.set("body", body);
+  if (image) form.set("image", image);
+  const res = await fetch(`${API_BASE}/api/admin/v1/announcements/create`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(data.error || `Publish failed (${res.status})`);
+  return data;
+}
+
+export const deleteAnnouncement = (id: number) =>
+  adminCall("/api/admin/v1/announcements/delete", { id });
+
+export interface GameReport {
+  id: number;
+  kind: string;
+  targetId: string | number | null;
+  category: number;
+  details: string | null;
+  reporterId: number;
+  reporterUsername: string;
+  reportedId: number;
+  reportedUsername: string;
+  roomId: number | null;
+  banned: boolean;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export const listGameReports = (kind?: string) =>
+  adminCall<{ reports: GameReport[] }>(
+    `/api/admin/v1/reports/list${kind ? `?kind=${encodeURIComponent(kind)}` : ""}`
+  );
+
+export const resolveGameReport = (id: number) =>
+  adminCall("/api/admin/v1/reports/resolve", { id });

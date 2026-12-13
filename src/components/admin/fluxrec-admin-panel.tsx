@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, Coins, Crown, Gamepad2, ImagePlus, Loader2, Rocket, Search, Trash2, UserCheck } from "lucide-react";
+import { Ban, Coins, Crown, Gamepad2, ImagePlus, Loader2, Megaphone, Rocket, Search, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,10 @@ import {
   type LoadingScreen,
   type LoadingScreenDuration,
   type GamePlayer,
+  deleteAnnouncement,
+  listAnnouncements,
+  publishAnnouncement,
+  type OfficialAnnouncement,
 } from "@/services/fluxrec-admin";
 
 const SCREEN_DURATIONS: Array<{ label: string; value: LoadingScreenDuration }> = [
@@ -214,6 +218,15 @@ export default function FluxRecAdminPanel() {
       <LoadingScreensManager />
 
       <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
+        <span className="fluxrec-admin-icon"><Megaphone className="h-6 w-6" /></span>
+        <div>
+          <h2>Announcements</h2>
+          <p>Official announcements for every player — they land in the watch notifications Official tab, live for online players.</p>
+        </div>
+      </div>
+      <AnnouncementsManager />
+
+      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
         <span className="fluxrec-admin-icon"><Ban className="h-6 w-6" /></span>
         <div>
           <h2>Ban appeals</h2>
@@ -360,6 +373,93 @@ function BanAppealsList() {
           <p style={{ margin: "6px 0 0" }}>{a.message}</p>
         </div>
       ))}
+    </div>
+  );
+}
+
+
+function AnnouncementsManager() {
+  const [items, setItems] = useState<OfficialAnnouncement[]>([]);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+
+  const load = async () => {
+    try {
+      const data = await listAnnouncements();
+      setItems(data.announcements ?? []);
+    } catch {
+      /* panel still usable for publishing */
+    }
+  };
+  useEffect(() => { void load(); }, []);
+
+  const pick = (file: File | null) => {
+    setImage(file);
+    setPreview(file ? URL.createObjectURL(file) : null);
+  };
+
+  const publish = async () => {
+    if (!title.trim() || !body.trim()) return;
+    setWorking(true);
+    try {
+      await publishAnnouncement(title.trim(), body.trim(), image);
+      toast.success("Announcement sent to all players' Official tab");
+      setTitle(""); setBody(""); pick(null);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Publish failed");
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="fluxrec-admin-grid">
+        <article>
+          <h3><Megaphone className="h-5 w-5" /> New announcement</h3>
+          <p>Title, description and an optional image — same as loading screens.</p>
+          <div style={{ display: "grid", gap: 10 }}>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" maxLength={120} className="h-11 rounded-2xl" />
+            <Input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Description" maxLength={4000} className="h-11 rounded-2xl" />
+            <Input type="file" accept="image/png,image/jpeg" className="h-11 rounded-2xl"
+              onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="Announcement preview" style={{ width: "100%", borderRadius: 16 }} />
+            ) : null}
+            <Button disabled={working || !title.trim() || !body.trim()} className="rounded-full font-black" onClick={() => void publish()}>
+              {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Megaphone className="h-4 w-4" />}
+              Send to all players
+            </Button>
+          </div>
+        </article>
+        {items.map((a) => (
+          <article key={a.announcementId}>
+            {a.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={a.imageUrl} alt={a.title} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
+            ) : null}
+            <h3>{a.title}</h3>
+            <p>{a.body} · {new Date(a.createdAt).toLocaleString()}</p>
+            <div className="fluxrec-admin-row">
+              <Button variant="destructive" className="rounded-full" disabled={working}
+                onClick={() => {
+                  if (window.confirm(`Delete announcement "${a.title}"?`))
+                    void deleteAnnouncement(a.announcementId).then(load);
+                }}>
+                <Trash2 className="h-4 w-4" /> Delete
+              </Button>
+            </div>
+          </article>
+        ))}
+      </div>
+      {items.length === 0 ? (
+        <p className="fluxrec-admin-empty">No announcements published yet.</p>
+      ) : null}
     </div>
   );
 }
