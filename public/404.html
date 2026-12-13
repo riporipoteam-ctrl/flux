@@ -5,7 +5,7 @@
 // the static-export-safe query routes, then bounce everything else home.
 (function () {
   var path = window.location.pathname.replace(/\/+$/, "");
-  var photo = path.match(/^\/photo\/(\d+)$/);
+  var photo = path.match(/^\/(?:photo|image)\/(\d+)$/);
   if (photo) { window.location.replace("/photo/?id=" + photo[1]); return; }
   var seg = path.split("/").filter(Boolean);
   if (seg.length === 1 && /^[A-Za-z0-9_.-]+$/.test(seg[0])) {

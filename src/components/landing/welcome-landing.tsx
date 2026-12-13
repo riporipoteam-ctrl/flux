@@ -242,3 +242,36 @@ export function WelcomeLanding() {
     </main>
   );
 }
+
+/** Signed-in home banner: same latest-release download as the landing. */
+export function DownloadBanner() {
+  const release = useLatestRelease();
+  return (
+    <section
+      aria-label="Download Flux Rec"
+      style={{
+        display: "flex", alignItems: "center", gap: 16, padding: "16px 20px",
+        margin: "12px 16px", borderRadius: 20,
+        background: "linear-gradient(135deg,#0a1626,#123a63)",
+        border: "1px solid rgba(29,155,240,.45)", color: "#fff",
+      }}
+    >
+      <img src={FLUXREC_MARK_DATA_URL} width={52} height={52} alt="Flux Rec" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <strong style={{ display: "block", fontSize: 18 }}>Welcome to Flux Rec</strong>
+        <span style={{ opacity: 0.85, fontSize: 14 }}>
+          The public Rec Room revival — download the game{release.version ? ` (${release.version})` : ""}.
+        </span>
+      </div>
+      <a
+        href={release.url}
+        style={{
+          background: "#1d9bf0", color: "#fff", fontWeight: 700,
+          padding: "10px 18px", borderRadius: 999, whiteSpace: "nowrap",
+        }}
+      >
+        Download{release.sizeMb ? ` · ${release.sizeMb}` : ""}
+      </a>
+    </section>
+  );
+}

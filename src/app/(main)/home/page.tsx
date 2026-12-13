@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useAuth } from "@/contexts/auth-context";
 import { ComposeBox } from "@/components/posts/compose-box";
+import { DownloadBanner } from "@/components/landing/welcome-landing";
 import { PostCard } from "@/components/posts/post-card";
 import { getForYouFeed, getFollowingFeed } from "@/services/posts";
 import type { PostWithAuthor } from "@/types";
@@ -253,6 +254,8 @@ export default function HomePage() {
           </button>
         </div>
       </header>
+
+      <DownloadBanner />
 
       {/* Composer */}
       <section className="xxcomposer" aria-label="Create a post">
