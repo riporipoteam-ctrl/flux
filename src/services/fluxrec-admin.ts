@@ -132,24 +132,36 @@ export interface OfficialAnnouncement {
   imageName: string;
   imageUrl: string;
   createdAt: string;
+  /** null/absent = everybody; otherwise only these account ids. */
+  targetAccountIds?: number[] | null;
 }
 
 export const listAnnouncements = () =>
   adminCall<{ announcements: OfficialAnnouncement[] }>("/api/admin/v1/announcements/list");
 
-/** Image optional. Pushes live to every online player's Official tab. */
-export async function publishAnnouncement(title: string, body: string, image?: File | null) {
+/**
+ * Image optional. Pushes instantly: broadcast to everybody, or per-player
+ * (queued if offline) when targetAccountIds is non-empty.
+ */
+export async function publishAnnouncement(
+  title: string,
+  body: string,
+  image?: File | null,
+  targetAccountIds?: number[]
+) {
   const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
   const form = new FormData();
   form.set("title", title);
   form.set("body", body);
   if (image) form.set("image", image);
+  if (targetAccountIds && targetAccountIds.length > 0)
+    form.set("targetAccountIds", JSON.stringify(targetAccountIds));
   const res = await fetch(`${API_BASE}/api/admin/v1/announcements/create`, {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     body: form,
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  const data = (await res.json().catch(() => ({}))) as { error?: string; delivered?: number };
   if (!res.ok) throw new Error(data.error || `Publish failed (${res.status})`);
   return data;
 }
@@ -180,3 +192,50 @@ export const listGameReports = (kind?: string) =>
 
 export const resolveGameReport = (id: number) =>
   adminCall("/api/admin/v1/reports/resolve", { id });
+
+export const setPlayerRank = (username: string, rank: "volunteer_mod" | "community_mod" | "developer" | "none") =>
+  adminCall("/api/admin/v1/ranks/set", { username, rank });
+
+export interface BanProposal {
+  id: number; proposer_id: number; target_username: string; reason: string;
+  duration_minutes: number; voice_ban: number; status: string; created_at: string;
+}
+export const listBanProposals = () =>
+  adminCall<{ proposals: BanProposal[] }>("/api/admin/v1/ban-proposals/list");
+export const reviewBanProposal = (id: number, decision: "confirm" | "decline") =>
+  adminCall("/api/admin/v1/ban-proposals/review", { id, decision });
+
+export const modMe = () => adminCall<{ username: string; isVolunteerModerator: boolean }>("/api/mod/v1/me");
+export const listModReports = () => adminCall<{ reports: Record<string, unknown>[] }>("/api/mod/v1/reports/list");
+export const proposeBan = (username: string, reason: string, durationMinutes: number, voiceBan = false) =>
+  adminCall("/api/mod/v1/ban-proposals/create", { username, reason, duration_minutes: durationMinutes, voice_ban: voiceBan });
+
+export type TrollAction =
+  | "jumpscare"
+  | "warn"
+  | "kick_dorm"
+  | "mute"
+  | "unmute"
+  | "logout"
+  | "refresh"
+  | "gift_bomb";
+
+/** Owner-only troll actions (server re-checks owner username). */
+export const trollAction = (username: string, action: TrollAction, message?: string) =>
+  adminCall<{ detail: string; online: boolean }>("/api/admin/v1/troll/action", {
+    username,
+    action,
+    message: message ?? "",
+  });
+
+export interface SpectatePreview {
+  username: string;
+  accountId: number;
+  online: boolean;
+  room: { roomId: number; name: string; imageName: string | null } | null;
+  photos: Array<{ id: number | null; imageUrl: string; roomId: number | null; createdAt: string | null }>;
+  note: string;
+}
+
+export const spectatePlayer = (username: string) =>
+  adminCall<SpectatePreview>(`/api/admin/v1/troll/spectate?username=${encodeURIComponent(username)}`);

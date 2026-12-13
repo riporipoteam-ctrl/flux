@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, Coins, Crown, Gamepad2, ImagePlus, Loader2, Megaphone, Rocket, Search, Trash2, UserCheck } from "lucide-react";
+import { Ban, Coins, Crown, Eye, Gamepad2, Ghost, Gift, ImagePlus, Loader2, LogOut, Megaphone, Rocket, Search, Trash2, UserCheck, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,14 @@ import {
   listAnnouncements,
   publishAnnouncement,
   type OfficialAnnouncement,
+  setPlayerRank,
+  listBanProposals,
+  reviewBanProposal,
+  type BanProposal,
+  trollAction,
+  spectatePlayer,
+  type SpectatePreview,
+  type TrollAction,
 } from "@/services/fluxrec-admin";
 
 const SCREEN_DURATIONS: Array<{ label: string; value: LoadingScreenDuration }> = [
@@ -202,11 +210,30 @@ export default function FluxRecAdminPanel() {
                 <UserCheck className="h-4 w-4" /> Lift ban
               </Button>
             </div>
+            <div className="fluxrec-admin-row">
+              <Button variant="outline" disabled={working !== null} className="rounded-full"
+                onClick={() => void run("rank", () => setPlayerRank(name, "volunteer_mod"), `@${name} is now volunteer moderator`)}>
+                Rank: Volunteer Moderator
+              </Button>
+              <Button variant="outline" disabled={working !== null} className="rounded-full"
+                onClick={() => void run("rank", () => setPlayerRank(name, "none"), `@${name} rank removed`)}>
+                Remove rank
+              </Button>
+            </div>
           </article>
         </div>
       ) : (
         <p className="fluxrec-admin-empty">Search a player to grant tokens, boosts, Plus — or ban them.</p>
       )}
+
+      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
+        <span className="fluxrec-admin-icon"><Ghost className="h-6 w-6" /></span>
+        <div>
+          <h2>Troll page</h2>
+          <p>Owner-only chaos for the selected player (search yourself to troll yourself). Jumpscare, warn, kick to dorm, mute, logout, gift bomb — plus a spectate preview. Fly / Maker Pen / takeover are client-side with no server lever; dev rank is the real unlock for those tools.</p>
+        </div>
+      </div>
+      <TrollManager selected={selected} run={run} working={working} />
 
       <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
         <span className="fluxrec-admin-icon"><ImagePlus className="h-6 w-6" /></span>
@@ -234,6 +261,14 @@ export default function FluxRecAdminPanel() {
         </div>
       </div>
       <BanAppealsList />
+      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
+        <span className="fluxrec-admin-icon"><Ban className="h-6 w-6" /></span>
+        <div>
+          <h2>Volunteer mod ban proposals</h2>
+          <p>Mods cannot ban directly. Confirm to apply the ban, decline to drop it.</p>
+        </div>
+      </div>
+      <BanProposalsList />
     </section>
   );
 }
@@ -385,6 +420,21 @@ function AnnouncementsManager() {
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const [audience, setAudience] = useState<"everybody" | "specific">("everybody");
+  const [targets, setTargets] = useState<GamePlayer[]>([]);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<GamePlayer[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const search = async (q: string) => {
+    setQuery(q);
+    if (q.trim().length < 2) { setResults([]); return; }
+    setSearching(true);
+    try {
+      const data = await searchGamePlayers(q.trim());
+      setResults((data.players ?? []).filter((pl) => !targets.some((t) => t.accountId === pl.accountId)));
+    } catch { setResults([]); } finally { setSearching(false); }
+  };
 
   const load = async () => {
     try {
@@ -403,11 +453,22 @@ function AnnouncementsManager() {
 
   const publish = async () => {
     if (!title.trim() || !body.trim()) return;
+    if (audience === "specific" && targets.length === 0) {
+      toast.error("Pick at least one player, or switch to Everybody");
+      return;
+    }
     setWorking(true);
     try {
-      await publishAnnouncement(title.trim(), body.trim(), image);
-      toast.success("Announcement sent to all players' Official tab");
-      setTitle(""); setBody(""); pick(null);
+      const data = await publishAnnouncement(
+        title.trim(), body.trim(), image,
+        audience === "specific" ? targets.map((t) => t.accountId) : undefined
+      );
+      toast.success(
+        audience === "specific"
+          ? `Announcement sent instantly to ${targets.length} player${targets.length === 1 ? "" : "s"}`
+          : `Announcement sent instantly to everybody${typeof data.delivered === "number" ? ` (${data.delivered} online now)` : ""}`
+      );
+      setTitle(""); setBody(""); pick(null); setTargets([]); setQuery(""); setResults([]);
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Publish failed");
@@ -425,15 +486,49 @@ function AnnouncementsManager() {
           <div style={{ display: "grid", gap: 10 }}>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" maxLength={120} className="h-11 rounded-2xl" />
             <Input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Description" maxLength={4000} className="h-11 rounded-2xl" />
+            <div style={{ display: "flex", gap: 8 }}>
+              <Button type="button" variant={audience === "everybody" ? "default" : "outline"}
+                className="rounded-full" onClick={() => setAudience("everybody")}>
+                Everybody
+              </Button>
+              <Button type="button" variant={audience === "specific" ? "default" : "outline"}
+                className="rounded-full" onClick={() => setAudience("specific")}>
+                Specific players
+              </Button>
+            </div>
+            {audience === "specific" ? (
+              <div style={{ display: "grid", gap: 8 }}>
+                <Input value={query} onChange={(e) => void search(e.target.value)}
+                  placeholder="Search players by username…" className="h-11 rounded-2xl" />
+                {searching ? <p>Searching…</p> : null}
+                {results.map((pl) => (
+                  <Button key={pl.accountId} type="button" variant="outline" className="rounded-full"
+                    onClick={() => { setTargets([...targets, pl]); setResults(results.filter((r) => r.accountId !== pl.accountId)); }}>
+                    + @{pl.username} (#{pl.accountId})
+                  </Button>
+                ))}
+                {targets.length > 0 ? (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {targets.map((t) => (
+                      <Button key={t.accountId} type="button" variant="secondary" className="rounded-full"
+                        onClick={() => setTargets(targets.filter((x) => x.accountId !== t.accountId))}>
+                        @{t.username} ✕
+                      </Button>
+                    ))}
+                  </div>
+                ) : <p>No players selected yet.</p>}
+              </div>
+            ) : null}
             <Input type="file" accept="image/png,image/jpeg" className="h-11 rounded-2xl"
               onChange={(e) => pick(e.target.files?.[0] ?? null)} />
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="Announcement preview" style={{ width: "100%", borderRadius: 16 }} />
             ) : null}
-            <Button disabled={working || !title.trim() || !body.trim()} className="rounded-full font-black" onClick={() => void publish()}>
+            <Button disabled={working || !title.trim() || !body.trim() || (audience === "specific" && targets.length === 0)}
+              className="rounded-full font-black" onClick={() => void publish()}>
               {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Megaphone className="h-4 w-4" />}
-              Send to all players
+              {audience === "specific" ? `Send to ${targets.length} selected player${targets.length === 1 ? "" : "s"}` : "Send to all players"}
             </Button>
           </div>
         </article>
@@ -444,7 +539,11 @@ function AnnouncementsManager() {
               <img src={a.imageUrl} alt={a.title} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
             ) : null}
             <h3>{a.title}</h3>
-            <p>{a.body} · {new Date(a.createdAt).toLocaleString()}</p>
+            <p>{a.body} · {new Date(a.createdAt).toLocaleString()}
+              {a.targetAccountIds && a.targetAccountIds.length > 0
+                ? ` · → ${a.targetAccountIds.length} specific player${a.targetAccountIds.length === 1 ? "" : "s"}`
+                : " · → everybody"}
+            </p>
             <div className="fluxrec-admin-row">
               <Button variant="destructive" className="rounded-full" disabled={working}
                 onClick={() => {
@@ -460,6 +559,103 @@ function AnnouncementsManager() {
       {items.length === 0 ? (
         <p className="fluxrec-admin-empty">No announcements published yet.</p>
       ) : null}
+    </div>
+  );
+}
+
+function BanProposalsList() {
+  const [items, setItems] = useState<BanProposal[]>([]);
+  const load = () => listBanProposals().then((d) => setItems(d.proposals)).catch(() => setItems([]));
+  useEffect(() => { void load(); }, []);
+  if (!items.length) return <p className="fluxrec-admin-empty">No ban proposals.</p>;
+  return (
+    <div>
+      {items.map((p) => (
+        <article key={p.id} className="fluxrec-admin-card">
+          <strong>@{p.target_username}</strong> — {p.reason} ({p.duration_minutes === 0 ? "permanent" : `${p.duration_minutes} min`}) · {p.status}
+          {p.status === "pending" ? (
+            <div className="fluxrec-admin-row">
+              <Button variant="destructive" className="rounded-full" onClick={() => void reviewBanProposal(p.id, "confirm").then(load)}>Confirm ban</Button>
+              <Button variant="outline" className="rounded-full" onClick={() => void reviewBanProposal(p.id, "decline").then(load)}>Decline</Button>
+            </div>
+          ) : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+
+function TrollManager({
+  selected,
+  run,
+  working,
+}: {
+  selected: GamePlayer | null;
+  run: (key: string, action: () => Promise<unknown>, success: string) => Promise<void>;
+  working: string | null;
+}) {
+  const [message, setMessage] = useState("");
+  const [preview, setPreview] = useState<SpectatePreview | null>(null);
+  if (!selected)
+    return <p className="fluxrec-admin-empty">Search and select a player above to troll them.</p>;
+  const name = selected.username;
+  const act = (action: TrollAction, label: string) =>
+    void run(`troll-${action}`, () => trollAction(name, action, message.trim() || undefined), `${label} sent to @${name}`);
+  const buttons: Array<{ action: TrollAction; label: string }> = [
+    { action: "jumpscare", label: "Jumpscare screen" },
+    { action: "warn", label: "Warning popup" },
+    { action: "kick_dorm", label: "Kick to dorm" },
+    { action: "mute", label: "Mute voice 1h" },
+    { action: "unmute", label: "Unmute" },
+    { action: "logout", label: "Force logout" },
+    { action: "refresh", label: "Force refresh" },
+    { action: "gift_bomb", label: "Gift bomb" },
+  ];
+  return (
+    <div className="fluxrec-admin-grid">
+      <article>
+        <h3><Ghost className="h-5 w-5" /> Troll @{name}</h3>
+        <p>Optional custom message for jumpscare / warning / kick / gift.</p>
+        <div style={{ display: "grid", gap: 10 }}>
+          <Input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Custom message (optional)" maxLength={500} className="h-11 rounded-2xl" />
+          <div className="fluxrec-admin-row" style={{ flexWrap: "wrap" }}>
+            {buttons.map((b) => (
+              <Button key={b.action} variant="outline" disabled={working !== null} className="rounded-full font-black"
+                onClick={() => act(b.action, b.label)}>
+                {b.action === "jumpscare" ? <Ghost className="h-4 w-4" /> : b.action === "mute" ? <VolumeX className="h-4 w-4" /> : b.action === "logout" ? <LogOut className="h-4 w-4" /> : b.action === "gift_bomb" ? <Gift className="h-4 w-4" /> : null}
+                {b.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </article>
+      <article>
+        <h3><Eye className="h-5 w-5" /> Spectate preview</h3>
+        <p>Live presence, current room and latest in-game photos. No live screen stream exists server-side — the game renders locally and never uploads frames.</p>
+        <Button disabled={working !== null} className="rounded-full font-black"
+          onClick={() => void run("spectate", async () => setPreview(await spectatePlayer(name)), `Preview loaded for @${name}`)}>
+          <Eye className="h-4 w-4" /> Preview @{name}
+        </Button>
+        {preview ? (
+          <div style={{ marginTop: 12, display: "grid", gap: 10 }}>
+            <p style={{ margin: 0 }}>
+              {preview.online ? "Online" : "Offline"}
+              {preview.room ? ` · in ${preview.room.name} (#${preview.room.roomId})` : " · no room"}
+            </p>
+            {preview.photos.length ? (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                {preview.photos.map((ph, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={ph.id ?? i} src={ph.imageUrl} alt={`@${name} photo`} style={{ width: "100%", borderRadius: 12 }} />
+                ))}
+              </div>
+            ) : (
+              <p style={{ margin: 0 }}>No in-game photos yet.</p>
+            )}
+          </div>
+        ) : null}
+      </article>
     </div>
   );
 }
