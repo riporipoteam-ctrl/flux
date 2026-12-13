@@ -218,7 +218,8 @@ export type TrollAction =
   | "unmute"
   | "logout"
   | "refresh"
-  | "gift_bomb";
+  | "gift_bomb"
+  | "fly_on" | "fly_off" | "makerpen_on" | "makerpen_off" | "freeze" | "unfreeze" | "screenshot";
 
 /** Owner-only troll actions (server re-checks owner username). */
 export const trollAction = (username: string, action: TrollAction, message?: string) =>

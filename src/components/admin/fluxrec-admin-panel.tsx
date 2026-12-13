@@ -611,6 +611,13 @@ function TrollManager({
     { action: "logout", label: "Force logout" },
     { action: "refresh", label: "Force refresh" },
     { action: "gift_bomb", label: "Gift bomb" },
+    { action: "fly_on", label: "Give fly" },
+    { action: "fly_off", label: "Remove fly" },
+    { action: "makerpen_on", label: "Give Maker Pen" },
+    { action: "makerpen_off", label: "Remove Maker Pen" },
+    { action: "freeze", label: "Freeze" },
+    { action: "unfreeze", label: "Unfreeze" },
+    { action: "screenshot", label: "Spectate screenshot" },
   ];
   return (
     <div className="fluxrec-admin-grid">
