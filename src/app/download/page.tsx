@@ -8,7 +8,7 @@ export default function Page() {
       <Link href="/api/launcher/latest/" style={{display:"inline-block",marginTop:24,padding:"14px 28px",borderRadius:999,background:"#1d9bf0",color:"#fff",fontWeight:700,textDecoration:"none"}}>Download launcher</Link>
       <h2 style={{fontSize:24,marginTop:40}}>Android</h2>
       <p style={{lineHeight:1.7}}>Flux Rec Android XAPK (2026032301, 2.3 GB). Uninstall official Rec Room first, install with a split/XAPK installer.</p>
-      <a href="https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-android-v1/FluxRec-Android-2026032301.xapk" style={{display:"inline-block",marginTop:16,padding:"14px 28px",borderRadius:999,background:"#1d9bf0",color:"#fff",fontWeight:700,textDecoration:"none"}}>Download Android XAPK</a>
+      <a href="https://github.com/riporipoteam-ctrl/rrflux/releases/tag/fluxrec-android-v1" style={{display:"inline-block",marginTop:16,padding:"14px 28px",borderRadius:999,background:"#1d9bf0",color:"#fff",fontWeight:700,textDecoration:"none"}}>Download Android XAPK (2 parts, join with cat part-* > game.xapk)</a>
       <h2 style={{fontSize:24,marginTop:40}}>iOS</h2>
       <p style={{lineHeight:1.7}}>Flux Rec iOS IPA for Sideloadly (sign with your Apple ID, 7-day refresh).</p>
       <a href="https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-ios-v1/FluxRec-iOS-2026032301.ipa" style={{display:"inline-block",marginTop:16,padding:"14px 28px",borderRadius:999,background:"#1d9bf0",color:"#fff",fontWeight:700,textDecoration:"none"}}>Download iOS IPA</a>
