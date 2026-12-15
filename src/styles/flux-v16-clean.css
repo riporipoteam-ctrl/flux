@@ -1,0 +1,273 @@
+/* Flux v16 — modern clean.
+   Imported last. Calmer neutral surfaces, one blue accent, less glow,
+   tighter radii, clearer hierarchy and focus states. */
+
+:root {
+  --v16-blue: #0f8fe8;
+  --v16-blue-hover: #0b7cc9;
+  --v16-radius: 16px;
+  --v16-radius-sm: 12px;
+  --v16-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+html.dark {
+  --p-canvas: #0a0f16;
+  --p-surface: #111926;
+  --p-soft: #182335;
+  --p-ink: #f4f7fb;
+  --p-muted: #9fb0c3;
+  --p-line: rgba(148, 178, 212, .14);
+  --p-strong: rgba(148, 178, 212, .28);
+  --p-accent: var(--v16-blue);
+  --p-accent-soft: rgba(15, 143, 232, .14);
+  --p-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+}
+html.dim {
+  --p-canvas: #101722;
+  --p-surface: #172232;
+  --p-soft: #1e2c40;
+  --p-ink: #f2f6fb;
+  --p-muted: #a8b8ca;
+  --p-line: rgba(156, 184, 216, .15);
+  --p-strong: rgba(156, 184, 216, .3);
+  --p-accent: var(--v16-blue);
+  --p-accent-soft: rgba(15, 143, 232, .16);
+  --p-shadow: 0 12px 32px rgba(0, 0, 0, .24);
+}
+html.light {
+  --p-canvas: #f5f7fa;
+  --p-surface: #ffffff;
+  --p-soft: #eef2f7;
+  --p-ink: #101c2a;
+  --p-muted: #5d7187;
+  --p-line: rgba(16, 44, 74, .11);
+  --p-strong: rgba(16, 44, 74, .22);
+  --p-accent: var(--v16-blue);
+  --p-accent-soft: #e6f3fd;
+  --p-shadow: 0 10px 28px rgba(16, 44, 74, .08);
+}
+
+body {
+  background: var(--p-canvas) !important;
+  color: var(--p-ink);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -.01em;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+/* One subtle wash instead of layered aurora glows. */
+body::before {
+  background: radial-gradient(900px 420px at 85% -10%, rgba(15,143,232,.12), transparent 62%) !important;
+}
+html.light body::before {
+  background: radial-gradient(900px 420px at 85% -10%, rgba(15,143,232,.08), transparent 62%) !important;
+}
+
+::selection { background: rgba(15,143,232,.28); }
+:focus-visible {
+  outline: 2px solid var(--v16-blue) !important;
+  outline-offset: 2px;
+}
+
+h1 { font-size: clamp(25px, 3vw, 34px); font-weight: 800; letter-spacing: -.035em; line-height: 1.12; }
+h2 { font-weight: 750; letter-spacing: -.025em; line-height: 1.2; }
+h3 { font-weight: 700; letter-spacing: -.015em; }
+p { text-wrap: pretty; }
+
+/* Shell: solid, quiet panels. */
+.flux-app.flux-social .flux-page-column {
+  background: var(--p-surface) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--p-line) !important;
+  border-radius: 20px !important;
+  margin: 12px 0;
+  min-height: calc(100dvh - 24px) !important;
+  box-shadow: var(--p-shadow);
+}
+.flux-app.flux-social .flux-sidebar { padding: 14px 12px 14px 2px !important; }
+.xxrail-card, .flux-rail-card {
+  background: var(--p-surface) !important;
+  backdrop-filter: none;
+  border: 1px solid var(--p-line) !important;
+  border-radius: var(--v16-radius) !important;
+  padding: 18px !important;
+  box-shadow: none;
+}
+
+.flux-sidebar-link {
+  min-height: 50px !important;
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
+  font-size: 17px !important;
+  font-weight: 560 !important;
+  gap: 14px !important;
+  transition: background .18s ease, color .18s ease !important;
+}
+.flux-sidebar-link:hover { background: var(--p-soft) !important; transform: none; }
+.flux-sidebar-link.is-active {
+  background: var(--p-accent-soft) !important;
+  color: var(--v16-blue) !important;
+  font-weight: 750 !important;
+  box-shadow: none;
+}
+.flux-sidebar-post {
+  min-height: 52px !important;
+  border-radius: 14px !important;
+  font-size: 16px !important;
+  font-weight: 750 !important;
+  background: var(--v16-blue) !important;
+  box-shadow: none !important;
+  transition: background .18s ease, transform .18s var(--v16-ease) !important;
+}
+.flux-sidebar-post:hover { background: var(--v16-blue-hover) !important; transform: translateY(-1px); box-shadow: none !important; }
+.flux-sidebar-account {
+  border-radius: 14px !important;
+  padding: 12px !important;
+  background: var(--p-surface) !important;
+  backdrop-filter: none;
+}
+.flux-sidebar-account:hover { background: var(--p-soft) !important; }
+
+.flux-more-menu, .flux-account-menu, [role="dialog"] {
+  border-radius: 18px !important;
+  background: var(--p-surface) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--p-line) !important;
+  box-shadow: 0 20px 48px rgba(0,0,0,.32) !important;
+}
+.flux-more-menu [role="menuitem"], .flux-account-menu [role="menuitem"] {
+  border-radius: 10px !important;
+  min-height: 46px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+.flux-more-menu [role="menuitem"]:hover, .flux-account-menu [role="menuitem"]:hover {
+  background: var(--p-soft) !important;
+  transform: none;
+}
+
+/* Feed: flat rows, no lift-on-hover jitter. */
+article {
+  border-radius: 0 !important;
+  transition: background .18s ease !important;
+}
+article:hover { transform: none; background: color-mix(in srgb, var(--p-soft) 45%, transparent); }
+img { border-radius: 14px; }
+
+button { transition: background .18s ease, color .18s ease, opacity .18s ease, transform .18s var(--v16-ease); }
+button:hover { filter: none; }
+button:active { transform: scale(.98); }
+input, textarea, select {
+  border-radius: var(--v16-radius-sm) !important;
+  background: var(--p-soft) !important;
+  border: 1px solid transparent !important;
+  color: var(--p-ink);
+}
+input::placeholder, textarea::placeholder { color: var(--p-muted); }
+input:focus, textarea:focus, select:focus {
+  border-color: var(--v16-blue) !important;
+  box-shadow: 0 0 0 3px rgba(15,143,232,.18) !important;
+  outline: none !important;
+}
+
+.xxprof-banner {
+  height: clamp(150px, 22vw, 220px) !important;
+  background: linear-gradient(120deg, #0b6fb8, #0f8fe8 60%, #35a9ef) !important;
+}
+.xxprof-ava { margin-top: -52px !important; }
+.xxprof-ava-img, .xxprof-ava .h-24 { width: 112px !important; height: 112px !important; }
+.xxprof-name { font-size: 27px !important; font-weight: 800 !important; }
+.xxprof-head {
+  background: color-mix(in srgb, var(--p-surface) 92%, transparent) !important;
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--p-line) !important;
+}
+.xxbtn { border-radius: 999px !important; font-weight: 750 !important; padding: 10px 22px !important; }
+.xxbtn-black, .xxbtn:not(.xxbtn-outline) {
+  background: var(--v16-blue) !important;
+  box-shadow: none;
+}
+.xxbtn-black:hover, .xxbtn:not(.xxbtn-outline):hover { background: var(--v16-blue-hover) !important; }
+
+[role="tab"] { font-weight: 650 !important; font-size: 15px !important; padding: 14px 8px !important; }
+[role="tab"][aria-selected="true"], [role="tab"][data-state="active"] { color: var(--v16-blue) !important; }
+
+.flux-phone-nav, .flux-mobile-dock-portal {
+  background: color-mix(in srgb, var(--p-surface) 94%, transparent) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--p-line) !important;
+  box-shadow: none;
+}
+.flux-phone-link.is-active { color: var(--v16-blue) !important; }
+.flux-phone-link.is-active svg { filter: none; }
+
+/* Landing (signed-out home): clean dark, solid cards, no heavy glow. */
+.flux-landing {
+  background: radial-gradient(1000px 520px at 82% -12%, rgba(15,143,232,.18), transparent 60%), #0a0f16 !important;
+  color: #f4f7fb !important;
+}
+.flux-landing-top { max-width: 1240px; width: 100%; margin-inline: auto; box-sizing: border-box; }
+.flux-landing-brand { font-weight: 800 !important; letter-spacing: -.02em !important; }
+.flux-landing-brand img { border-radius: 9px !important; background: transparent; }
+.flux-landing-signin, .flux-landing-create {
+  border: 1px solid rgba(148,178,212,.28) !important;
+  background: #111926 !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  transition: border-color .18s ease, background .18s ease !important;
+}
+.flux-landing-signin:hover, .flux-landing-create:hover { border-color: rgba(15,143,232,.7) !important; background: #162235 !important; }
+.flux-landing-kicker { color: #62b6f2 !important; letter-spacing: .14em !important; font-size: 12px !important; }
+.flux-landing-title { font-size: clamp(38px, 6vw, 64px) !important; letter-spacing: -.04em !important; font-weight: 850 !important; }
+.flux-landing-title span { color: var(--v16-blue) !important; }
+.flux-landing-body { color: #a9bccd !important; line-height: 1.6 !important; }
+.flux-landing-features li { color: #dbe6f2 !important; }
+.flux-landing-features li::before { background: var(--v16-blue) !important; box-shadow: none !important; width: 7px !important; height: 7px !important; }
+.flux-landing-download {
+  background: var(--v16-blue) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  font-weight: 800 !important;
+}
+.flux-landing-download:hover { background: var(--v16-blue-hover) !important; transform: translateY(-1px); box-shadow: none !important; }
+.flux-landing-platform {
+  border: 1px solid rgba(148,178,212,.2) !important;
+  background: #111926 !important;
+  border-radius: 14px !important;
+}
+.flux-landing-platform:hover { border-color: rgba(15,143,232,.65) !important; background: #162235 !important; transform: translateY(-1px); }
+.flux-landing-platform small { color: #93a9c2 !important; }
+.flux-landing-art {
+  border-radius: 20px !important;
+  border: 1px solid rgba(148,178,212,.22) !important;
+  background: #111926 !important;
+  box-shadow: 0 20px 48px rgba(0,0,0,.32) !important;
+}
+.flux-landing-art img { border-radius: 0; background: transparent; }
+.flux-landing-arrow {
+  border: 1px solid rgba(148,178,212,.28) !important;
+  background: #111926 !important;
+}
+.flux-landing-dot.active { background: var(--v16-blue) !important; }
+.flux-landing-foot { color: #8499b1 !important; }
+.flux-landing-foot a { color: #62b6f2 !important; }
+
+@media (max-width: 1023px) {
+  .flux-app.flux-social .flux-page-column {
+    border-radius: 0 !important;
+    margin: 0;
+    min-height: 100dvh !important;
+    box-shadow: none;
+  }
+}
+@media (max-width: 560px) {
+  .flux-landing-title { font-size: clamp(34px, 11vw, 44px) !important; }
+  .flux-landing-download, .flux-landing-create { width: 100%; justify-content: center; box-sizing: border-box; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
