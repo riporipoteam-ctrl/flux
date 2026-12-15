@@ -22,8 +22,6 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
-  const [birthday, setBirthday] = useState("");
-  const [birthdayDone, setBirthdayDone] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -45,16 +43,6 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (mode === "login") {
         await signIn(email, password);
       } else {
-        if (!birthdayDone) {
-          if (!birthday) {
-            toast.error("Enter your birthday");
-            setLoading(false);
-            return;
-          }
-          setBirthdayDone(true);
-          setLoading(false);
-          return;
-        }
         if (!/^[A-Za-z0-9_]{3,20}$/.test(username.trim())) {
           toast.error("Username must be 3-20 characters of letters, numbers, or underscore");
           setLoading(false);
@@ -70,10 +58,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           displayName: displayName.trim(),
           email: email.trim(),
           password,
-          birthday,
         });
       }
-      if (mode === "signup" && !birthdayDone) return;
       toast.success(mode === "login" ? "Welcome back" : "Account created — finish your avatar setup");
       router.replace(mode === "signup" ? "/onboarding" : returnAfterAuth());
     } catch (err: unknown) {
@@ -156,24 +142,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </div>
         ) : null}
         <form onSubmit={onSubmit} className="space-y-4">
-          {isSignup && !birthdayDone ? (
-            <div>
-              <label className="flux-field-label" htmlFor="birthday">
-                Birthday
-              </label>
-              <Input
-                id="birthday"
-                type="date"
-                value={birthday}
-                onChange={(e) => setBirthday(e.target.value)}
-                autoComplete="bday"
-                required
-                disabled={loading}
-                className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
-              />
-            </div>
-          ) : null}
-          {isSignup && birthdayDone ? (
+          {isSignup ? (
             <>
               <div>
                 <label className="flux-field-label" htmlFor="username">
@@ -210,7 +179,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               </div>
             </>
           ) : null}
-          {!isSignup || birthdayDone ? (
+          {true ? (
           <>
           <div>
             <label className="flux-field-label" htmlFor="email">
@@ -275,7 +244,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             loading={loading}
             disabled={loading || googleLoading}
           >
-            {isSignup ? (birthdayDone ? "Create account" : "Continue") : "Sign in"}
+            {isSignup ? "Create account" : "Sign in"}
           </Button>
         </form>
 

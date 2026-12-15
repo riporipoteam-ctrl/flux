@@ -40,7 +40,6 @@ interface AuthContextValue {
     displayName: string;
     email: string;
     password: string;
-    birthday: string;
   }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -260,17 +259,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyProfile, loadProfile]);
 
   // Website signup creates the Flux Rec game account itself (single auth
-  // source) — username/display name/email/password/birthday — then signs in
-  // with those same credentials. In the game, username/password/birthday
-  // fields are skipped; avatar customisation + Orientation remain.
+  // source) — username/display name/email/password, NO birthday on website
+  // — then signs in with those same credentials. In the game,
+  // username/password fields are skipped; birthday (game only) + avatar
+  // customisation + Orientation remain.
   const signUp = useCallback(
     async (input: {
       username: string;
       displayName: string;
       email: string;
       password: string;
-      birthday: string;
-    }) => {
+      }) => {
       if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
       const { signUpFluxRecAccount, signInWithFluxRecAccount, storeFluxToken } = await import(
         "@/services/fluxrec-pairing"
@@ -289,7 +288,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: input.email,
             displayName: input.displayName,
             username: created.username,
-            birthDate: input.birthday,
             isJunior: created.isJunior === true,
             fluxRecAccountId: created.accountId,
             setupAvatarComplete: false,

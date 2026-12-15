@@ -53,16 +53,16 @@ export interface FluxSocialExchangeResult {
 
 /**
  * Website signup mints the actual Flux Rec game account (single auth
- * source): birthday (neutral step) + username + display name + email +
- * password. The same username/password then sign in to the game, where
- * those fields are skipped and only avatar + Orientation setup remain.
+ * source): username + display name + email + password. NO birthday on
+ * the website — birthday is asked in the game only. Same credentials
+ * sign in to the game, where username/password are skipped; birthday +
+ * avatar + Orientation setup remain there.
  */
 export async function signUpFluxRecAccount(input: {
   username: string;
   displayName: string;
   email: string;
   password: string;
-  birthday: string;
 }): Promise<FluxSocialExchangeResult> {
   const base = requireBase();
   let res: Response;

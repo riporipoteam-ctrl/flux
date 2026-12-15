@@ -65,8 +65,8 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace("/login");
-    // Website-created Flux Rec accounts already set username/password/
-    // birthday: skip straight to avatar customisation (step 2).
+    // Website-created Flux Rec accounts already set username/password
+    // (birthday is game-only): skip straight to avatar customisation (step 2).
     else if (profile?.username && profile.setupAvatarComplete === false) {
       setUsername(profile.username);
       setDisplayName(profile.displayName || profile.username);
