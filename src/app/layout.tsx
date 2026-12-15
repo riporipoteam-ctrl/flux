@@ -89,12 +89,12 @@ export default function RootLayout({
       lang="en"
       className="light"
       data-accent="blue"
-      data-flux-ui="v16"
+      data-flux-ui="x5"
       data-flux-release={release.slice(0, 12)}
       suppressHydrationWarning
     >
       <head>
-        <meta name="flux-compat-ui" content="x5" data-flux-ui="v16" />
+        <meta name="flux-compat-ui" content="x5" data-flux-ui="x5" />
         <link rel="preconnect" href="https://img.ripo-ripoteam.workers.dev" />
         <link rel="preconnect" href="https://accounts.ripo-ripoteam.workers.dev" />
         <link rel="preconnect" href="https://firestore.googleapis.com" />
