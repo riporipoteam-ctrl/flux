@@ -65,6 +65,14 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace("/login");
+    // Website-created Flux Rec accounts already set username/password/
+    // birthday: skip straight to avatar customisation (step 2).
+    else if (profile?.username && profile.setupAvatarComplete === false) {
+      setUsername(profile.username);
+      setDisplayName(profile.displayName || profile.username);
+      setAvatarPreview(profile.avatarUrl || DEFAULT_AVATARS[0].src);
+      setStep(2);
+    }
     else if (profile?.onboardingComplete || String(profile?.username || "").trim()) router.replace("/home");
     // Deep-linking to onboarding must not be able to reset an existing account.
     // Only the signup/first-time OAuth flow can set this local intent marker.
@@ -129,8 +137,8 @@ export default function OnboardingPage() {
       if (bannerFile) bannerUrl = await uploadBanner(user.uid, bannerFile);
 
       await completeOnboarding(user.uid, {
-        username: formatUsername(username),
-        displayName: displayName.trim(),
+        username: profile?.username || formatUsername(username),
+        displayName: displayName.trim() || profile?.displayName || profile?.username || "",
         bio: bio.trim(),
         avatarUrl,
         bannerUrl,

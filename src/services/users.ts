@@ -70,6 +70,8 @@ function mapUser(id: string, data: DocumentData): UserProfile {
     businessName: data.businessName ?? null,
     coins: data.coins ?? 0,
     fluxRecAccountId: typeof data.fluxRecAccountId === "number" ? data.fluxRecAccountId : null,
+    isJunior: data.isJunior === true,
+    setupAvatarComplete: data.setupAvatarComplete === true ? true : data.setupAvatarComplete === false ? false : undefined,
     planTier,
     planExpiresAt: data.planExpiresAt ?? null,
     askAIUsage: {
@@ -321,6 +323,7 @@ export async function updateUserProfile(
     interests: string[];
     onboardingComplete: boolean;
     onboardingRequired: boolean;
+    setupAvatarComplete: boolean;
     settings: Partial<UserSettings>;
     pinnedPostId: string | null;
     mood: string | null;
@@ -397,6 +400,7 @@ export async function completeOnboarding(
     bannerUrl: data.bannerUrl ?? null,
     interests: data.interests || [],
     onboardingComplete: true,
+    setupAvatarComplete: true,
     onboardingRequired: false,
   });
 }

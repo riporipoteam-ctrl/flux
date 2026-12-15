@@ -94,6 +94,9 @@ export interface UserProfile {
   coins: number;
   /** Linked Flux Rec game account id, when signed in with the game account. */
   fluxRecAccountId?: number | null;
+  /** Under-13 junior account: DMs, free chat and uploads are locked. */
+  isJunior?: boolean;
+  setupAvatarComplete?: boolean;
   planTier: FluxPlanTier;
   planExpiresAt: Timestamp | Date | null;
   askAIUsage: AskAIUsage;

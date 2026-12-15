@@ -21,11 +21,20 @@ export interface FluxSocialPrivacy {
   showInventions: boolean;
 }
 
+export interface FluxSetupFlags {
+  credentials: boolean;
+  birthday: boolean;
+  avatar: boolean;
+  orientationSeeded: boolean;
+}
+
 export interface FluxSocialLinkedAccount {
   accountId: number;
   username: string;
   displayName: string;
   profileImage?: string | null;
+  isJunior?: boolean;
+  setup?: FluxSetupFlags;
   isDeveloper?: boolean;
   isModerator?: boolean;
   privacy: FluxSocialPrivacy;
@@ -37,7 +46,46 @@ export interface FluxSocialExchangeResult {
   username: string;
   displayName: string;
   profileImage?: string | null;
+  isJunior?: boolean;
+  setup?: FluxSetupFlags;
   linkedAt: string;
+}
+
+/**
+ * Website signup mints the actual Flux Rec game account (single auth
+ * source): birthday (neutral step) + username + display name + email +
+ * password. The same username/password then sign in to the game, where
+ * those fields are skipped and only avatar + Orientation setup remain.
+ */
+export async function signUpFluxRecAccount(input: {
+  username: string;
+  displayName: string;
+  email: string;
+  password: string;
+  birthday: string;
+}): Promise<FluxSocialExchangeResult> {
+  const base = requireBase();
+  let res: Response;
+  try {
+    res = await fetch(`${base}/fluxsocial/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new FluxPairingError("network", "Couldn't reach the Flux Rec backend. Check your connection and try again.");
+  }
+  const body = (await res.json().catch(() => null)) as
+    | (FluxSocialExchangeResult & { success?: boolean; error?: string })
+    | null;
+  if (!res.ok || !body?.token) {
+    throw new FluxPairingError(
+      res.status === 429 ? "throttled" : "server",
+      body?.error || "Signup failed. Try again in a bit.",
+      res.status
+    );
+  }
+  return body;
 }
 
 /** Machine-readable pairing failure reason. */
@@ -225,6 +273,8 @@ export interface FluxRecSignInResult {
     username: string;
     displayName: string;
     profileImage?: string | null;
+    isJunior?: boolean;
+    setup?: FluxSetupFlags;
   };
 }
 
@@ -270,6 +320,8 @@ export async function signInWithFluxRecAccount(
       displayName: linked.displayName || linked.username,
       fluxRecAccountId: linked.accountId,
       onboardingComplete: true,
+      isJunior: linked.isJunior === true,
+      setupAvatarComplete: linked.setup?.avatar === true,
     };
     if (avatarUrl) patch.avatarUrl = avatarUrl;
     // Keep the game username's exact case ("Ripo6000", not "ripo6000"); the
@@ -306,6 +358,8 @@ export async function signInWithFluxRecAccount(
       username: linked.username,
       displayName: linked.displayName,
       profileImage: linked.profileImage ?? null,
+      isJunior: linked.isJunior === true,
+      setup: linked.setup,
     },
   };
 }

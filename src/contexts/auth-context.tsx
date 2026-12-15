@@ -35,7 +35,13 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
   updateProfileOptimistic: (patch: Partial<UserProfile>) => void;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, displayName: string) => Promise<void>;
+  signUp: (input: {
+    username: string;
+    displayName: string;
+    email: string;
+    password: string;
+    birthday: string;
+  }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -253,16 +259,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signInWithEmailAndPassword(auth, id, password);
   }, [applyProfile, loadProfile]);
 
-  const signUp = useCallback(async (email: string, password: string, displayName: string) => {
-    if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
-    // This is the only email flow allowed to opt an account into onboarding.
-    // A missing Firestore document on a later sign-in must never recreate this
-    // intent for an existing user.
-    markOnboardingPending(cred.user.uid);
-    await updateProfile(cred.user, { displayName });
-    await ensureUserDocument(cred.user.uid, email, displayName, null);
-  }, []);
+  // Website signup creates the Flux Rec game account itself (single auth
+  // source) — username/display name/email/password/birthday — then signs in
+  // with those same credentials. In the game, username/password/birthday
+  // fields are skipped; avatar customisation + Orientation remain.
+  const signUp = useCallback(
+    async (input: {
+      username: string;
+      displayName: string;
+      email: string;
+      password: string;
+      birthday: string;
+    }) => {
+      if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
+      const { signUpFluxRecAccount, signInWithFluxRecAccount, storeFluxToken } = await import(
+        "@/services/fluxrec-pairing"
+      );
+      const created = await signUpFluxRecAccount(input);
+      storeFluxToken(created.token);
+      const result = await signInWithFluxRecAccount(input.username, input.password);
+      storeFluxToken(result.sessionToken);
+      if (auth.currentUser) {
+        markOnboardingPending(auth.currentUser.uid);
+        const { doc, setDoc } = await import("firebase/firestore");
+        const { db } = await import("@/lib/firebase");
+        await setDoc(
+          doc(db, "users", auth.currentUser.uid),
+          {
+            email: input.email,
+            displayName: input.displayName,
+            username: created.username,
+            birthDate: input.birthday,
+            isJunior: created.isJunior === true,
+            fluxRecAccountId: created.accountId,
+            setupAvatarComplete: false,
+            onboardingComplete: false,
+          },
+          { merge: true }
+        ).catch(() => {});
+        const fresh = await loadProfile(auth.currentUser).catch(() => null);
+        if (fresh) applyProfile(fresh);
+      }
+      const { refreshFluxLink } = await import("@/hooks/use-flux-link");
+      refreshFluxLink();
+    },
+    [applyProfile, loadProfile]
+  );
 
   const signInWithGoogle = useCallback(async () => {
     if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");

@@ -16,6 +16,13 @@ service cloud.firestore {
       return isAdmin();
     }
 
+    // Junior (under-13) accounts: locked DMs/free chat/uploads. The flag is
+    // set at signup from the neutral birthday step and is immutable below.
+    function isJuniorUser() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isJunior', false) == true;
+    }
+
     // ---- Social collections: fully open to signed-in users ----
     match /users/{uid} {
       allow read: if true;
@@ -29,7 +36,7 @@ service cloud.firestore {
         && request.resource.data.get('coins', 0) <= 50;
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isOwner'])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isOwner', 'isJunior', 'birthDate', 'fluxRecAccountId'])
           && request.resource.data.get('coins', 0) - resource.data.get('coins', 0) <= 50)
         || (signedIn()
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -64,7 +71,7 @@ service cloud.firestore {
 
     match /posts/{postId} {
       allow read: if true;
-      allow create: if signedIn();
+      allow create: if signedIn() && !isJuniorUser();
       allow update, delete: if signedIn();
 
       match /likes/{uid} {
@@ -143,10 +150,12 @@ service cloud.firestore {
     }
 
     match /conversations/{convId} {
-      allow read, write: if signedIn();
+      allow read: if signedIn();
+      allow write: if signedIn() && !isJuniorUser();
 
       match /messages/{messageId} {
-        allow read, write: if signedIn();
+        allow read: if signedIn();
+        allow write: if signedIn() && !isJuniorUser();
       }
 
       match /typing/{uid} {

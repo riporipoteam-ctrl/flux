@@ -21,6 +21,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [birthday, setBirthday] = useState("");
+  const [birthdayDone, setBirthdayDone] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -42,15 +45,37 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (mode === "login") {
         await signIn(email, password);
       } else {
-        if (!displayName.trim()) {
-          toast.error("Please enter your name");
+        if (!birthdayDone) {
+          if (!birthday) {
+            toast.error("Enter your birthday");
+            setLoading(false);
+            return;
+          }
+          setBirthdayDone(true);
           setLoading(false);
           return;
         }
-        await signUp(email, password, displayName.trim());
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(username.trim())) {
+          toast.error("Username must be 3-20 characters of letters, numbers, or underscore");
+          setLoading(false);
+          return;
+        }
+        if (!displayName.trim()) {
+          toast.error("Please enter your display name");
+          setLoading(false);
+          return;
+        }
+        await signUp({
+          username: username.trim(),
+          displayName: displayName.trim(),
+          email: email.trim(),
+          password,
+          birthday,
+        });
       }
-      toast.success(mode === "login" ? "Welcome back" : "Account created");
-      router.replace(returnAfterAuth());
+      if (mode === "signup" && !birthdayDone) return;
+      toast.success(mode === "login" ? "Welcome back" : "Account created — finish your avatar setup");
+      router.replace(mode === "signup" ? "/onboarding" : returnAfterAuth());
     } catch (err: unknown) {
       setAuthError(friendlyAuthError(err));
     } finally {
@@ -90,7 +115,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </h1>
         <p className="flux-auth-subtitle">
           {isSignup
-            ? "Create your account and start posting in seconds."
+            ? "One account for Flux and Flux Rec — same username and password in the game."
             : "Use your Flux Rec username and password — everything syncs."}
         </p>
       </motion.div>
@@ -131,23 +156,62 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </div>
         ) : null}
         <form onSubmit={onSubmit} className="space-y-4">
-          {isSignup ? (
+          {isSignup && !birthdayDone ? (
             <div>
-              <label className="flux-field-label" htmlFor="name">
-                Your name
+              <label className="flux-field-label" htmlFor="birthday">
+                Birthday
               </label>
               <Input
-                id="name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Display name"
-                autoComplete="name"
+                id="birthday"
+                type="date"
+                value={birthday}
+                onChange={(e) => setBirthday(e.target.value)}
+                autoComplete="bday"
                 required
                 disabled={loading}
                 className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
               />
             </div>
           ) : null}
+          {isSignup && birthdayDone ? (
+            <>
+              <div>
+                <label className="flux-field-label" htmlFor="username">
+                  Username
+                </label>
+                <Input
+                  id="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  disabled={loading}
+                  className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
+                />
+              </div>
+              <div>
+                <label className="flux-field-label" htmlFor="name">
+                  Display name
+                </label>
+                <Input
+                  id="name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Display name"
+                  autoComplete="name"
+                  required
+                  disabled={loading}
+                  className="flux-auth-input h-13 rounded-2xl px-5 py-3.5 text-[15px]"
+                />
+              </div>
+            </>
+          ) : null}
+          {!isSignup || birthdayDone ? (
+          <>
           <div>
             <label className="flux-field-label" htmlFor="email">
               {isSignup ? "Email address" : "Username or email"}
@@ -202,6 +266,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </button>
           </div>
 
+          </>
+          ) : null}
           <Button
             type="submit"
             size="lg"
@@ -209,7 +275,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             loading={loading}
             disabled={loading || googleLoading}
           >
-            {isSignup ? "Create account" : "Sign in"}
+            {isSignup ? (birthdayDone ? "Create account" : "Continue") : "Sign in"}
           </Button>
         </form>
 
