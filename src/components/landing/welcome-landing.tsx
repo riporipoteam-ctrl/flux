@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 import Link from "next/link";
+import {
+  PLATFORM_DOWNLOADS,
+  WINDOWS_DOWNLOAD,
+} from "@/components/landing/platform-downloads";
 
 /**
  * Signed-out welcome experience for flux.sitey.my root.
@@ -22,35 +26,9 @@ const RELEASES_API =
   "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30";
 // Fallback if the GitHub API is unreachable / rate-limited: a known-good
 // Windows launcher installer, never another platform's file.
-const FALLBACK_DOWNLOAD =
-  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.20/FluxRec-Setup.exe";
+const FALLBACK_DOWNLOAD = WINDOWS_DOWNLOAD;
 
-export const PLATFORM_DOWNLOADS = [
-  {
-    id: "windows",
-    label: "Windows",
-    detail: "Launcher (.exe)",
-    href: FALLBACK_DOWNLOAD,
-  },
-  {
-    id: "android",
-    label: "Android",
-    detail: "One-tap installer (.apk)",
-    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-android-installer/FluxRec-Installer.apk",
-  },
-  {
-    id: "ios",
-    label: "iOS",
-    detail: "Sideloadly (.ipa)",
-    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-ios-v1/FluxRec-iOS-2026032301.ipa",
-  },
-  {
-    id: "quest",
-    label: "Quest",
-    detail: "Beta APK + OBB",
-    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/tag/fluxrec-quest-v1",
-  },
-] as const;
+
 
 type ReleaseInfo = { version: string; url: string; sizeMb: string | null };
 

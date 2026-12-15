@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PLATFORM_DOWNLOADS } from "@/components/landing/welcome-landing";
+import { PLATFORM_DOWNLOADS } from "@/components/landing/platform-downloads";
 
 const NOTES: Record<string, string> = {
   windows:
