@@ -71,7 +71,7 @@ export default function Page() {
             >
               <h2 style={{ fontSize: 24, margin: 0 }}>{p.label}</h2>
               <p style={{ color: "#5db9f5", fontWeight: 700, fontSize: 13, margin: 0 }}>{p.detail}</p>
-              <p style={{ color: "#b9d6ee", lineHeight: 1.6, fontSize: 14.5, margin: 0, flex: 1 }}>
+              <p style={{ color: "#b9d6ee", lineHeight: 1.6, fontSize: 14.5, margin: 0, flex: 1, overflowWrap: "anywhere" }}>
                 {NOTES[p.id]}
               </p>
               <a
