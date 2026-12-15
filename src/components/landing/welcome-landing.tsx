@@ -14,53 +14,74 @@ import Link from "next/link";
  * automatically — no site redeploy needed.
  */
 
+// IMPORTANT: never use releases/latest here. The repo also publishes
+// iOS/Android/Quest releases, and GitHub's "latest" can point at one of
+// those (it pointed at the iOS IPA, so the Windows button downloaded an
+// .ipa). Always pick the newest Windows launcher release explicitly.
 const RELEASES_API =
-  "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases/latest";
-// Fallback if the GitHub API is unreachable / rate-limited: the releases
-// page always lists the newest build first.
+  "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30";
+// Fallback if the GitHub API is unreachable / rate-limited: a known-good
+// Windows launcher installer, never another platform's file.
 const FALLBACK_DOWNLOAD =
-  "https://github.com/riporipoteam-ctrl/rrflux/releases/latest";
+  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.20/FluxRec-Setup.exe";
+
+export const PLATFORM_DOWNLOADS = [
+  {
+    id: "windows",
+    label: "Windows",
+    detail: "Launcher (.exe)",
+    href: FALLBACK_DOWNLOAD,
+  },
+  {
+    id: "android",
+    label: "Android",
+    detail: "One-tap installer (.apk)",
+    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-android-installer/FluxRec-Installer.apk",
+  },
+  {
+    id: "ios",
+    label: "iOS",
+    detail: "Sideloadly (.ipa)",
+    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-ios-v1/FluxRec-iOS-2026032301.ipa",
+  },
+  {
+    id: "quest",
+    label: "Quest",
+    detail: "Beta APK + OBB",
+    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/tag/fluxrec-quest-v1",
+  },
+] as const;
 
 type ReleaseInfo = { version: string; url: string; sizeMb: string | null };
 
 function useLatestRelease(): ReleaseInfo {
   const [info, setInfo] = useState<ReleaseInfo>({
-    version: "",
+    version: "v1.1.20",
     url: FALLBACK_DOWNLOAD,
     sizeMb: null,
   });
 
   useEffect(() => {
     let cancelled = false;
-    try {
-      const cached = sessionStorage.getItem("flux.latestRelease");
-      if (cached) setInfo(JSON.parse(cached) as ReleaseInfo);
-    } catch {
-      /* ignore */
-    }
     fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((rel) => {
-        if (cancelled) return;
-        const assets: Array<{ name: string; size: number; browser_download_url: string }> =
-          Array.isArray(rel?.assets) ? rel.assets : [];
-        const exe =
-          assets.find((a) => /setup.*\.exe$/i.test(a.name)) ??
-          assets.find((a) => a.name.toLowerCase().endsWith(".exe")) ??
-          assets[0];
-        if (!exe) return;
-        const tag = String(rel?.tag_name ?? "");
-        const version = tag.replace(/^.*?-v/, "v") || tag;
-        const next: ReleaseInfo = {
-          version,
-          url: exe.browser_download_url,
-          sizeMb: exe.size ? `${(exe.size / 1024 / 1024).toFixed(1)} MB` : null,
-        };
-        setInfo(next);
-        try {
-          sessionStorage.setItem("flux.latestRelease", JSON.stringify(next));
-        } catch {
-          /* ignore */
+      .then((releases) => {
+        if (cancelled || !Array.isArray(releases)) return;
+        // Newest Windows launcher release only: tag ripo-team-launcher-v*
+        // with a FluxRec-Setup.exe asset. No fallback to other platforms.
+        for (const rel of releases) {
+          const tag = String(rel?.tag_name ?? "");
+          if (!/^ripo-team-launcher-v/i.test(tag)) continue;
+          const assets: Array<{ name: string; size: number; browser_download_url: string }> =
+            Array.isArray(rel?.assets) ? rel.assets : [];
+          const exe = assets.find((a) => /^FluxRec-Setup\.exe$/i.test(a.name));
+          if (!exe || !/\.exe($|\?)/i.test(exe.browser_download_url)) continue;
+          setInfo({
+            version: tag.replace(/^.*?-v/, "v") || tag,
+            url: exe.browser_download_url,
+            sizeMb: exe.size ? `${(exe.size / 1024 / 1024).toFixed(1)} MB` : null,
+          });
+          return;
         }
       })
       .catch(() => {
@@ -143,6 +164,12 @@ export function WelcomeLanding() {
         .flux-landing-download small{font-weight:600;font-size:12.5px;opacity:.92}
         .flux-landing-create{display:inline-flex;align-items:center;color:#e7f3fe;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:16px;border:1px solid rgba(125,190,245,.45);background:rgba(13,32,54,.55)}
         .flux-landing-create:hover{border-color:#1d9bf0}
+        .flux-landing-platforms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px;max-width:640px}
+        @media(max-width:860px){.flux-landing-platforms{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:auto}}
+        .flux-landing-platform{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:1px solid rgba(125,190,245,.28);background:rgba(10,24,42,.62);color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease,background .15s ease}
+        .flux-landing-platform:hover{border-color:#1d9bf0;transform:translateY(-2px);background:rgba(16,42,70,.78)}
+        .flux-landing-platform strong{font-size:15px}
+        .flux-landing-platform small{color:#93b9d8;font-size:12px;line-height:1.35}
         .flux-landing-art{position:relative;border-radius:26px;overflow:hidden;border:1px solid rgba(125,190,245,.3);background:linear-gradient(160deg,rgba(18,52,88,.85),rgba(6,18,34,.9));box-shadow:0 30px 70px rgba(0,0,0,.5);aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
         .flux-landing-art img{width:100%;height:100%;object-fit:cover;display:block;animation:fluxLandingIn .55s ease both}
         .flux-landing-art img.contain{object-fit:contain;padding:12%;box-sizing:border-box}
@@ -193,6 +220,18 @@ export function WelcomeLanding() {
             <Link className="flux-landing-create" href="/signup">
               Create account
             </Link>
+          </div>
+          <div className="flux-landing-platforms" aria-label="Download Flux Rec by platform">
+            {PLATFORM_DOWNLOADS.map((p) => (
+              <a
+                key={p.id}
+                className="flux-landing-platform"
+                href={p.id === "windows" ? release.url : p.href}
+              >
+                <strong>{p.label}</strong>
+                <small>{p.detail}</small>
+              </a>
+            ))}
           </div>
         </div>
 
@@ -270,7 +309,7 @@ export function DownloadBanner() {
           padding: "10px 18px", borderRadius: 999, whiteSpace: "nowrap",
         }}
       >
-        Download{release.sizeMb ? ` · ${release.sizeMb}` : ""}
+        Download for Windows{release.sizeMb ? ` · ${release.sizeMb}` : ""}
       </a>
     </section>
   );
