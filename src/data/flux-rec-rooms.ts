@@ -2,7 +2,7 @@
  * Flux Rec room data — REAL data from the game backend.
  *
  * Public rooms come from the rooms worker:
- *   GET https://rooms.ripo-ripoteam.workers.dev/rooms/hot
+ *   GET https://rooms.ripo-ripoteam.workers.dev/rooms/hot?view=web
  * Room thumbnails resolve against the img worker:
  *   https://img.ripo-ripoteam.workers.dev/{ImageName}
  *
@@ -75,17 +75,40 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[]> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
   try {
-    const res = await fetch(`${ROOMS_API}/rooms/hot`, { signal: ctrl.signal });
+    const res = await fetch(`${ROOMS_API}/rooms/hot?view=web`, { signal: ctrl.signal });
     if (!res.ok) return [];
-    const data = await res.json();
-    const list = Array.isArray(data) ? data : data?.Results ?? data?.rooms ?? [];
+    const data: unknown = await res.json();
+    const list = Array.isArray(data) ? data : isRecord(data) ? data.Results : null;
     if (!Array.isArray(list)) return [];
-    return list.map(toRoom);
+    return list.filter(isRoomCard).map(toRoom);
   } catch {
     return [];
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Reject malformed cards individually so one bad entry cannot hide the feed. */
+function isRoomCard(value: unknown): value is Record<string, unknown> {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.RoomId === "number" && Number.isFinite(value.RoomId) &&
+    typeof value.Name === "string" &&
+    (value.Description == null || typeof value.Description === "string") &&
+    (value.ImageName == null || typeof value.ImageName === "string") &&
+    (value.MaxPlayers == null || (typeof value.MaxPlayers === "number" && Number.isFinite(value.MaxPlayers))) &&
+    (value.IsRRO == null || typeof value.IsRRO === "boolean") &&
+    (value.Tags == null || (Array.isArray(value.Tags) && value.Tags.every(
+      (tag: unknown) => typeof tag === "string" || (isRecord(tag) && typeof tag.Tag === "string")
+    ))) &&
+    (value.Stats == null || (isRecord(value.Stats) && Object.values(value.Stats).every(
+      (stat) => typeof stat === "number" && Number.isFinite(stat)
+    )))
+  );
 }
 
 async function authedGet<T>(path: string, token: string): Promise<T | null> {
