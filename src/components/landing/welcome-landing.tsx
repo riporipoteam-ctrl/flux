@@ -34,7 +34,7 @@ type ReleaseInfo = { version: string; url: string; sizeMb: string | null };
 
 function useLatestRelease(): ReleaseInfo {
   const [info, setInfo] = useState<ReleaseInfo>({
-    version: "v1.1.20",
+    version: "v1.1.27",
     url: FALLBACK_DOWNLOAD,
     sizeMb: null,
   });

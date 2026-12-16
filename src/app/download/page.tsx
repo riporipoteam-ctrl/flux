@@ -1,5 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PLATFORM_DOWNLOADS } from "@/components/landing/platform-downloads";
+import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 
 const NOTES: Record<string, string> = {
   windows:
@@ -13,6 +16,8 @@ const NOTES: Record<string, string> = {
 };
 
 export default function Page() {
+  const [windowsHref, setWindowsHref] = useState(WINDOWS_DOWNLOAD);
+  useEffect(() => { let c=false; resolveLatestWindowsDownload().then(r=>{if(!c) setWindowsHref(r.url)}); return ()=>{c=true}; }, []);
   return (
     <main
       style={{
@@ -75,7 +80,7 @@ export default function Page() {
                 {NOTES[p.id]}
               </p>
               <a
-                href={p.href}
+                href={p.id === "windows" ? windowsHref : p.href}
                 style={{
                   display: "inline-block",
                   textAlign: "center",
