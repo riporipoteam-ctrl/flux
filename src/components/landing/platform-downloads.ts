@@ -5,7 +5,7 @@
  * IPA, so the Windows button downloaded an .ipa).
  */
 export const WINDOWS_DOWNLOAD =
-  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.29/FluxRec-Setup.exe";
+  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.30/FluxRec-Setup.exe";
 
 export const PLATFORM_DOWNLOADS = [
   {
@@ -51,7 +51,7 @@ export async function resolveLatestWindowsDownload(): Promise<{
   url: string;
   sizeMb: string | null;
 }> {
-  const fallback = { version: "v1.1.29", url: WINDOWS_DOWNLOAD, sizeMb: null };
+  const fallback = { version: "v1.1.30", url: WINDOWS_DOWNLOAD, sizeMb: null };
   try {
     const r = await fetch(
       "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30",
@@ -70,7 +70,7 @@ export async function resolveLatestWindowsDownload(): Promise<{
       const exe = assets.find((a) => {
         const name = typeof a?.name === "string" ? a.name : "";
         const url = typeof a?.browser_download_url === "string" ? a.browser_download_url : "";
-        return /^FluxRec-Setup\.exe$/i.test(name) && /\.exe($|\?)/i.test(url);
+        return /^FluxRec-Setup\\.exe$/i.test(name) && /\\.exe($|\\?)/i.test(url);
       });
       if (!exe || typeof exe.browser_download_url !== "string") continue;
       const size = typeof exe.size === "number" ? exe.size : 0;
@@ -81,7 +81,7 @@ export async function resolveLatestWindowsDownload(): Promise<{
       };
     }
   } catch {
-    // network/API failure: keep the pinned v1.1.29 download
+    // network/API failure: keep the pinned v1.1.30 download
   }
   return fallback;
 }
