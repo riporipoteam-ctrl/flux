@@ -70,7 +70,7 @@ export async function resolveLatestWindowsDownload(): Promise<{
       const exe = assets.find((a) => {
         const name = typeof a?.name === "string" ? a.name : "";
         const url = typeof a?.browser_download_url === "string" ? a.browser_download_url : "";
-        return /^FluxRec-Setup\\.exe$/i.test(name) && /\\.exe($|\\?)/i.test(url);
+        return /^FluxRec-Setup\.exe$/i.test(name) && /\.exe($|\?)/i.test(url);
       });
       if (!exe || typeof exe.browser_download_url !== "string") continue;
       const size = typeof exe.size === "number" ? exe.size : 0;
