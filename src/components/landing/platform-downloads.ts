@@ -34,22 +34,54 @@ export const PLATFORM_DOWNLOADS = [
   },
 ] as const;
 
+type LauncherAsset = {
+  name?: unknown;
+  browser_download_url?: unknown;
+  size?: unknown;
+};
+
+type LauncherRelease = {
+  tag_name?: unknown;
+  assets?: unknown;
+};
+
 /** Resolve newest Windows launcher release; fallback is WINDOWS_DOWNLOAD. */
-export async function resolveLatestWindowsDownload(): Promise<{version:string;url:string;sizeMb:string|null}> {
-  const fallback={version:"v1.1.27",url:WINDOWS_DOWNLOAD,sizeMb:null};
-  try{
-    const r=await fetch("https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30",{headers:{Accept:"application/vnd.github+json"}});
-    if(!r.ok) return fallback;
-    const releases=await r.json();
-    if(!Array.isArray(releases)) return fallback;
-    for(const rel of releases){
-      const tag=String(rel?.tag_name??"");
-      if(!/^ripo-team-launcher-v/i.test(tag)) continue;
-      const assets=Array.isArray(rel?.assets)?rel.assets:[];
-      const exe=assets.find((a:any)=>/^FluxRec-Setup\.exe$/i.test(a.name));
-      if(!exe||!/\.exe($|\?)/i.test(exe.browser_download_url)) continue;
-      return {version:tag.replace(/^.*?-v/,"v")||tag,url:exe.browser_download_url,sizeMb:exe.size?`${(exe.size/1024/1024).toFixed(1)} MB`:null};
+export async function resolveLatestWindowsDownload(): Promise<{
+  version: string;
+  url: string;
+  sizeMb: string | null;
+}> {
+  const fallback = { version: "v1.1.27", url: WINDOWS_DOWNLOAD, sizeMb: null };
+  try {
+    const r = await fetch(
+      "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30",
+      { headers: { Accept: "application/vnd.github+json" } },
+    );
+    if (!r.ok) return fallback;
+    const data: unknown = await r.json();
+    if (!Array.isArray(data)) return fallback;
+    for (const raw of data) {
+      const rel = raw as LauncherRelease;
+      const tag = typeof rel?.tag_name === "string" ? rel.tag_name : "";
+      if (!/^ripo-team-launcher-v/i.test(tag)) continue;
+      const assets: LauncherAsset[] = Array.isArray(rel?.assets)
+        ? (rel.assets as LauncherAsset[])
+        : [];
+      const exe = assets.find((a) => {
+        const name = typeof a?.name === "string" ? a.name : "";
+        const url = typeof a?.browser_download_url === "string" ? a.browser_download_url : "";
+        return /^FluxRec-Setup\.exe$/i.test(name) && /\.exe($|\?)/i.test(url);
+      });
+      if (!exe || typeof exe.browser_download_url !== "string") continue;
+      const size = typeof exe.size === "number" ? exe.size : 0;
+      return {
+        version: tag.replace(/^.*?-v/i, "v") || tag,
+        url: exe.browser_download_url,
+        sizeMb: size ? `${(size / 1024 / 1024).toFixed(1)} MB` : null,
+      };
     }
-  }catch{}
+  } catch {
+    // network/API failure: keep the pinned v1.1.27 download
+  }
   return fallback;
 }
