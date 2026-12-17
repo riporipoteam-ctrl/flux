@@ -68,8 +68,8 @@ async function cropImage(
   context.imageSmoothingQuality = "high";
   context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, options.width, options.height);
 
-  const maxBytes = options.maxBytes ?? 1_500_000;
-  const qualities = [options.quality ?? 0.86, 0.76, 0.66, 0.56];
+  const maxBytes = options.maxBytes ?? 4_500_000;
+  const qualities = [options.quality ?? 0.94, 0.9, 0.84, 0.76, 0.66];
   let blob: Blob | null = null;
   for (const quality of qualities) {
     blob = await canvasBlob(canvas, "image/webp", quality);
@@ -88,11 +88,11 @@ async function cropImage(
 }
 
 export async function processProfileAvatar(file: File): Promise<ProcessedImage> {
-  return cropImage(file, { width: 512, height: 512, quality: 0.86, maxBytes: 900_000, fallbackName: "avatar" });
+  return cropImage(file, { width: 512, height: 512, quality: 0.94, maxBytes: 1_800_000, fallbackName: "avatar" });
 }
 
 export async function processProfileBanner(file: File): Promise<ProcessedImage> {
-  return cropImage(file, { width: 1500, height: 500, quality: 0.84, maxBytes: 2_400_000, fallbackName: "banner" });
+  return cropImage(file, { width: 1500, height: 500, quality: 0.94, maxBytes: 4_800_000, fallbackName: "banner" });
 }
 
 export async function processStoryImage(
@@ -103,7 +103,7 @@ export async function processStoryImage(
     throw new Error("Only image files can be processed as Story images.");
   }
   const image = await loadImage(file);
-  const maxDimension = options.maxDimension ?? 1920;
+  const maxDimension = options.maxDimension ?? 3840;
   const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
   const height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -113,7 +113,7 @@ export async function processStoryImage(
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) throw new Error("Flux could not prepare the Story canvas.");
   context.drawImage(image, 0, 0, width, height);
-  const blob = await canvasBlob(canvas, "image/webp", options.quality ?? 0.84);
+  const blob = await canvasBlob(canvas, "image/webp", options.quality ?? 0.93);
   const name = `${safeBaseName(file.name, "story")}.webp`;
   return { file: new File([blob], name, { type: "image/webp", lastModified: Date.now() }), width, height };
 }
@@ -136,7 +136,7 @@ export async function imageToFirestoreFallback(file: File): Promise<string> {
 }
 
 export async function studioThumbnailToDataUrl(file: File): Promise<string> {
-  const processed = await cropImage(file, { width: 960, height: 540, quality: 0.76, maxBytes: 420_000, fallbackName: "thumbnail" });
+  const processed = await cropImage(file, { width: 1280, height: 720, quality: 0.88, maxBytes: 900_000, fallbackName: "thumbnail" });
   return fileToDataUrl(processed.file);
 }
 
