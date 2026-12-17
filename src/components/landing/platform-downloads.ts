@@ -5,7 +5,7 @@
  * IPA, so the Windows button downloaded an .ipa).
  */
 export const WINDOWS_DOWNLOAD =
-  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.32/FluxRec-Setup.exe";
+  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.33/FluxRec-Setup.exe";
 
 export const PLATFORM_DOWNLOADS = [
   {
@@ -51,7 +51,7 @@ export async function resolveLatestWindowsDownload(): Promise<{
   url: string;
   sizeMb: string | null;
 }> {
-  const fallback = { version: "v1.1.32", url: WINDOWS_DOWNLOAD, sizeMb: null };
+  const fallback = { version: "v1.1.33", url: WINDOWS_DOWNLOAD, sizeMb: null };
   try {
     const r = await fetch(
       "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30",
@@ -81,7 +81,7 @@ export async function resolveLatestWindowsDownload(): Promise<{
       };
     }
   } catch {
-    // network/API failure: keep the pinned v1.1.32 download
+    // network/API failure: keep the pinned v1.1.33 download
   }
   return fallback;
 }
