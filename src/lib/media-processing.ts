@@ -92,7 +92,7 @@ export async function processProfileAvatar(file: File): Promise<ProcessedImage> 
 }
 
 export async function processProfileBanner(file: File): Promise<ProcessedImage> {
-  return cropImage(file, { width: 2400, height: 800, quality: 0.93, maxBytes: 4_800_000, fallbackName: "banner" });
+  return cropImage(file, { width: 1500, height: 500, quality: 0.94, maxBytes: 4_800_000, fallbackName: "banner" });
 }
 
 export async function processStoryImage(
