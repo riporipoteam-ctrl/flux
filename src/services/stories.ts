@@ -197,7 +197,7 @@ export async function createStory(input: {
   if (input.file) {
     mediaType = input.file.type.startsWith("video/") ? "video" : "image";
     const preparedFile = mediaType === "image"
-      ? (await processStoryImage(input.file, { maxDimension: 1920, quality: 0.84 })).file
+      ? (await processStoryImage(input.file, { maxDimension: 3840, quality: 0.93 })).file
       : input.file;
     const extension = preparedFile.name.split(".").pop() || (mediaType === "video" ? "mp4" : "webp");
 
