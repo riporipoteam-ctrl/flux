@@ -22,15 +22,15 @@ const NOTES: Record<string, string> = {
 const BADGES: Record<string, string> = { windows: "RECOMMENDED", android: "BETA", ios: "BETA", quest: "BETA" };
 
 const STATIONS = [
-  ["42 · FLUX FM", "42-flux-fm.mp3"],
-  ["43 · NEON FM", "43-neon-fm.mp3"],
-  ["44 · F-ROCK", "44-f-rock.mp3"],
-  ["45 · LOBBY CLASSICS", "45-lobby-classics.mp3"],
-  ["46 · VELVET FM", "46-velvet-fm.mp3"],
-  ["47 · STROBE FM", "47-strobe-fm.mp3"],
-  ["48 · PERREO FM", "48-perreo-fm.mp3"],
-  ["49 · RIMO CTRL FM", "49-rimo-ctrl-fm.mp3"],
-  ["50 · THE NORTH POLE FM", "50-north-pole-fm.mp3"],
+  ["42 · FLUX FM", "42-flux-fm.mp3", "Pop anthems"],
+  ["43 · NEON FM", "43-neon-fm.mp3", "80s neon"],
+  ["44 · F-ROCK", "44-f-rock.mp3", "Rock"],
+  ["45 · LOBBY CLASSICS", "45-lobby-classics.mp3", "Funk · disco"],
+  ["46 · VELVET FM", "46-velvet-fm.mp3", "Chill R&B"],
+  ["47 · STROBE FM", "47-strobe-fm.mp3", "EDM hype"],
+  ["48 · PERREO FM", "48-perreo-fm.mp3", "Latin"],
+  ["49 · RIMO CTRL FM", "49-rimo-ctrl-fm.mp3", "Copycat comedy"],
+  ["50 · THE NORTH POLE FM", "50-north-pole-fm.mp3", "Christmas · Santa DJ"],
 ] as const;
 const stationUrl = (file: string) =>
   `https://github.com/riporipoteam-ctrl/rrflux/releases/download/radio-update50/${file}`;
@@ -129,15 +129,20 @@ export default function Page() {
         <section className="flux-dl-radio" aria-label="Flux Rec radio preview">
           <div className="flux-dl-radio-head">
             <div>
-              <h2>Radio preview</h2>
+              <h2>Flux Radio</h2>
               <p>10-minute preview of stations 42–50. Full radio lives in the in-game Radio prop.</p>
             </div>
             <div className="flux-dl-preview-time" role="timer">
               {previewDone ? "Preview ended" : `${pad(Math.floor(previewLeft / 60))}:${pad(previewLeft % 60)} left`}
             </div>
           </div>
+          <div className={`flux-dl-dial${playing ? " is-playing" : ""}`} aria-hidden="true">
+            {Array.from({ length: 36 }).map((_, i) => (
+              <i key={i} style={{ height: `${22 + ((i * 37) % 78)}%` }} />
+            ))}
+          </div>
           <div className="flux-dl-stations">
-            {STATIONS.map(([label], i) => (
+            {STATIONS.map(([label, , genre], i) => (
               <button
                 key={label}
                 type="button"
@@ -147,6 +152,7 @@ export default function Page() {
                 onClick={() => void togglePreview(i)}
               >
                 {playing && station === i ? "❚❚ " : "▶ "}{label}
+                <small>{genre}</small>
               </button>
             ))}
           </div>
