@@ -6,7 +6,6 @@
    <audio> element. Same-origin audio/mpeg plays everywhere.
    Fail-soft: if anything goes wrong the build still succeeds and the page
    falls back to the release URL at runtime. */
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -23,13 +22,12 @@ for (const file of FILES) {
   try {
     const res = await fetch(`${BASE}/${file}`, { redirect: "follow" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
-    try {
-      execFileSync("ffmpeg", ["-y", "-v", "error", "-i", tmp, "-t", "600", "-c", "copy", dest], { stdio: "inherit" });
-    } catch {
-      // No ffmpeg: ship the full file rather than nothing (still audio/mpeg).
-      execFileSync("cp", [tmp, dest]);
-    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    // Stations are 96 kbps CBR = 12,000 bytes/sec, so the first
+    // 7,200,000 bytes are exactly the 10-minute preview. Byte-slicing
+    // CBR MP3 needs no ffmpeg (not present on the CI runner) and
+    // browsers play the truncated stream with ~600s duration.
+    writeFileSync(dest, buf.subarray(0, 600 * 12000));
     console.log(`[radio-preview] ${file} ready`);
   } catch (err) {
     console.warn(`[radio-preview] ${file} failed (${err.message}); page will use release URL fallback`);
