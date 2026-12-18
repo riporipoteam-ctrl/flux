@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import {
-  clearStoredFluxToken,
-  getFluxSocialMe,
-  readStoredFluxToken,
+  ensureFluxConnection,
+  readStoredFluxAccount,
   type FluxSocialLinkedAccount,
 } from "@/services/fluxrec-pairing";
 
@@ -25,14 +24,9 @@ function publish(account: FluxSocialLinkedAccount | null) {
 }
 
 async function loadLinkedAccount(): Promise<FluxSocialLinkedAccount | null> {
-  const token = readStoredFluxToken();
-  if (!token) return null;
-  try {
-    return await getFluxSocialMe(token);
-  } catch {
-    clearStoredFluxToken();
-    return null;
-  }
+  // Signed in = connected. ensureFluxConnection validates/re-issues the
+  // session silently; transient errors keep the cached account.
+  return ensureFluxConnection();
 }
 
 /** Re-read the link state (after linking/unlinking elsewhere). */
@@ -45,7 +39,7 @@ export function refreshFluxLink(): void {
 
 export function useFluxLink(): FluxSocialLinkedAccount | null {
   const [linked, setLinked] = useState<FluxSocialLinkedAccount | null>(
-    cached ?? null
+    () => cached ?? readStoredFluxAccount()
   );
 
   useEffect(() => {

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { SafeImg } from "@/components/shared/safe-img";
 import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 import { MediaLightbox } from "@/components/posts/media-lightbox";
@@ -41,6 +43,8 @@ import {
 import {
   buyTokenPack,
   clearStoredFluxToken,
+  ensureFluxConnection,
+  readStoredFluxAccount,
   exchangePairingCode,
   getFluxSocialMe,
   linkWithCredentials,
@@ -48,7 +52,6 @@ import {
   storeFluxToken,
   syncGameAvatarToProfile,
   TOKEN_PACKS,
-  unlinkFluxSocial,
   type FluxSocialLinkedAccount,
   type TokenPackId,
 } from "@/services/fluxrec-pairing";
@@ -316,8 +319,8 @@ export default function FluxRecPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<FluxRecRoom | null>(null);
   const [pairOpen, setPairOpen] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [linked, setLinked] = useState<FluxSocialLinkedAccount | null>(null);
+  const [token, setToken] = useState<string | null>(() => readStoredFluxToken());
+  const [linked, setLinked] = useState<FluxSocialLinkedAccount | null>(() => readStoredFluxAccount());
   const [myRooms, setMyRooms] = useState<FluxRecRoom[]>([]);
   const [myPhotos, setMyPhotos] = useState<FluxRecPhoto[]>([]);
   const [mineLoading, setMineLoading] = useState(false);
@@ -367,13 +370,13 @@ export default function FluxRecPage() {
     fetchFluxRecRooms().then((r) => {
       if (alive) { setRooms(r); setLoading(false); }
     });
-    const stored = readStoredFluxToken();
-    if (stored) {
-      setToken(stored);
-      getFluxSocialMe(stored)
-        .then((me) => { if (alive) setLinked(me); })
-        .catch(() => { clearStoredFluxToken(); if (alive) setToken(null); });
-    }
+    // Permanent connection: signed in = connected. Validate/re-issue the
+    // session silently; transient errors never disconnect (the old code
+    // cleared the token on ANY /me error, incl. quota 429s).
+    void ensureFluxConnection().then((me) => {
+      if (!alive) return;
+      if (me) { setLinked(me); setToken(readStoredFluxToken()); }
+    });
     return () => { alive = false; };
   }, []);
 
@@ -410,6 +413,17 @@ export default function FluxRecPage() {
     if (token && linked) void loadMine(token);
   }, [token, linked, loadMine]);
 
+  useEffect(() => {
+    if (!user?.uid) return;
+    let alive = true;
+    void ensureFluxConnection().then((me) => {
+      if (!alive || !me) return;
+      setLinked(me);
+      setToken(readStoredFluxToken());
+    });
+    return () => { alive = false; };
+  }, [user?.uid]);
+
   // Profile picture sync: the Flux avatar is exactly the in-game one. Runs
   // whenever the linked account is known, so outfit changes in game follow.
   useEffect(() => {
@@ -430,20 +444,6 @@ export default function FluxRecPage() {
     []
   );
 
-  const handleUnlink = useCallback(async () => {
-    if (token) {
-      try { await unlinkFluxSocial(token); } catch { /* ignore */ }
-    }
-    clearStoredFluxToken();
-    setToken(null);
-    setLinked(null);
-    setMyRooms([]);
-    setMyPhotos([]);
-    setShop(null);
-    setBuyError(null);
-    setBuyDone(null);
-    refreshFluxLink();
-  }, [token]);
 
   const handleBuy = useCallback(async (item: FluxRecShopItemId) => {
     if (!token || buyBusy) return;
@@ -537,22 +537,19 @@ export default function FluxRecPage() {
           <p>
             Ripo Team&apos;s public revival of Rec Room — the social hangout, the
             games, the maker pen chaos, all running on our own servers. Browse live
-            rooms below, and link your game account to see your own rooms and photos
-            right here.
+            rooms below — your own rooms and photos are right here, connected
+            automatically when you sign in.
           </p>
           <div className="frx-hero-actions">
-            {linked ? (
+            {user || linked ? (
               <span className="frx-linked">
                 <span className="dot" />
-                Linked as {linked.displayName || linked.username}
-                <button type="button" className="frx-unlink" onClick={() => void handleUnlink()}>
-                  Unlink
-                </button>
+                Connected as {linked?.displayName || linked?.username || profile?.displayName || profile?.username || "you"}
               </span>
             ) : (
-              <button type="button" className="frx-connect-btn" onClick={() => setPairOpen(true)}>
-                <Link2 className="h-4 w-4" /> Connect Flux Rec account
-              </button>
+              <Link className="frx-connect-btn" href="/login?next=/flux-rec">
+                <Link2 className="h-4 w-4" /> Sign in
+              </Link>
             )}
             <span className="frx-hero-live" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, color: "#f97316" }}>
               <Flame className="h-4 w-4" />
@@ -797,8 +794,8 @@ export default function FluxRecPage() {
         )}
       </section>
 
-      {/* Link strip for guests */}
-      {!linked ? (
+      {/* Sign-in strip for guests */}
+      {!user && !linked ? (
         <section className="frx-section">
           <div
             style={{
@@ -812,17 +809,16 @@ export default function FluxRecPage() {
           >
             <Star className="h-6 w-6 flex-none text-amber-400" />
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
-              <strong>Link your Flux Rec account</strong> to see your private rooms
-              and in-game photos here.
+              <strong>Sign in</strong> to see your private rooms and in-game photos
+              here — you are connected automatically, no linking step.
             </p>
-            <button
-              type="button"
+            <Link
               className="frx-connect-btn secondary"
               style={{ marginLeft: "auto", flex: "none" }}
-              onClick={() => setPairOpen(true)}
+              href="/login?next=/flux-rec"
             >
-              <Link2 className="h-4 w-4" /> Link
-            </button>
+              <Link2 className="h-4 w-4" /> Sign in
+            </Link>
           </div>
         </section>
       ) : null}

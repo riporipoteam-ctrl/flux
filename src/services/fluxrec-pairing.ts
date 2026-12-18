@@ -111,6 +111,9 @@ export class FluxPairingError extends Error {
 }
 
 export const FLUX_TOKEN_STORAGE_KEY = "fluxrec.link.token";
+/** Cached linked-account snapshot so a signed-in user paints Connected
+ * instantly on load — no waiting on /me, no Connect flash. */
+export const FLUX_ACCOUNT_STORAGE_KEY = "fluxrec.link.account";
 /** Legacy key from the simulation era — stores the raw code, migrated away. */
 const LEGACY_CODE_STORAGE_KEY = "fluxrec.linked";
 
@@ -472,6 +475,91 @@ export function clearStoredFluxToken(): void {
   } catch {
     /* storage unavailable */
   }
+}
+
+export function readStoredFluxAccount(): FluxSocialLinkedAccount | null {
+  if (!storageAvailable()) return null;
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(FLUX_ACCOUNT_STORAGE_KEY) || "null"
+    ) as FluxSocialLinkedAccount | null;
+    return parsed?.accountId && parsed?.username ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeFluxAccount(account: FluxSocialLinkedAccount): void {
+  if (!storageAvailable()) return;
+  try {
+    window.localStorage.setItem(FLUX_ACCOUNT_STORAGE_KEY, JSON.stringify(account));
+  } catch { /* storage unavailable */ }
+}
+
+export function clearStoredFluxAccount(): void {
+  if (!storageAvailable()) return;
+  try { window.localStorage.removeItem(FLUX_ACCOUNT_STORAGE_KEY); } catch { /* ignore */ }
+}
+
+/**
+ * PERMANENT CONNECTION. A signed-in Flux user is connected to Flux Rec —
+ * no Connect button, no pairing code, no waiting. Call on sign-in and on
+ * page load: a stored session is validated (and only a real 401 clears
+ * it — a transient network/quota error must NEVER disconnect anyone);
+ * a missing/dead session is silently re-issued by the backend from the
+ * Firebase sign-in itself. Returns the connected account, or null only
+ * when nobody is signed in / the sign-in cannot prove a game account.
+ */
+let ensureInflight: Promise<FluxSocialLinkedAccount | null> | null = null;
+export function ensureFluxConnection(): Promise<FluxSocialLinkedAccount | null> {
+  if (ensureInflight) return ensureInflight;
+  ensureInflight = (async () => {
+    const stored = readStoredFluxToken();
+    if (stored) {
+      try {
+        const me = await getFluxSocialMe(stored);
+        storeFluxAccount(me);
+        return me;
+      } catch (error) {
+        const status = error instanceof FluxPairingError ? error.status : null;
+        if (status !== 401) return readStoredFluxAccount(); // transient: stay connected
+        clearStoredFluxToken();
+      }
+    }
+    try {
+      const [{ getAuth }, { app }] = await Promise.all([
+        import("firebase/auth"),
+        import("@/lib/firebase"),
+      ]);
+      const user = getAuth(app).currentUser;
+      if (!user || user.isAnonymous) return null;
+      const idToken = await user.getIdToken();
+      const base = requireBase();
+      const res = await fetch(`${base}/fluxsocial/session-from-signin`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (!res.ok) return readStoredFluxAccount();
+      const body = (await res.json()) as FluxSocialExchangeResult;
+      if (!body?.token) return readStoredFluxAccount();
+      storeFluxToken(body.token);
+      const me = await getFluxSocialMe(body.token).catch(() => null);
+      const account: FluxSocialLinkedAccount = me ?? {
+        accountId: body.accountId,
+        username: body.username,
+        displayName: body.displayName,
+        profileImage: body.profileImage ?? null,
+        isJunior: body.isJunior === true,
+        setup: body.setup,
+        privacy: { showProfile: true, showRooms: true, showPhotos: true, showInventions: true },
+      };
+      storeFluxAccount(account);
+      return account;
+    } catch {
+      return readStoredFluxAccount();
+    }
+  })().finally(() => { ensureInflight = null; });
+  return ensureInflight;
 }
 
 export type TokenPackId = "tokens1000" | "tokens5000" | "tokens15000";

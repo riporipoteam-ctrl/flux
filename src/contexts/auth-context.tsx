@@ -154,6 +154,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setUser(u);
+      if (u && !u.isAnonymous) {
+        // Permanent connection: signed in = connected to Flux Rec, instantly
+        // and silently (no Connect step, ever). Fire-and-forget; the cached
+        // account already paints Connected while this validates/re-issues.
+        void import("@/services/fluxrec-pairing")
+          .then(({ ensureFluxConnection }) => ensureFluxConnection())
+          .then(() => import("@/hooks/use-flux-link"))
+          .then(({ refreshFluxLink }) => refreshFluxLink())
+          .catch(() => undefined);
+      }
       if (!u) {
         try { localStorage.removeItem(LAST_PROFILE_KEY); } catch { /* ignore */ }
         setProfile(null);
@@ -252,10 +262,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const fluxProfile = await getUserByUsername(id).catch(() => null);
       if (!fluxProfile?.email) throw new Error("auth/user-not-found");
       await signInWithEmailAndPassword(auth, fluxProfile.email, password);
+      const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
+      await ensureFluxConnection().catch(() => null);
+      const { refreshFluxLink } = await import("@/hooks/use-flux-link");
+      refreshFluxLink();
       return;
     }
 
     await signInWithEmailAndPassword(auth, id, password);
+    const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
+    await ensureFluxConnection().catch(() => null);
+    const { refreshFluxLink } = await import("@/hooks/use-flux-link");
+    refreshFluxLink();
   }, [applyProfile, loadProfile]);
 
   // Website signup creates the Flux Rec game account itself (single auth
@@ -309,9 +327,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const result = await signInWithPopup(auth, googleProvider);
     if (getAdditionalUserInfo(result)?.isNewUser) markOnboardingPending(result.user.uid);
     await ensureUserDocument(result.user.uid, result.user.email || "", result.user.displayName, result.user.photoURL);
+    const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
+    await ensureFluxConnection().catch(() => null);
+    const { refreshFluxLink } = await import("@/hooks/use-flux-link");
+    refreshFluxLink();
   }, []);
 
   const signOut = useCallback(async () => {
+    try {
+      const { clearStoredFluxToken, clearStoredFluxAccount } = await import(
+        "@/services/fluxrec-pairing"
+      );
+      clearStoredFluxToken();
+      clearStoredFluxAccount();
+      const { refreshFluxLink } = await import("@/hooks/use-flux-link");
+      refreshFluxLink();
+    } catch { /* ignore */ }
     if (user && typeof window !== "undefined") {
       localStorage.removeItem(cacheKey(user.uid));
       localStorage.removeItem(LAST_PROFILE_KEY);
