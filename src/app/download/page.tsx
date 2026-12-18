@@ -1,16 +1,16 @@
 "use client";
 
-/* Download page — Figma "Flux Rec — Home + Download UI v17"
-   (figma.com/design/1THVfT5CYRcIMnAltG3WlQ, frame 1:56).
-   Downloads locked until 20.12.2026 12:00 Europe/Sarajevo
-   (= 11:00 UTC), with live countdown + 10-minute radio preview.
-   Styles: src/styles/flux-v17-figma.css (.flux-dl-*). */
+/* Download page — Figma "Flux Rec — Rockstar Layout v19"
+   (figma.com/design/zRzNdYC9H2GGhZwJ2pQ1Rz).
+   Downloads locked until launch day 20.12.2026, with live
+   countdown + 10-minute radio preview.
+   Styles: src/styles/flux-v19-rockstar.css (.flux-dl-*). */
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 
-const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00"); // Europe/Sarajevo
+const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00");
 const PREVIEW_SECONDS = 10 * 60;
 
 const NOTES: Record<string, string> = {
@@ -109,14 +109,14 @@ export default function Page() {
         <h1>Download Flux Rec</h1>
         <p className="flux-dl-sub">
           {locked
-            ? "Downloads are locked until launch — 20 December 2026 at 12:00 (Sarajevo time). No sign-in needed when they open. Windows is the supported route; Android, iOS and Quest are beta."
+            ? "Downloads are locked until launch — 20 December 2026. No sign-in needed when they open. Windows is the supported route; Android, iOS and Quest are beta."
             : "Downloads are open. Pick your platform — no sign-in needed. Windows is the supported launch route; Android, iOS and Quest are beta."}
         </p>
 
         <section className="flux-dl-count" aria-label="Launch countdown">
           <div>
             <strong>{locked ? "Downloads unlock in" : "Downloads are open"}</strong>
-            <span>20.12.2026 · 12:00 Europe/Sarajevo</span>
+            <span>20.12.2026</span>
           </div>
           <div className="flux-dl-clock" role="timer" aria-live="off">
             <span><b>{pad(days)}</b><small>days</small></span>
@@ -151,8 +151,11 @@ export default function Page() {
                 className={station === i ? "is-active" : ""}
                 onClick={() => void togglePreview(i)}
               >
-                {playing && station === i ? "❚❚ " : "▶ "}{label}
+                {label}
                 <small>{genre}</small>
+                <span className="flux-dl-preview-pill">
+                  {playing && station === i ? "❚❚ Pause" : "▶ Preview Station"}
+                </span>
               </button>
             ))}
           </div>
@@ -173,7 +176,7 @@ export default function Page() {
               <p className="flux-dl-note">{NOTES[p.id]}</p>
               {locked ? (
                 <span className="flux-dl-btn is-locked" aria-disabled="true">
-                  🔒 Opens 20 Dec · 12:00
+                  🔒 Opens 20 Dec
                 </span>
               ) : (
                 <a className="flux-dl-btn" href={p.id === "windows" ? windowsHref : p.href}>

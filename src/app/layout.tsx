@@ -26,6 +26,7 @@ import "@/styles/flux-v15-redesign.css";
 import "@/styles/flux-v16-clean.css";
 import "@/styles/flux-v17-figma.css";
 import "@/styles/flux-v18-vice.css";
+import "@/styles/flux-v19-rockstar.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
