@@ -1,0 +1,105 @@
+/* Flux v17 — Figma design "Flux Rec — Home + Download UI v17"
+   (figma.com/design/1THVfT5CYRcIMnAltG3WlQ). Imported last.
+   Deep navy canvas, one blue accent, 24px cards, pill tabs,
+   big tap targets. Home feed + posts + landing + download. */
+:root{--v17-blue:#1d9bf0;--v17-blue2:#1283d6;--v17-cyan:#5db9f5;--v17-radius:24px;--v17-ease:cubic-bezier(.22,1,.36,1)}
+html.dark{--p-canvas:#050b14;--p-surface:#0d1a2c;--p-soft:#12263f;--p-ink:#eaf4fe;--p-muted:#9fc0dc;--p-line:rgba(93,185,245,.22);--p-strong:rgba(93,185,245,.45);--p-accent:var(--v17-blue);--p-accent-soft:rgba(29,155,240,.16)}
+body{background:radial-gradient(1100px 600px at 85% -10%,rgba(29,155,240,.20),transparent 60%),var(--p-canvas)!important}
+h1{letter-spacing:-.04em}
+
+/* ---- Landing / default home (signed out) ---- */
+.flux-landing{background:radial-gradient(1100px 600px at 82% -12%,rgba(29,155,240,.30),transparent 60%),radial-gradient(900px 520px at -10% 112%,rgba(29,155,240,.16),transparent 60%),#050b14!important}
+.flux-landing-top{max-width:1328px;padding-top:26px!important}
+.flux-landing-brand{font-size:26px!important;font-weight:900!important}
+.flux-landing-signin{border-radius:999px!important;padding:11px 22px!important;background:rgba(13,32,54,.65)!important}
+.flux-landing-hero{max-width:1328px!important;gap:clamp(28px,5vw,72px)!important}
+.flux-landing-title{font-size:clamp(46px,6.4vw,76px)!important;line-height:.98!important;font-weight:900!important}
+.flux-landing-title span{color:var(--v17-cyan)!important}
+.flux-landing-body{font-size:19px!important;color:#b9d6ee!important;max-width:32em!important}
+.flux-landing-features{gap:12px!important}
+.flux-landing-features li{background:rgba(13,32,54,.55);border:1px solid rgba(93,185,245,.22);border-radius:16px;padding:13px 16px;font-weight:600}
+.flux-landing-download{background:linear-gradient(180deg,#2ea9f7,var(--v17-blue2))!important;border-radius:16px!important;padding:16px 32px!important;box-shadow:0 14px 36px rgba(29,155,240,.38)!important}
+.flux-landing-create{border-radius:16px!important;padding:17px 28px!important}
+.flux-landing-platform{border-radius:18px!important;padding:16px!important;background:rgba(10,24,42,.72)!important}
+.flux-landing-platform strong{font-size:17px!important}
+.flux-landing-platform:hover{border-color:var(--v17-blue)!important;transform:translateY(-3px)}
+.flux-landing-art{border-radius:28px!important;border-color:rgba(93,185,245,.35)!important;box-shadow:0 34px 80px rgba(0,0,0,.55)!important}
+
+/* ---- Home feed / posts (signed in) ---- */
+.flux-app.flux-social .flux-page-column{border-radius:28px!important;background:color-mix(in srgb,var(--p-surface) 96%,transparent)!important}
+.xxhead{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--p-surface) 88%,transparent)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--p-line)!important;padding:16px 20px 10px!important}
+.flux-home-heading h1,.flux-feed-heading h1{font-size:30px!important;font-weight:900!important}
+.xxtabs{display:flex;gap:10px;padding:12px 0 4px!important;border:0!important}
+.xxtab{flex:1;border:1px solid var(--p-line)!important;border-radius:999px!important;background:var(--p-soft)!important;min-height:44px;font-weight:750!important}
+.xxtab.is-active{background:var(--v17-blue)!important;color:#fff!important;border-color:var(--v17-blue)!important}
+.xxtab-bar{display:none!important}
+.xxcomposer{margin:16px!important;padding:18px!important;border:1px solid var(--p-line)!important;border-radius:22px!important;background:var(--p-soft)!important}
+.xxpost{margin:0 16px 14px!important;padding:18px!important;border:1px solid var(--p-line)!important;border-radius:22px!important;background:color-mix(in srgb,var(--p-surface) 92%,#000)!important;transition:border-color .18s ease,transform .18s var(--v17-ease)!important}
+.xxpost:hover{border-color:var(--p-strong)!important;transform:translateY(-1px);background:color-mix(in srgb,var(--p-surface) 92%,#000)!important}
+.xxpost-avatar img,.xxpost-avatar{border-radius:50%!important}
+.xxpost-name{font-weight:850!important;font-size:16px!important}
+.xxpost-meta{color:var(--p-muted)!important}
+.xxpost-text{font-size:16px!important;line-height:1.55!important}
+.xxpost-media{border-radius:18px!important;overflow:hidden}
+.xxpost-media img{border-radius:18px!important}
+.xxpost-actions{gap:6px!important;margin-top:12px!important}
+.xxact{min-height:42px!important;min-width:64px;border-radius:999px!important;padding:8px 12px!important;font-weight:700!important}
+.xxact:hover{background:var(--p-accent-soft)!important;color:var(--v17-cyan)!important}
+.xxact.is-on{color:var(--v17-blue)!important}
+.xxrail-card,.flux-rail-card{border-radius:24px!important;padding:22px!important;background:var(--p-surface)!important}
+.flux-sidebar-link{border-radius:999px!important;min-height:54px!important}
+.flux-sidebar-link.is-active{background:var(--p-accent-soft)!important;color:var(--v17-cyan)!important}
+.flux-sidebar-post{border-radius:999px!important;background:linear-gradient(180deg,#2ea9f7,var(--v17-blue2))!important;min-height:56px!important;box-shadow:0 12px 30px rgba(29,155,240,.32)!important}
+
+/* ---- Download page (Figma frame 1:56) ---- */
+.flux-dl{min-height:100dvh;background:radial-gradient(1100px 600px at 85% -10%,rgba(29,155,240,.30),transparent 60%),radial-gradient(900px 520px at -10% 112%,rgba(29,155,240,.16),transparent 60%),#050b14;color:#eaf4fe;font-family:system-ui,sans-serif;padding:34px 20px 72px;box-sizing:border-box}
+.flux-dl-wrap{max-width:1328px;margin:0 auto}
+.flux-dl-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:64px}
+.flux-dl-brand{font-size:34px;font-weight:900;letter-spacing:-.03em;color:#fff;text-decoration:none}
+.flux-dl-brand small{font-size:12px;color:var(--v17-cyan);letter-spacing:.16em;margin-left:12px;vertical-align:middle}
+.flux-dl-home{color:#eaf4fe;text-decoration:none;font-weight:700;border:1px solid rgba(93,185,245,.45);padding:11px 22px;border-radius:999px;background:rgba(13,32,54,.65)}
+.flux-dl-kicker{color:var(--v17-cyan);font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:13px;margin:0 0 12px}
+.flux-dl h1{font-size:clamp(44px,6vw,72px);line-height:1;margin:0 0 18px;font-weight:900;color:#fff}
+.flux-dl-sub{color:#b9d6ee;font-size:19px;line-height:1.55;max-width:760px;margin:0 0 44px}
+.flux-dl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.flux-dl-card{display:flex;flex-direction:column;gap:12px;padding:26px;border-radius:28px;border:1px solid rgba(93,185,245,.30);background:linear-gradient(165deg,rgba(18,52,88,.88),rgba(6,18,34,.94));box-shadow:0 26px 56px rgba(0,0,0,.45);transition:transform .18s var(--v17-ease),border-color .18s ease}
+.flux-dl-card:hover{transform:translateY(-4px);border-color:var(--v17-blue)}
+.flux-dl-card.is-main{border-color:var(--v17-blue);background:linear-gradient(165deg,rgba(22,66,110,.95),rgba(8,24,44,.96))}
+.flux-dl-icon{width:58px;height:58px;border-radius:17px;display:grid;place-items:center;font-size:26px;font-weight:900;color:#fff;background:rgba(13,32,54,.8);border:1px solid rgba(93,185,245,.4)}
+.flux-dl-card.is-main .flux-dl-icon{background:var(--v17-blue)}
+.flux-dl-card h2{font-size:29px;margin:6px 0 0;color:#fff}
+.flux-dl-detail{color:var(--v17-cyan);font-weight:750;font-size:14px;margin:0}
+.flux-dl-badge{align-self:flex-start;font-size:12px;font-weight:850;letter-spacing:.08em;padding:8px 14px;border-radius:999px;border:1px solid rgba(93,185,245,.5);color:#eaf4fe}
+.flux-dl-card.is-main .flux-dl-badge{background:var(--v17-blue);border-color:var(--v17-blue);color:#fff}
+.flux-dl-note{color:#b9d6ee;line-height:1.6;font-size:15px;margin:0;flex:1;overflow-wrap:anywhere}
+.flux-dl-btn{display:block;text-align:center;padding:15px 18px;border-radius:15px;background:linear-gradient(180deg,#2ea9f7,var(--v17-blue2));color:#fff;font-weight:850;text-decoration:none;box-shadow:0 12px 30px rgba(29,155,240,.35)}
+.flux-dl-btn:hover{filter:brightness(1.07)}
+.flux-dl-warn{margin-top:26px;padding:28px 34px;border-radius:28px;border:1px solid rgba(93,185,245,.30);background:rgba(10,24,42,.78)}
+.flux-dl-warn h2{margin:0 0 10px;font-size:24px;color:#fff}
+.flux-dl-warn p{margin:0;color:#b9d6ee;line-height:1.6;font-size:16px;max-width:1050px}
+.flux-dl-foot{margin-top:30px;color:#7fa8c9;font-size:14.5px}
+.flux-dl-foot a{color:var(--v17-cyan);font-weight:650;text-decoration:none}
+@media(max-width:1023px){.flux-dl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.flux-app.flux-social .flux-page-column{border-radius:0!important}}
+@media(max-width:600px){.flux-dl{padding:24px 14px 56px}.flux-dl-top{margin-bottom:40px}.flux-dl-grid{grid-template-columns:1fr}.flux-dl-card{padding:22px}.xxpost{margin:0 10px 12px!important;padding:15px!important}.xxcomposer{margin:12px!important}.flux-landing-download,.flux-landing-create{width:100%;justify-content:center;box-sizing:border-box}}
+@media(prefers-reduced-motion:reduce){.flux-dl-card,.xxpost{transition:none!important}.flux-dl-card:hover,.xxpost:hover{transform:none}}
+
+/* Countdown + locked downloads + 10-min radio preview */
+.flux-dl-count{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;margin:0 0 20px;padding:26px 30px;border-radius:28px;border:1px solid var(--v17-blue);background:linear-gradient(135deg,rgba(22,66,110,.92),rgba(8,24,44,.95))}
+.flux-dl-count strong{display:block;font-size:26px;color:#fff}
+.flux-dl-count span{color:#b9d6ee}
+.flux-dl-clock{display:flex;gap:10px}
+.flux-dl-clock>span{display:flex;flex-direction:column;align-items:center;min-width:76px;padding:12px 10px;border-radius:18px;background:rgba(5,11,20,.65);border:1px solid rgba(93,185,245,.35)}
+.flux-dl-clock b{font-size:34px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.flux-dl-clock small{color:var(--v17-cyan);font-weight:750;letter-spacing:.1em;text-transform:uppercase;margin-top:5px}
+.flux-dl-radio{margin:0 0 26px;padding:26px 30px;border-radius:28px;border:1px solid rgba(93,185,245,.30);background:rgba(10,24,42,.82)}
+.flux-dl-radio-head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between}
+.flux-dl-radio h2{margin:0 0 8px;font-size:26px;color:#fff}
+.flux-dl-radio p{margin:0;color:#b9d6ee;line-height:1.55}
+.flux-dl-preview-time{font-weight:900;font-size:20px;color:#fff;background:var(--v17-blue);border-radius:999px;padding:10px 18px;font-variant-numeric:tabular-nums}
+.flux-dl-stations{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.flux-dl-stations button{border:1px solid rgba(93,185,245,.45);background:rgba(13,32,54,.8);color:#eaf4fe;border-radius:999px;padding:11px 16px;font-weight:800;cursor:pointer;min-height:44px}
+.flux-dl-stations button:hover:not(:disabled){border-color:var(--v17-blue)}
+.flux-dl-stations button.is-active{background:var(--v17-blue);color:#fff}
+.flux-dl-stations button:disabled{opacity:.45;cursor:not-allowed}
+.flux-dl-btn.is-locked{background:rgba(13,32,54,.9);color:#9fc0dc;border:1px solid rgba(93,185,245,.35);box-shadow:none;cursor:not-allowed;user-select:none}
+@media(max-width:600px){.flux-dl-clock>span{min-width:62px}.flux-dl-clock b{font-size:27px}.flux-dl-count,.flux-dl-radio{padding:20px}}

@@ -1,109 +1,197 @@
 "use client";
 
-import { useEffect, useState } from "react";
+/* Download page — Figma "Flux Rec — Home + Download UI v17"
+   (figma.com/design/1THVfT5CYRcIMnAltG3WlQ, frame 1:56).
+   Downloads locked until 20.12.2026 12:00 Europe/Sarajevo
+   (= 11:00 UTC), with live countdown + 10-minute radio preview.
+   Styles: src/styles/flux-v17-figma.css (.flux-dl-*). */
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 
+export const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00"); // Europe/Sarajevo
+const PREVIEW_SECONDS = 10 * 60;
+
 const NOTES: Record<string, string> = {
-  windows:
-    "The Flux Rec launcher for Windows. Install it once — it keeps the game updated automatically.",
-  android:
-    "Install the Flux Rec app and tap Play once: it downloads and installs the game (1.4 GB), connects to Flux Rec servers, and launches. Allow the install and connection prompts on first run.",
-  ios:
-    "Flux Rec iOS IPA for Sideloadly. Sign it with your Apple ID; free signing needs a refresh every 7 days.",
-  quest:
-    "Standalone Quest beta (untested on headset). Developer Mode on: copy the OBB to Headset/Android/obb/com.AgainstGravity.RecRoom/, install the APK with SideQuest, then launch from Library > Unknown Sources.",
+  windows: "Install once — the launcher keeps the game updated automatically.",
+  android: "Beta. Install the Flux Rec app and tap Play once: it downloads and installs the game (1.4 GB), connects to Flux Rec servers, and launches. Allow the install and connection prompts on first run.",
+  ios: "Beta. Flux Rec iOS IPA for Sideloadly. Sign it with your Apple ID; free signing needs a refresh every 7 days.",
+  quest: "Beta, untested on headset. Developer Mode on: copy the OBB to Headset/Android/obb/com.AgainstGravity.RecRoom/, install the APK with SideQuest, then launch from Library > Unknown Sources.",
 };
+const BADGES: Record<string, string> = { windows: "RECOMMENDED", android: "BETA", ios: "BETA", quest: "BETA" };
+
+const STATIONS = [
+  ["42 · FLUX FM", "42-flux-fm.mp3"],
+  ["43 · NEON FM", "43-neon-fm.mp3"],
+  ["44 · F-ROCK", "44-f-rock.mp3"],
+  ["45 · LOBBY CLASSICS", "45-lobby-classics.mp3"],
+  ["46 · VELVET FM", "46-velvet-fm.mp3"],
+  ["47 · STROBE FM", "47-strobe-fm.mp3"],
+  ["48 · PERREO FM", "48-perreo-fm.mp3"],
+  ["49 · RIMO CTRL FM", "49-rimo-ctrl-fm.mp3"],
+  ["50 · THE NORTH POLE FM", "50-north-pole-fm.mp3"],
+] as const;
+const stationUrl = (file: string) =>
+  `https://github.com/riporipoteam-ctrl/rrflux/releases/download/radio-update50/${file}`;
+
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+const pad = (n: number) => String(Math.max(0, n)).padStart(2, "0");
 
 export default function Page() {
   const [windowsHref, setWindowsHref] = useState(WINDOWS_DOWNLOAD);
+  const now = useNow();
+  const locked = now < UNLOCK_AT;
+  const left = Math.max(0, Math.floor((UNLOCK_AT - now) / 1000));
+  const days = Math.floor(left / 86400);
+  const hh = Math.floor((left % 86400) / 3600);
+  const mm = Math.floor((left % 3600) / 60);
+  const ss = left % 60;
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [station, setStation] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [previewLeft, setPreviewLeft] = useState(PREVIEW_SECONDS);
+  const [previewDone, setPreviewDone] = useState(false);
+
   useEffect(() => { let c=false; resolveLatestWindowsDownload().then(r=>{if(!c) setWindowsHref(r.url)}); return ()=>{c=true}; }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => {
+      setPreviewLeft((v) => {
+        if (v <= 1) {
+          audioRef.current?.pause();
+          setPlaying(false);
+          setPreviewDone(true);
+          return 0;
+        }
+        return v - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [playing]);
+
+  const togglePreview = async (index = station) => {
+    const audio = audioRef.current;
+    if (!audio || previewDone) return;
+    if (playing && index === station) {
+      audio.pause();
+      setPlaying(false);
+      return;
+    }
+    setStation(index);
+    audio.src = stationUrl(STATIONS[index][1]);
+    try {
+      await audio.play();
+      setPlaying(true);
+    } catch {
+      setPlaying(false);
+    }
+  };
+
   return (
-    <main
-      style={{
-        minHeight: "100dvh",
-        background:
-          "radial-gradient(1100px 600px at 80% -10%,rgba(29,155,240,.28),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(29,155,240,.16),transparent 60%),#050b14",
-        color: "#e7f3fe",
-        fontFamily: "system-ui,sans-serif",
-        padding: "56px 20px 72px",
-        boxSizing: "border-box",
-      }}
-    >
-      <div style={{ maxWidth: 980, margin: "0 auto" }}>
-        <p
-          style={{
-            color: "#5db9f5",
-            fontWeight: 800,
-            letterSpacing: ".16em",
-            textTransform: "uppercase",
-            fontSize: 13,
-            margin: "0 0 10px",
-          }}
-        >
-          Flux Rec
-        </p>
-        <h1 style={{ fontSize: "clamp(36px,6vw,56px)", lineHeight: 1.05, margin: "0 0 14px", fontWeight: 900 }}>
-          Download <span style={{ color: "#1d9bf0" }}>Flux Rec</span>
-        </h1>
-        <p style={{ color: "#b9d6ee", fontSize: 18, lineHeight: 1.55, maxWidth: 640, margin: "0 0 36px" }}>
-          Pick your platform. Every button downloads that platform&apos;s file —
-          Windows gets the launcher, Android the installer, iOS the IPA.
-          No sign-in needed to download.
+    <main className="flux-dl">
+      <div className="flux-dl-wrap">
+        <div className="flux-dl-top">
+          <Link className="flux-dl-brand" href="/">flux<small>REC</small></Link>
+          <Link className="flux-dl-home" href="/">Flux home</Link>
+        </div>
+
+        <p className="flux-dl-kicker">Flux Rec · Launch 20.12.2026</p>
+        <h1>Download Flux Rec</h1>
+        <p className="flux-dl-sub">
+          {locked
+            ? "Downloads are locked until launch — 20 December 2026 at 12:00 (Sarajevo time). No sign-in needed when they open. Windows is the supported route; Android, iOS and Quest are beta."
+            : "Downloads are open. Pick your platform — no sign-in needed. Windows is the supported launch route; Android, iOS and Quest are beta."}
         </p>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))",
-            gap: 16,
-          }}
-        >
+        <section className="flux-dl-count" aria-label="Launch countdown">
+          <div>
+            <strong>{locked ? "Downloads unlock in" : "Downloads are open"}</strong>
+            <span>20.12.2026 · 12:00 Europe/Sarajevo</span>
+          </div>
+          <div className="flux-dl-clock" role="timer" aria-live="off">
+            <span><b>{pad(days)}</b><small>days</small></span>
+            <span><b>{pad(hh)}</b><small>hrs</small></span>
+            <span><b>{pad(mm)}</b><small>min</small></span>
+            <span><b>{pad(ss)}</b><small>sec</small></span>
+          </div>
+        </section>
+
+        <section className="flux-dl-radio" aria-label="Flux Rec radio preview">
+          <div className="flux-dl-radio-head">
+            <div>
+              <h2>Radio preview</h2>
+              <p>10-minute preview of stations 42–50. Full radio lives in the in-game Radio prop.</p>
+            </div>
+            <div className="flux-dl-preview-time" role="timer">
+              {previewDone ? "Preview ended" : `${pad(Math.floor(previewLeft / 60))}:${pad(previewLeft % 60)} left`}
+            </div>
+          </div>
+          <div className="flux-dl-stations">
+            {STATIONS.map(([label], i) => (
+              <button
+                key={label}
+                type="button"
+                disabled={previewDone}
+                aria-pressed={playing && station === i}
+                className={station === i ? "is-active" : ""}
+                onClick={() => void togglePreview(i)}
+              >
+                {playing && station === i ? "❚❚ " : "▶ "}{label}
+              </button>
+            ))}
+          </div>
+          <audio ref={audioRef} preload="none" onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} />
+        </section>
+
+        <div className="flux-dl-grid">
           {PLATFORM_DOWNLOADS.map((p) => (
             <section
               key={p.id}
               aria-label={`Download Flux Rec for ${p.label}`}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                padding: 22,
-                borderRadius: 20,
-                border: "1px solid rgba(125,190,245,.3)",
-                background: "linear-gradient(160deg,rgba(18,52,88,.85),rgba(6,18,34,.92))",
-                boxShadow: "0 24px 50px rgba(0,0,0,.45)",
-              }}
+              className={`flux-dl-card${p.id === "windows" ? " is-main" : ""}`}
             >
-              <h2 style={{ fontSize: 24, margin: 0 }}>{p.label}</h2>
-              <p style={{ color: "#5db9f5", fontWeight: 700, fontSize: 13, margin: 0 }}>{p.detail}</p>
-              <p style={{ color: "#b9d6ee", lineHeight: 1.6, fontSize: 14.5, margin: 0, flex: 1, overflowWrap: "anywhere" }}>
-                {NOTES[p.id]}
-              </p>
-              <a
-                href={p.id === "windows" ? windowsHref : p.href}
-                style={{
-                  display: "inline-block",
-                  textAlign: "center",
-                  padding: "13px 20px",
-                  borderRadius: 14,
-                  background: "linear-gradient(180deg,#2ea9f7,#1283d6)",
-                  color: "#fff",
-                  fontWeight: 800,
-                  textDecoration: "none",
-                  boxShadow: "0 10px 28px rgba(29,155,240,.35)",
-                }}
-              >
-                Download for {p.label}
-              </a>
+              <div className="flux-dl-icon" aria-hidden="true">{p.label[0]}</div>
+              <h2>{p.label}</h2>
+              <p className="flux-dl-detail">{p.detail}</p>
+              <span className="flux-dl-badge">{locked ? "LOCKED" : BADGES[p.id]}</span>
+              <p className="flux-dl-note">{NOTES[p.id]}</p>
+              {locked ? (
+                <span className="flux-dl-btn is-locked" aria-disabled="true">
+                  🔒 Opens 20 Dec · 12:00
+                </span>
+              ) : (
+                <a className="flux-dl-btn" href={p.id === "windows" ? windowsHref : p.href}>
+                  Download for {p.label}
+                </a>
+              )}
             </section>
           ))}
         </div>
 
-        <p style={{ marginTop: 36, color: "#7fa8c9", fontSize: 14 }}>
-          <Link href="/help/" style={{ color: "#5db9f5" }}>Help</Link> ·{" "}
-          <Link href="/support/" style={{ color: "#5db9f5" }}>Support</Link> ·{" "}
-          <Link href="/conduct/" style={{ color: "#5db9f5" }}>Code of Conduct</Link> ·{" "}
-          <Link href="/" style={{ color: "#5db9f5" }}>Flux home</Link>
+        <section className="flux-dl-warn" aria-label="Windows SmartScreen help">
+          <h2>Windows SmartScreen?</h2>
+          <p>
+            The launcher is unsigned, so Windows may warn. Only continue if
+            you downloaded it from flux.sitey.my — choose More info, then Run
+            anyway. Never disable Windows Security.
+          </p>
+        </section>
+
+        <p className="flux-dl-foot">
+          <Link href="/help/">Help</Link> ·{" "}
+          <Link href="/support/">Support</Link> ·{" "}
+          <Link href="/conduct/">Code of Conduct</Link> ·{" "}
+          <Link href="/">Flux home</Link>
         </p>
       </div>
     </main>

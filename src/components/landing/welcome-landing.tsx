@@ -187,8 +187,8 @@ export function WelcomeLanding() {
             ))}
           </ul>
           <div className="flux-landing-ctas">
-            <a className="flux-landing-download" href={release.url}>
-              Download Flux Rec
+            <a className="flux-landing-download" href="/download/">
+              Downloads open 20 Dec · 12:00
               <small>
                 Windows launcher
                 {release.version ? ` · ${release.version}` : ""}
@@ -204,7 +204,7 @@ export function WelcomeLanding() {
               <a
                 key={p.id}
                 className="flux-landing-platform"
-                href={p.id === "windows" ? release.url : p.href}
+                href="/download/"
               >
                 <strong>{p.label}</strong>
                 <small>{p.detail}</small>
@@ -281,13 +281,13 @@ export function DownloadBanner() {
         </span>
       </div>
       <a
-        href={release.url}
+        href="/download/"
         style={{
           background: "#1d9bf0", color: "#fff", fontWeight: 700,
           padding: "10px 18px", borderRadius: 999, whiteSpace: "nowrap",
         }}
       >
-        Download for Windows{release.sizeMb ? ` · ${release.sizeMb}` : ""}
+        Opens 20 Dec · 12:00
       </a>
     </section>
   );

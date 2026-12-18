@@ -24,6 +24,7 @@ import "@/styles/flux-rec-blue.css";
 import "@/styles/flux-v14-redesign.css";
 import "@/styles/flux-v15-redesign.css";
 import "@/styles/flux-v16-clean.css";
+import "@/styles/flux-v17-figma.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
@@ -89,12 +90,12 @@ export default function RootLayout({
       lang="en"
       className="light"
       data-accent="blue"
-      data-flux-ui="x5"
+      data-flux-ui="v17"
       data-flux-release={release.slice(0, 12)}
       suppressHydrationWarning
     >
       <head>
-        <meta name="flux-compat-ui" content="x5" data-flux-ui="x5" />
+        <meta name="flux-compat-ui" content="x5" data-flux-ui="v17" />
         <link rel="preconnect" href="https://img.ripo-ripoteam.workers.dev" />
         <link rel="preconnect" href="https://accounts.ripo-ripoteam.workers.dev" />
         <link rel="preconnect" href="https://firestore.googleapis.com" />
