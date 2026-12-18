@@ -187,28 +187,28 @@ export function WelcomeLanding() {
             ))}
           </ul>
           <div className="flux-landing-ctas">
-            <a className="flux-landing-download" href="/download/">
+            <Link className="flux-landing-download" href="/download/">
               Downloads open 20 Dec · 12:00
               <small>
                 Windows launcher
                 {release.version ? ` · ${release.version}` : ""}
                 {release.sizeMb ? ` · ${release.sizeMb}` : ""} · free
               </small>
-            </a>
+            </Link>
             <Link className="flux-landing-create" href="/signup">
               Create account
             </Link>
           </div>
           <div className="flux-landing-platforms" aria-label="Download Flux Rec by platform">
             {PLATFORM_DOWNLOADS.map((p) => (
-              <a
+              <Link
                 key={p.id}
                 className="flux-landing-platform"
                 href="/download/"
               >
                 <strong>{p.label}</strong>
                 <small>{p.detail}</small>
-              </a>
+              </Link>
             ))}
           </div>
         </div>
@@ -280,7 +280,7 @@ export function DownloadBanner() {
           The public Rec Room revival — download the game{release.version ? ` (${release.version})` : ""}.
         </span>
       </div>
-      <a
+      <Link
         href="/download/"
         style={{
           background: "#1d9bf0", color: "#fff", fontWeight: 700,
@@ -288,7 +288,7 @@ export function DownloadBanner() {
         }}
       >
         Opens 20 Dec · 12:00
-      </a>
+      </Link>
     </section>
   );
 }
