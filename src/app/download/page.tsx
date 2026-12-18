@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 
-export const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00"); // Europe/Sarajevo
+const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00"); // Europe/Sarajevo
 const PREVIEW_SECONDS = 10 * 60;
 
 const NOTES: Record<string, string> = {
