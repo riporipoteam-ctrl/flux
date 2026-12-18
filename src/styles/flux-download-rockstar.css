@@ -133,3 +133,35 @@
   .flux-dl-station-copy h3{font-size:28px}
   .flux-dl-player{right:12px;bottom:12px}
 }
+
+/* v25: logo crop fix (Tony/Helium swarm) — collage art rules must not hit logo.
+   Root cause: .flux-dl-collage img{min-height:300px;object-fit:cover} also matched
+   .flux-dl-collage-logo img, stretching/cropping the transparent logo into a slab. */
+.flux-dl-collage>img{width:100%;height:100%;min-height:300px;object-fit:cover}
+.flux-dl-brand{flex:0 1 auto;min-width:0;max-width:58%}
+.flux-dl-brand img{height:42px;width:auto;max-width:100%;object-fit:contain;background:transparent!important;border-radius:0}
+.flux-dl-home{flex:0 0 auto;white-space:nowrap}
+.flux-dl-collage-logo{width:min(540px,88%);padding:20px 28px}
+.flux-dl-collage-logo img{display:block;width:100%;height:auto;min-height:0!important;max-height:none;object-fit:contain!important;background:transparent!important;border-radius:0;transform:none!important}
+.flux-dl-collage:hover .flux-dl-collage-logo img{transform:none!important}
+@media (max-width:720px){
+  .flux-dl-wrap{padding:18px 14px 80px}
+  .flux-dl-top{gap:12px}
+  .flux-dl-brand{max-width:52%}
+  .flux-dl-brand img{height:30px}
+  .flux-dl-home{padding:8px 13px;font-size:14px}
+  .flux-dl-collage{grid-template-columns:1fr 1fr;border-width:4px}
+  .flux-dl-collage>img{min-height:210px}
+  .flux-dl-collage-logo{width:90%;padding:14px 16px;border-radius:14px}
+  .flux-dl-station-art{aspect-ratio:16/10;object-position:center}
+}
+/* v25b swarm: side tiles keep baked station text */
+.flux-dl-collage{grid-template-columns:repeat(3,1fr)}
+.flux-dl-collage>img{aspect-ratio:16/9;height:auto;min-height:0}
+.flux-dl-collage:hover>img{transform:scale(1.045)}
+@media (max-width:720px){
+  .flux-dl-collage{grid-template-columns:1fr}
+  .flux-dl-collage>img{aspect-ratio:16/10;min-height:0}
+  .flux-dl-collage>img:nth-child(2),.flux-dl-collage>img:nth-child(3){display:none}
+  .flux-dl-station-art{aspect-ratio:4/3;object-fit:contain;background:#050b18}
+}
