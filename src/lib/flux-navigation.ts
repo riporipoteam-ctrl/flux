@@ -11,7 +11,6 @@ import {
   Radio,
   Settings,
   ShoppingBag,
-  Sparkles,
   Sticker,
   Users,
 } from "lucide-react";
@@ -21,7 +20,6 @@ export const fluxDestinations = [
   { href: "/live", label: "Live", icon: Radio },
   { href: "/events", label: "Events", icon: CalendarDays },
   { href: "/create", label: "Creator tools", icon: Boxes },
-  { href: "/ask-ai", label: "AskAI", icon: Sparkles },
   { href: "/flux-rec", label: "Flux Rec", icon: Gamepad2 },
   { href: "/shop", label: "Shop", icon: ShoppingBag },
   { href: "/gifts", label: "Gifts", icon: Gift },

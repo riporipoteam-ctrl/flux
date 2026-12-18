@@ -85,6 +85,7 @@ export async function signUpFluxRecAccount(input: {
       res.status
     );
   }
+  seedFluxSession(body);
   return body;
 }
 
@@ -192,6 +193,36 @@ function mapHttpError(
   return new FluxPairingError("server", "The Flux Rec backend returned an unexpected response. Try again in a bit.", status);
 }
 
+/** 8s fetch timeout so a hung Worker never leaves the UI "waiting". */
+function timeoutSignal(): AbortSignal | undefined {
+  try {
+    return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+      ? AbortSignal.timeout(8000)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Seed token + account snapshot together. Sign-in/signup/link responses
+ * already carry the full account — storing only the token left refresh
+ * with nothing to paint when the first /me hit a transient error.
+ */
+function seedFluxSession(result: FluxSocialExchangeResult): void {
+  if (!result?.token || !result?.accountId || !result?.username) return;
+  storeFluxToken(result.token);
+  storeFluxAccount({
+    accountId: result.accountId,
+    username: result.username,
+    displayName: result.displayName || result.username,
+    profileImage: result.profileImage ?? null,
+    isJunior: result.isJunior === true,
+    setup: result.setup,
+    privacy: { showProfile: true, showRooms: true, showPhotos: true, showInventions: true },
+  });
+}
+
 async function request<T>(
   path: string,
   opts: {
@@ -211,6 +242,7 @@ async function request<T>(
         ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
       },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      signal: timeoutSignal(),
     });
   } catch {
     throw new FluxPairingError(
@@ -234,11 +266,13 @@ export async function exchangePairingCode(code: string): Promise<FluxSocialExcha
       "Enter the 6-digit code shown in the game (Settings → Connect Flux account)."
     );
   }
-  return request<FluxSocialExchangeResult>("/fluxsocial/exchange", {
+  const result = await request<FluxSocialExchangeResult>("/fluxsocial/exchange", {
     method: "POST",
     body: { code: clean },
     context: "exchange",
   });
+  seedFluxSession(result);
+  return result;
 }
 
 /**
@@ -251,11 +285,13 @@ export async function linkWithCredentials(
   username: string,
   password: string
 ): Promise<FluxSocialExchangeResult> {
-  return request<FluxSocialExchangeResult>("/fluxsocial/link-credentials", {
+  const result = await request<FluxSocialExchangeResult>("/fluxsocial/link-credentials", {
     method: "POST",
     body: { username: username.trim(), password },
     context: "credentials",
   });
+  seedFluxSession(result);
+  return result;
 }
 
 /**
@@ -511,18 +547,27 @@ export function clearStoredFluxAccount(): void {
  * when nobody is signed in / the sign-in cannot prove a game account.
  */
 let ensureInflight: Promise<FluxSocialLinkedAccount | null> | null = null;
+/* Short-lived success cache: auth listener + refreshFluxLink + the
+   /flux-rec page used to each burn their own /me on every refresh.
+   Same token within 60s = same answer, no extra Workers requests. */
+let ensureCache: { token: string; account: FluxSocialLinkedAccount; at: number } | null = null;
 export function ensureFluxConnection(): Promise<FluxSocialLinkedAccount | null> {
   if (ensureInflight) return ensureInflight;
   ensureInflight = (async () => {
     const stored = readStoredFluxToken();
+    if (stored && ensureCache?.token === stored && Date.now() - ensureCache.at < 60_000) {
+      return ensureCache.account;
+    }
     if (stored) {
       try {
         const me = await getFluxSocialMe(stored);
         storeFluxAccount(me);
+        ensureCache = { token: stored, account: me, at: Date.now() };
         return me;
       } catch (error) {
         const status = error instanceof FluxPairingError ? error.status : null;
         if (status !== 401) return readStoredFluxAccount(); // transient: stay connected
+        ensureCache = null;
         clearStoredFluxToken();
       }
     }
@@ -532,12 +577,13 @@ export function ensureFluxConnection(): Promise<FluxSocialLinkedAccount | null> 
         import("@/lib/firebase"),
       ]);
       const user = getAuth(app).currentUser;
-      if (!user || user.isAnonymous) return null;
+      if (!user || user.isAnonymous) return readStoredFluxAccount();
       const idToken = await user.getIdToken();
       const base = requireBase();
       const res = await fetch(`${base}/fluxsocial/session-from-signin`, {
         method: "POST",
         headers: { Authorization: `Bearer ${idToken}` },
+        signal: timeoutSignal(),
       });
       if (!res.ok) return readStoredFluxAccount();
       const body = (await res.json()) as FluxSocialExchangeResult;
@@ -554,6 +600,7 @@ export function ensureFluxConnection(): Promise<FluxSocialLinkedAccount | null> 
         privacy: { showProfile: true, showRooms: true, showPhotos: true, showInventions: true },
       };
       storeFluxAccount(account);
+      ensureCache = { token: body.token, account, at: Date.now() };
       return account;
     } catch {
       return readStoredFluxAccount();

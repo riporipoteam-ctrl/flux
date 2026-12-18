@@ -29,8 +29,6 @@ export default function MainLayout({
   const routePath = pathname?.replace(/\/+$/, "") || "/";
   const isPublicLiveViewer =
     routePath === "/live/view" || routePath.endsWith("/live/view");
-  const isAskAI = routePath === "/ask-ai" || routePath.endsWith("/ask-ai");
-  const isPublicAskAI = isAskAI;
   const isMessages = pathname?.startsWith("/messages");
   const isCall = pathname?.startsWith("/messages/call");
   const isFluxRec = pathname?.startsWith("/flux-rec");
@@ -38,7 +36,7 @@ export default function MainLayout({
   const isLive = pathname?.startsWith("/live");
   const isStudio = pathname?.startsWith("/studio");
   const isLiveRoom = pathname?.startsWith("/live/create") || isPublicLiveViewer;
-  const isImmersive = isAskAI || isCall || isLiveRoom || isArcade;
+  const isImmersive = isCall || isLiveRoom || isArcade;
   const hideRail =
     isMessages ||
     isFluxRec ||
@@ -72,7 +70,7 @@ export default function MainLayout({
   );
 
   useEffect(() => {
-    if (loading || !stickyResolved || isPublicLiveViewer || isPublicAskAI)
+    if (loading || !stickyResolved || isPublicLiveViewer)
       return;
     if (!user) {
       const returnTo = `${window.location.pathname}${window.location.search}`;
@@ -89,20 +87,11 @@ export default function MainLayout({
     stickyResolved,
     router,
     isPublicLiveViewer,
-    isPublicAskAI,
   ]);
 
   if (isPublicLiveViewer) {
     return (
       <div className="flux-media-workspace h-[100dvh] w-full overflow-hidden bg-black">
-        {children}
-      </div>
-    );
-  }
-
-  if (isPublicAskAI) {
-    return (
-      <div className="h-[100dvh] w-full overflow-auto bg-background">
         {children}
       </div>
     );

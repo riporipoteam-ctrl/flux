@@ -158,9 +158,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Permanent connection: signed in = connected to Flux Rec, instantly
         // and silently (no Connect step, ever). Fire-and-forget; the cached
         // account already paints Connected while this validates/re-issues.
-        void import("@/services/fluxrec-pairing")
-          .then(({ ensureFluxConnection }) => ensureFluxConnection())
-          .then(() => import("@/hooks/use-flux-link"))
+        // One shared ensure via refreshFluxLink (it validates/re-issues
+        // and publishes). Calling ensureFluxConnection first as well used
+        // to burn a second /me on every refresh.
+        void import("@/hooks/use-flux-link")
           .then(({ refreshFluxLink }) => refreshFluxLink())
           .catch(() => undefined);
       }
@@ -262,16 +263,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const fluxProfile = await getUserByUsername(id).catch(() => null);
       if (!fluxProfile?.email) throw new Error("auth/user-not-found");
       await signInWithEmailAndPassword(auth, fluxProfile.email, password);
-      const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
-      await ensureFluxConnection().catch(() => null);
       const { refreshFluxLink } = await import("@/hooks/use-flux-link");
       refreshFluxLink();
       return;
     }
 
     await signInWithEmailAndPassword(auth, id, password);
-    const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
-    await ensureFluxConnection().catch(() => null);
     const { refreshFluxLink } = await import("@/hooks/use-flux-link");
     refreshFluxLink();
   }, [applyProfile, loadProfile]);
@@ -327,8 +324,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const result = await signInWithPopup(auth, googleProvider);
     if (getAdditionalUserInfo(result)?.isNewUser) markOnboardingPending(result.user.uid);
     await ensureUserDocument(result.user.uid, result.user.email || "", result.user.displayName, result.user.photoURL);
-    const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
-    await ensureFluxConnection().catch(() => null);
     const { refreshFluxLink } = await import("@/hooks/use-flux-link");
     refreshFluxLink();
   }, []);

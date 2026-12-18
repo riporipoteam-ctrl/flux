@@ -24,6 +24,8 @@ import "@/styles/flux-rec-blue.css";
 import "@/styles/flux-v14-redesign.css";
 import "@/styles/flux-v15-redesign.css";
 import "@/styles/flux-v16-clean.css";
+
+import "@/styles/flux-v26-social.css";
 /* Download page only: every selector is scoped to .flux-dl, so the
    posts/social UI stays on the v16 look above, untouched. */
 import "@/styles/flux-download-rockstar.css";

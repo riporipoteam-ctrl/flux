@@ -13,7 +13,6 @@ import {
   Shield,
   Sticker,
   Users,
-  WandSparkles,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { XPage, XRow, XSectionTitle } from "@/components/x/x-ui";
@@ -54,16 +53,6 @@ const creatorTools = [
     description: "Preview real MP3 music and attach it to a Studio project.",
     icon: Headphones,
     accent: "from-cyan-500 to-blue-700",
-  },
-  {
-    href: "/ask-ai",
-    title: "AskAI Create",
-    eyebrow: "Prompt to project",
-    description:
-      "Create games, websites, agents and your one owned Flux group from a conversation.",
-    icon: WandSparkles,
-    accent: "from-emerald-500 to-teal-700",
-    wide: true,
   },
   {
     href: "/stickers",

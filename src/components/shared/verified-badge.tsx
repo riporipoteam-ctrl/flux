@@ -16,7 +16,7 @@ export function VerifiedBadge({
     return (
       <span
         className={cn(
-          "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] text-white",
+          "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#0f8fe8] text-white",
           className
         )}
         title={title || "Business account"}
@@ -43,7 +43,7 @@ export function VerifiedBadge({
   return (
     <span title={title} className="inline-flex shrink-0">
       <BadgeCheck
-        className={cn("h-4 w-4 fill-[#1d9bf0] text-white", className)}
+        className={cn("h-4 w-4 fill-[#0f8fe8] text-white", className)}
         aria-label={title}
       />
     </span>
@@ -54,7 +54,7 @@ export function BusinessBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1d9bf0]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1d9bf0]",
+        "inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0f8fe8]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0f8fe8]",
         className
       )}
     >
