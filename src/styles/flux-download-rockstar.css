@@ -1,0 +1,150 @@
+/* Flux download page ONLY — Rockstar-style layout, Flux colours.
+   Every selector is scoped under .flux-dl (the /download/ page root),
+   so importing this file cannot restyle posts, social, home or landing.
+   Layout mirrors rockstargames.com/VI: top strip, huge uppercase title,
+   countdown slabs, wide rounded station cards with a white
+   "Preview Station" pill, platform cards. Colours are Flux blue
+   (#1d9bf0 on deep navy), not GTA sunset pink/orange. */
+
+@keyframes flux-dl-fade-up{from{opacity:0;transform:translateY(34px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes flux-dl-pan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes flux-dl-eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes flux-dl-tick{0%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes flux-dl-glow{0%,100%{box-shadow:0 10px 34px rgba(29,155,240,.35)}50%{box-shadow:0 14px 48px rgba(29,155,240,.6)}}
+
+.flux-dl{
+  --dl-bg:#050b14; --dl-panel:#0d1a2c; --dl-blue:#1d9bf0; --dl-blue2:#1283d6;
+  --dl-cyan:#5db9f5; --dl-ink:#eaf4fe; --dl-muted:#9fc0dc;
+  --dl-line:rgba(93,185,245,.28); --dl-ease:cubic-bezier(.22,1.36,.36,1);
+  min-height:100dvh;box-sizing:border-box;color:var(--dl-ink);
+  font-family:system-ui,sans-serif;
+  background:
+    radial-gradient(1100px 600px at 85% -10%,rgba(29,155,240,.30),transparent 60%),
+    radial-gradient(900px 520px at -10% 112%,rgba(29,155,240,.16),transparent 60%),
+    var(--dl-bg);
+}
+/* Top strip, like the VI banner — in Flux blue */
+.flux-dl::before{
+  content:"FLUX REC · OUT 20.12.2026";display:flex;align-items:center;justify-content:center;
+  height:56px;letter-spacing:.32em;font-weight:900;font-size:13px;color:#04121f;
+  background:linear-gradient(90deg,#5db9f5,#1d9bf0,#7cc7f8,#1283d6);
+  background-size:220% 100%;animation:flux-dl-pan 14s ease-in-out infinite;
+}
+.flux-dl-wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,4vw,40px) 70px;box-sizing:border-box}
+.flux-dl-top{display:flex;align-items:center;justify-content:space-between;padding:26px 0 8px}
+.flux-dl-brand{font-size:26px;font-weight:900;text-transform:uppercase;color:#fff;text-decoration:none}
+.flux-dl-brand small{color:var(--dl-cyan);margin-left:6px;font-size:12px;letter-spacing:.16em}
+.flux-dl-home{background:#fff;color:#04121f!important;border-radius:999px;padding:12px 28px;
+  font-weight:900;text-decoration:none;transition:transform .35s var(--dl-ease)}
+.flux-dl-home:hover{transform:scale(1.06)}
+.flux-dl-kicker{color:var(--dl-cyan);letter-spacing:.3em;text-transform:uppercase;font-weight:900;
+  animation:flux-dl-fade-up .8s var(--dl-ease) both}
+.flux-dl h1{font-size:clamp(48px,8vw,96px);line-height:.98;text-transform:uppercase;font-weight:900;
+  margin:.08em 0;color:#fff;animation:flux-dl-fade-up .85s .08s var(--dl-ease) both}
+.flux-dl-sub{color:var(--dl-muted);font-size:18px;line-height:1.55;max-width:46em;
+  animation:flux-dl-fade-up .85s .16s var(--dl-ease) both}
+
+/* Countdown slabs */
+.flux-dl-count{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;
+  margin:34px 0;padding:26px 30px;border-radius:28px;border:1px solid var(--dl-blue);
+  background:linear-gradient(135deg,rgba(22,66,110,.92),rgba(8,24,44,.95));
+  animation:flux-dl-fade-up .85s .24s var(--dl-ease) both}
+.flux-dl-count strong{display:block;font-size:26px;color:#fff}
+.flux-dl-count span{color:var(--dl-muted)}
+.flux-dl-clock{display:flex;gap:12px}
+.flux-dl-clock>span{display:flex;flex-direction:column;align-items:center;min-width:92px;
+  padding:16px 10px;border-radius:20px;background:rgba(5,11,20,.65);border:1px solid var(--dl-line);
+  transition:transform .4s var(--dl-ease)}
+.flux-dl-clock>span:hover{transform:translateY(-5px) rotate(-1deg)}
+.flux-dl-clock b{font-size:40px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.flux-dl-clock>span:last-child b{animation:flux-dl-tick 1s ease-out infinite}
+.flux-dl-clock small{letter-spacing:.22em;text-transform:uppercase;color:var(--dl-cyan);margin-top:5px}
+
+/* Radio — wide station cards like the VI music page */
+.flux-dl-radio{margin:44px 0}
+.flux-dl-radio-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.flux-dl-radio h2{font-size:clamp(34px,5vw,56px);text-transform:uppercase;font-weight:900;margin:0;color:#fff}
+.flux-dl-radio-head p{color:var(--dl-muted);line-height:1.55;margin:6px 0 0}
+.flux-dl-preview-time{background:var(--dl-blue);color:#fff;border-radius:999px;padding:11px 22px;
+  font-weight:900;font-variant-numeric:tabular-nums;animation:flux-dl-glow 3s ease-in-out infinite}
+.flux-dl-dial{display:flex;align-items:flex-end;gap:4px;height:74px;margin:20px 0 26px;
+  padding:14px 18px;border-radius:22px;background:var(--dl-panel);border:1px solid var(--dl-line)}
+.flux-dl-dial i{flex:1;border-radius:99px;background:linear-gradient(180deg,var(--dl-cyan),var(--dl-blue2));
+  transform-origin:bottom;opacity:.75}
+.flux-dl-dial.is-playing i{animation:flux-dl-eq .72s ease-in-out infinite;opacity:1}
+.flux-dl-dial.is-playing i:nth-child(3n){animation-delay:.14s}
+.flux-dl-dial.is-playing i:nth-child(3n+1){animation-delay:.28s}
+.flux-dl-dial.is-playing i:nth-child(4n){animation-duration:.54s}
+.flux-dl-stations{display:grid;gap:22px}
+.flux-dl-stations button{position:relative;text-align:left;border:0;border-radius:28px;
+  padding:34px clamp(22px,4vw,52px);color:#fff;cursor:pointer;overflow-wrap:anywhere;
+  font-size:clamp(26px,4vw,44px);font-weight:900;text-transform:uppercase;overflow:hidden;
+  transition:transform .5s var(--dl-ease),box-shadow .35s;animation:flux-dl-fade-up .8s var(--dl-ease) both}
+.flux-dl-stations button::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(340px 220px at 88% -10%,rgba(255,255,255,.30),transparent 62%),
+             radial-gradient(260px 200px at 70% 115%,rgba(255,255,255,.16),transparent 60%)}
+.flux-dl-stations button:hover{transform:translateY(-6px) scale(1.012);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.flux-dl-stations button:active{transform:scale(.99)}
+.flux-dl-stations button small{display:block;font-size:16px;font-weight:600;text-transform:none;
+  color:rgba(255,255,255,.92);margin-top:6px}
+.flux-dl-preview-pill{display:inline-block;margin-top:20px;background:#fff;color:#04121f;border-radius:999px;
+  padding:12px 26px;font-size:16px;font-weight:900;text-transform:none;white-space:nowrap;
+  transition:transform .35s var(--dl-ease)}
+.flux-dl-stations button:hover .flux-dl-preview-pill{transform:scale(1.07)}
+.flux-dl-stations button.is-active{outline:3px solid #fff;outline-offset:-3px}
+/* Flux-blue family per station — no GTA sunset palette */
+.flux-dl-stations button:nth-child(1){background:linear-gradient(120deg,#0b4f8a,#1d9bf0)}
+.flux-dl-stations button:nth-child(2){background:linear-gradient(120deg,#123a63,#2ea9f7);animation-delay:.05s}
+.flux-dl-stations button:nth-child(3){background:linear-gradient(120deg,#0a2e4f,#1283d6);animation-delay:.1s}
+.flux-dl-stations button:nth-child(4){background:linear-gradient(120deg,#0d4d5c,#1593a8);animation-delay:.15s}
+.flux-dl-stations button:nth-child(5){background:linear-gradient(120deg,#1c3a6e,#3d6fd1);animation-delay:.2s}
+.flux-dl-stations button:nth-child(6){background:linear-gradient(120deg,#083b66,#0ea5c6);animation-delay:.25s}
+.flux-dl-stations button:nth-child(7){background:linear-gradient(120deg,#14508c,#1d9bf0);animation-delay:.3s}
+.flux-dl-stations button:nth-child(8){background:linear-gradient(120deg,#243447,#4a6fa5);animation-delay:.35s}
+.flux-dl-stations button:nth-child(9){background:linear-gradient(120deg,#0b4f3a,#12836b);animation-delay:.4s}
+.flux-dl-stations button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Platform cards */
+.flux-dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;margin:44px 0}
+.flux-dl-card{border-radius:28px;padding:30px;border:1px solid var(--dl-line);color:#fff;min-height:300px;
+  display:flex;flex-direction:column;gap:12px;box-sizing:border-box;
+  background:linear-gradient(165deg,rgba(18,52,88,.88),rgba(6,18,34,.94));
+  transition:transform .5s var(--dl-ease),box-shadow .35s,border-color .25s;
+  animation:flux-dl-fade-up .8s var(--dl-ease) both}
+.flux-dl-card.is-main{border-color:var(--dl-blue);background:linear-gradient(165deg,rgba(22,66,110,.95),rgba(8,24,44,.96))}
+.flux-dl-card:hover{transform:translateY(-8px) scale(1.02);border-color:var(--dl-blue);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.flux-dl-card h2{font-size:32px;text-transform:uppercase;font-weight:900;margin:6px 0 0;color:#fff}
+.flux-dl-icon{width:58px;height:58px;border-radius:50%;background:#fff;color:#04121f;
+  display:grid;place-items:center;font-size:26px;font-weight:900}
+.flux-dl-card.is-main .flux-dl-icon{background:var(--dl-blue);color:#fff}
+.flux-dl-detail{color:var(--dl-cyan);font-weight:750;font-size:14px;margin:0}
+.flux-dl-badge{align-self:flex-start;background:rgba(5,11,20,.65);border:1px solid var(--dl-line);
+  border-radius:999px;padding:6px 14px;font-size:12px;font-weight:900;letter-spacing:.16em;color:#fff}
+.flux-dl-note{color:var(--dl-muted);line-height:1.6;font-size:15px;margin:0;flex:1;overflow-wrap:anywhere}
+.flux-dl-btn{margin-top:auto;display:block;text-align:center;background:var(--dl-blue);color:#fff!important;
+  border-radius:999px;padding:15px 26px;font-weight:900;text-decoration:none;
+  transition:transform .35s var(--dl-ease)}
+.flux-dl-btn:hover{transform:scale(1.06)}
+.flux-dl-btn.is-locked{background:#fff;color:#04121f!important;cursor:not-allowed;user-select:none;
+  animation:flux-dl-glow 2.8s ease-in-out infinite}
+
+.flux-dl-warn{background:var(--dl-panel);border:1px solid var(--dl-line);border-radius:26px;padding:28px}
+.flux-dl-warn h2{margin:0 0 10px;font-size:24px;color:#fff}
+.flux-dl-warn p{margin:0;color:var(--dl-muted);line-height:1.6}
+.flux-dl-foot{color:var(--dl-muted);text-align:center;padding:34px 0 0}
+.flux-dl-foot a{color:var(--dl-cyan);font-weight:650;text-decoration:none}
+
+@supports (animation-timeline:view()){
+  .flux-dl-stations button,.flux-dl-card{
+    animation:flux-dl-fade-up .8s var(--dl-ease) both;animation-timeline:view();animation-range:entry 0% entry 55%}
+}
+@media (max-width:700px){
+  .flux-dl-clock>span{min-width:68px}.flux-dl-clock b{font-size:30px}
+  .flux-dl-stations button{padding:26px 22px}
+  .flux-dl-count,.flux-dl-radio{padding:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .flux-dl::before,.flux-dl-kicker,.flux-dl h1,.flux-dl-sub,.flux-dl-count,
+  .flux-dl-preview-time,.flux-dl-btn.is-locked,.flux-dl-dial.is-playing i,
+  .flux-dl-clock>span:last-child b,.flux-dl-stations button,.flux-dl-card{animation:none!important}
+}

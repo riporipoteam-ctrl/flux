@@ -24,9 +24,9 @@ import "@/styles/flux-rec-blue.css";
 import "@/styles/flux-v14-redesign.css";
 import "@/styles/flux-v15-redesign.css";
 import "@/styles/flux-v16-clean.css";
-import "@/styles/flux-v17-figma.css";
-import "@/styles/flux-v18-vice.css";
-import "@/styles/flux-v19-rockstar.css";
+/* Download page only: every selector is scoped to .flux-dl, so the
+   posts/social UI stays on the v16 look above, untouched. */
+import "@/styles/flux-download-rockstar.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";

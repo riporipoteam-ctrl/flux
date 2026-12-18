@@ -21,11 +21,11 @@ import {
 // IMPORTANT: never use releases/latest here. The repo also publishes
 // iOS/Android/Quest releases, and GitHub's "latest" can point at one of
 // those (it pointed at the iOS IPA, so the Windows button downloaded an
-// .ipa). Always pick the newest Opens 20 Dec · Windows launcher release explicitly.
+// .ipa). Always pick the newest Windows launcher release explicitly.
 const RELEASES_API =
   "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30";
 // Fallback if the GitHub API is unreachable / rate-limited: a known-good
-// Opens 20 Dec · Windows launcher installer, never another platform's file.
+// Windows launcher installer, never another platform's file.
 const FALLBACK_DOWNLOAD = WINDOWS_DOWNLOAD;
 
 
@@ -45,7 +45,7 @@ function useLatestRelease(): ReleaseInfo {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((releases) => {
         if (cancelled || !Array.isArray(releases)) return;
-        // Newest Opens 20 Dec · Windows launcher release only: tag ripo-team-launcher-v*
+        // Newest Windows launcher release only: tag ripo-team-launcher-v*
         // with a FluxRec-Setup.exe asset. No fallback to other platforms.
         for (const rel of releases) {
           const tag = String(rel?.tag_name ?? "");

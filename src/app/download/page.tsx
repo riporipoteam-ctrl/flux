@@ -1,10 +1,10 @@
 "use client";
 
-/* Download page — Figma "Flux Rec — Rockstar Layout v19"
-   (figma.com/design/zRzNdYC9H2GGhZwJ2pQ1Rz).
+/* Download page ONLY — Rockstar-style layout in Flux colours.
    Downloads locked until launch day 20.12.2026, with live
    countdown + 10-minute radio preview.
-   Styles: src/styles/flux-v19-rockstar.css (.flux-dl-*). */
+   Styles: src/styles/flux-download-rockstar.css (.flux-dl-* only,
+   so posts/social pages are not restyled by this page). */
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -25,10 +25,10 @@ const STATIONS = [
   ["42 · FLUX FM", "42-flux-fm.mp3", "Pop anthems"],
   ["43 · NEON FM", "43-neon-fm.mp3", "80s neon"],
   ["44 · F-ROCK", "44-f-rock.mp3", "Rock"],
-  ["45 · LOBBY CLASSICS", "45-lobby-classics.mp3", "Funk · disco"],
-  ["46 · VELVET FM", "46-velvet-fm.mp3", "Chill R&B"],
-  ["47 · STROBE FM", "47-strobe-fm.mp3", "EDM hype"],
-  ["48 · PERREO FM", "48-perreo-fm.mp3", "Latin"],
+  ["45 · LOBBY CLASSICS", "45-lobby-classics.mp3", "Funk · disco · hip-hop"],
+  ["46 · VELVET FM", "46-velvet-fm.mp3", "Chill R&B · soul"],
+  ["47 · STROBE FM", "47-strobe-fm.mp3", "EDM"],
+  ["48 · PERREO FM", "48-perreo-fm.mp3", "Spanish · Latin"],
   ["49 · RIMO CTRL FM", "49-rimo-ctrl-fm.mp3", "Copycat comedy"],
   ["50 · THE NORTH POLE FM", "50-north-pole-fm.mp3", "Christmas · Santa DJ"],
 ] as const;
@@ -130,7 +130,7 @@ export default function Page() {
           <div className="flux-dl-radio-head">
             <div>
               <h2>Flux Radio</h2>
-              <p>10-minute preview of stations 42–50. Full radio lives in the in-game Radio prop.</p>
+              <p>10-minute preview of stations 42–50 before launch.</p>
             </div>
             <div className="flux-dl-preview-time" role="timer">
               {previewDone ? "Preview ended" : `${pad(Math.floor(previewLeft / 60))}:${pad(previewLeft % 60)} left`}
