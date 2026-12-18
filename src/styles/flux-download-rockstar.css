@@ -198,3 +198,63 @@
   .flux-dl-player-controls{justify-content:center}
 }
 @media (prefers-reduced-motion:reduce){.flux-dl-station,.flux-dl-player{animation:none!important}}
+
+/* v22: professional station identity — square typographic logo tiles,
+   EQ mark + track number, per-station accent. No AI scene art, nothing
+   to crop: the same tile is the card logo and the popup thumbnail. */
+.flux-dl-station{--st-a:#0a2e52;--st-b:#0d4d8a;--st-acc:#38bdf8;--st-acc2:#1d9bf0;
+  background:linear-gradient(120deg,var(--st-a),var(--st-b))}
+.flux-dl-station.is-neon{--st-a:#1b1035;--st-b:#2d1454;--st-acc:#f472b6;--st-acc2:#818cf8}
+.flux-dl-station.is-lobby{--st-a:#0b2e2a;--st-b:#134e42;--st-acc:#fbbf24;--st-acc2:#2dd4bf}
+.flux-dl-station::after{content:"";position:absolute;right:-120px;top:-160px;width:420px;height:420px;
+  border-radius:50%;border:1.5px solid var(--st-acc);opacity:.22;pointer-events:none;
+  box-shadow:0 0 0 42px transparent,0 0 0 43.5px color-mix(in srgb,var(--st-acc) 55%,transparent),
+             0 0 0 86px transparent,0 0 0 87.5px color-mix(in srgb,var(--st-acc) 35%,transparent)}
+.flux-dl-logo{position:relative;flex:none;width:180px;height:180px;border-radius:20px;box-sizing:border-box;
+  display:flex;flex-direction:column;justify-content:flex-end;padding:20px 22px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(3,10,20,.88),rgba(3,10,20,.62));
+  border:1.5px solid color-mix(in srgb,var(--st-acc,#38bdf8) 60%,transparent);
+  box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+.flux-dl-logo.is-flux{--st-acc:#38bdf8;--st-acc2:#1d9bf0}
+.flux-dl-logo.is-neon{--st-acc:#f472b6;--st-acc2:#818cf8}
+.flux-dl-logo.is-lobby{--st-acc:#fbbf24;--st-acc2:#2dd4bf}
+.flux-dl-logo-eq{position:absolute;top:22px;left:22px;display:flex;align-items:flex-end;gap:5px;height:52px}
+.flux-dl-logo-eq i{width:8px;border-radius:5px;background:linear-gradient(180deg,var(--st-acc),var(--st-acc2))}
+.flux-dl-logo-eq i:nth-child(1){height:22px}.flux-dl-logo-eq i:nth-child(2){height:38px}
+.flux-dl-logo-eq i:nth-child(3){height:52px}.flux-dl-logo-eq i:nth-child(4){height:38px}
+.flux-dl-logo-eq i:nth-child(5){height:26px}
+.flux-dl-station.is-active .flux-dl-logo-eq i{animation:flux-dl-eq .72s ease-in-out infinite;transform-origin:bottom}
+.flux-dl-station.is-active .flux-dl-logo-eq i:nth-child(2n){animation-delay:.16s}
+.flux-dl-logo-track{position:absolute;top:16px;right:20px;font-size:32px;font-weight:900;
+  color:var(--st-acc);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.flux-dl-logo-name b{display:block;font-size:34px;line-height:1.02;font-weight:900;letter-spacing:.01em;color:#fff}
+.flux-dl-logo-name em{display:block;font-style:normal;font-size:22px;line-height:1.15;font-weight:900;
+  letter-spacing:.14em;color:var(--st-acc)}
+.flux-dl-logo.is-lobby .flux-dl-logo-name b{font-size:29px}
+.flux-dl-logo.is-lobby .flux-dl-logo-name em{font-size:18px;letter-spacing:.1em}
+/* popup thumbnail: same tile, small */
+.flux-dl-logo.is-small{width:64px;height:64px;border-radius:14px;padding:8px 9px;box-shadow:none}
+.flux-dl-logo.is-small .flux-dl-logo-eq{top:8px;left:9px;height:20px;gap:2.5px}
+.flux-dl-logo.is-small .flux-dl-logo-eq i{width:4px}
+.flux-dl-logo.is-small .flux-dl-logo-eq i:nth-child(1){height:9px}
+.flux-dl-logo.is-small .flux-dl-logo-eq i:nth-child(2){height:15px}
+.flux-dl-logo.is-small .flux-dl-logo-eq i:nth-child(3){height:20px}
+.flux-dl-logo.is-small .flux-dl-logo-eq i:nth-child(4){height:15px}
+.flux-dl-logo.is-small .flux-dl-logo-eq i:nth-child(5){height:11px}
+.flux-dl-logo.is-small .flux-dl-logo-track{display:none}
+.flux-dl-logo.is-small .flux-dl-logo-name b{font-size:13px}
+.flux-dl-logo.is-small .flux-dl-logo-name em{display:none}
+.flux-dl-play-error{display:block;margin-top:12px;color:#fecaca;font-weight:700;font-size:15px}
+.flux-dl-station-copy{position:relative;z-index:1}
+@media (max-width:700px){.flux-dl-logo{width:150px;height:150px}}
+@media (prefers-reduced-motion:reduce){.flux-dl-station.is-active .flux-dl-logo-eq i{animation:none!important}}
+/* Preview pill must not inherit the old giant station-button rules */
+.flux-dl-stations .flux-dl-preview-pill{position:relative;padding:13px 28px;font-size:16px;
+  font-weight:900;text-transform:none;background:#fff;color:#04121f;border-radius:999px;
+  overflow:visible;animation:none}
+.flux-dl-stations .flux-dl-preview-pill::before{content:none}
+.flux-dl-stations .flux-dl-preview-pill:hover{transform:scale(1.06);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+.flux-dl-station::after{box-shadow:none;opacity:.16}
+.flux-dl-station::before{content:"";position:absolute;right:-40px;top:-80px;width:260px;height:260px;
+  border-radius:50%;border:1.5px solid var(--st-acc);opacity:.13;pointer-events:none}
+.flux-dl-stations .flux-dl-preview-pill{background:#fff!important;color:#04121f!important}

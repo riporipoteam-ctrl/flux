@@ -8,7 +8,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART } from "./radio-art";
 import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 
 const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00");
@@ -22,16 +21,38 @@ const NOTES: Record<string, string> = {
 const BADGES: Record<string, string> = { windows: "RECOMMENDED", ios: "BETA", quest: "BETA" };
 
 const STATIONS = [
-  { label: "42 · FLUX FM", name: "FLUX FM", file: "42-flux-fm.mp3", genre: "Pop anthems", img: FLUX_FM_ART, desc: "The sound of Flux Rec. Big pop anthems and the songs everyone will know." },
-  { label: "43 · NEON FM", name: "NEON FM", file: "43-neon-fm.mp3", genre: "80s neon", img: NEON_FM_ART, desc: "Synth, chrome and midnight drives. Pure 80s neon energy." },
-  { label: "45 · LOBBY CLASSICS", name: "LOBBY CLASSICS", file: "45-lobby-classics.mp3", genre: "Funk · disco · hip-hop", img: LOBBY_CLASSICS_ART, desc: "Funk, disco and hip-hop classics for the lobby. Golden hour groove." },
+  { track: "42", label: "42 \u00b7 FLUX FM", name: "FLUX FM", first: "FLUX", second: "FM", file: "42-flux-fm.mp3", genre: "Pop anthems", cls: "is-flux", desc: "The sound of Flux Rec. Big pop anthems and the songs everyone will know." },
+  { track: "43", label: "43 \u00b7 NEON FM", name: "NEON FM", first: "NEON", second: "FM", file: "43-neon-fm.mp3", genre: "80s neon", cls: "is-neon", desc: "Synth, chrome and midnight drives. Pure 80s neon energy." },
+  { track: "45", label: "45 \u00b7 LOBBY CLASSICS", name: "LOBBY CLASSICS", first: "LOBBY", second: "CLASSICS", file: "45-lobby-classics.mp3", genre: "Funk \u00b7 disco \u00b7 hip-hop", cls: "is-lobby", desc: "Funk, disco and hip-hop classics for the lobby. Golden hour groove." },
 ] as const;
+type Station = (typeof STATIONS)[number];
+
+/* Professional station logo: square typographic tile with an EQ mark.
+   Pure SVG/CSS (see .flux-dl-logo in flux-download-rockstar.css) so it
+   is crisp and uncropped at card size and popup-thumbnail size alike. */
+function StationLogo({ st, small = false }: { st: Station; small?: boolean }) {
+  return (
+    <span className={`flux-dl-logo ${st.cls}${small ? " is-small" : ""}`} role="img" aria-label={`${st.name} logo`}>
+      <span className="flux-dl-logo-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+      <span className="flux-dl-logo-track" aria-hidden="true">{st.track}</span>
+      <span className="flux-dl-logo-name" aria-hidden="true">
+        <b>{st.first}</b>
+        <em>{st.second}</em>
+      </span>
+    </span>
+  );
+}
+
 const stationUrl = (file: string) =>
   `https://github.com/riporipoteam-ctrl/rrflux/releases/download/radio-update50/${file}`;
 
 function useNow() {
-  const [now, setNow] = useState(() => Date.now());
+  // Start null so the prerendered HTML and first client render match
+  // exactly (a live clock here caused hydration mismatch, which can
+  // leave buttons dead). The real time lands on mount.
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
@@ -42,8 +63,8 @@ const pad = (n: number) => String(Math.max(0, n)).padStart(2, "0");
 export default function Page() {
   const [windowsHref, setWindowsHref] = useState(WINDOWS_DOWNLOAD);
   const now = useNow();
-  const locked = now < UNLOCK_AT;
-  const left = Math.max(0, Math.floor((UNLOCK_AT - now) / 1000));
+  const locked = now === null ? true : now < UNLOCK_AT;
+  const left = now === null ? 0 : Math.max(0, Math.floor((UNLOCK_AT - now) / 1000));
   const days = Math.floor(left / 86400);
   const hh = Math.floor((left % 86400) / 3600);
   const mm = Math.floor((left % 3600) / 60);
@@ -52,6 +73,8 @@ export default function Page() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [station, setStation] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [playError, setPlayError] = useState(false);
   const [previewLeft, setPreviewLeft] = useState(PREVIEW_SECONDS);
   const [previewDone, setPreviewDone] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
@@ -88,12 +111,22 @@ export default function Page() {
     }
     setStation(index);
     setPlayerOpen(true);
+    setPlayError(false);
+    setLoading(true);
+    // Always (re)load explicitly: setting src alone and calling play()
+    // straight away silently fails in some browsers when the file is a
+    // large redirected MP3. load() + play() in the click handler keeps
+    // the user-activation, and the loading state shows progress instead
+    // of looking broken while it buffers.
     audio.src = stationUrl(STATIONS[index].file);
+    audio.load();
     try {
       await audio.play();
       setPlaying(true);
     } catch {
       setPlaying(false);
+      setLoading(false);
+      setPlayError(true);
     }
   };
 
@@ -156,21 +189,23 @@ export default function Page() {
           </div>
           <div className="flux-dl-stations">
             {STATIONS.map((st, i) => (
-              <article key={st.label} className={`flux-dl-station${station === i && playerOpen ? " is-active" : ""}`} style={{ backgroundImage: `linear-gradient(90deg,rgba(3,10,20,.88) 0%,rgba(3,10,20,.45) 55%,rgba(3,10,20,.08)),url(${st.img})` }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="flux-dl-station-logo" src={st.img} alt={`${st.name} logo`} />
+              <article key={st.label} className={`flux-dl-station ${st.cls}${station === i && playerOpen ? " is-active" : ""}`}>
+                <StationLogo st={st} />
                 <div className="flux-dl-station-copy">
                   <h3>{st.label}</h3>
                   <p>{st.desc}</p>
                   <small>{st.genre}</small>
                   <button type="button" disabled={previewDone} aria-pressed={playing && station === i} className="flux-dl-preview-pill" onClick={() => void togglePreview(i)}>
-                    {playing && station === i ? "❚❚ Pause" : "▶ Preview Station"}
+                    {loading && station === i ? "Loading\u2026" : playing && station === i ? "\u275a\u275a Pause" : "\u25b6 Preview Station"}
                   </button>
+                  {playError && station === i && (
+                    <span className="flux-dl-play-error" role="alert">Couldn’t start the stream — tap Preview again.</span>
+                  )}
                 </div>
               </article>
             ))}
           </div>
-          <audio ref={audioRef} preload="none" onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} onTimeUpdate={(e) => setElapsed(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)} />
+          <audio ref={audioRef} preload="none" onPause={() => setPlaying(false)} onPlay={() => { setPlaying(true); setLoading(false); }} onPlaying={() => setLoading(false)} onWaiting={() => setLoading(true)} onCanPlay={() => setLoading(false)} onError={() => { setLoading(false); setPlaying(false); setPlayError(true); }} onTimeUpdate={(e) => setElapsed(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)} />
         </section>
 
         <div className="flux-dl-grid">
@@ -210,8 +245,7 @@ export default function Page() {
         {playerOpen && (
           <div className="flux-dl-player" role="region" aria-label="Radio player" style={pos ? { left: pos.x, top: pos.y, right: "auto", bottom: "auto" } : undefined}>
             <div className="flux-dl-player-drag" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={() => { dragRef.current = null; }} title="Drag to move">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={STATIONS[station].img} alt={`${STATIONS[station].name} thumbnail`} />
+              <StationLogo st={STATIONS[station]} small />
               <div className="flux-dl-player-meta">
                 <strong>{STATIONS[station].name}</strong>
                 <span><em>PREVIEW</em> {STATIONS[station].genre} · {previewDone ? "Preview ended" : `${fmt(previewLeft)} preview left`}</span>
@@ -220,7 +254,7 @@ export default function Page() {
             </div>
             <div className="flux-dl-player-controls">
               <button type="button" aria-label="Previous station" onClick={() => skip(-1)}>⏮</button>
-              <button type="button" className="is-main" aria-label={playing ? "Pause" : "Play"} onClick={() => void togglePreview(station)}>{playing ? "❚❚" : "▶"}</button>
+              <button type="button" className="is-main" aria-label={playing ? "Pause" : "Play"} onClick={() => void togglePreview(station)}>{loading ? "…" : playing ? "❚❚" : "▶"}</button>
               <button type="button" aria-label="Next station" onClick={() => skip(1)}>⏭</button>
               <button type="button" aria-label="Close player" onClick={() => { audioRef.current?.pause(); setPlaying(false); setPlayerOpen(false); }}>✕</button>
             </div>
