@@ -21,7 +21,7 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith(scoped("/api/"))) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith(scoped("/api/")) || url.pathname.endsWith(".mp3")) return;
 
   const isReleaseProof = /\/(version\.txt|release\.json)$/.test(url.pathname);
   event.respondWith(
