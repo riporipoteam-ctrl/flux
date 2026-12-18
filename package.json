@@ -16,7 +16,8 @@
     "mobile:add:android": "npx cap add android",
     "mobile:add:ios": "npx cap add ios",
     "mobile:run:android": "npx cap run android",
-    "mobile:copy": "npx cap copy"
+    "mobile:copy": "npx cap copy",
+    "prebuild": "node scripts/fetch-radio-preview.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.1",
