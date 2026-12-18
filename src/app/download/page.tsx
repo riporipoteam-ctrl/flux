@@ -13,10 +13,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
-import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART } from "./radio-art";
+import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART, FLUX_REC_LOGO } from "./radio-art";
 
 const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00");
 const PREVIEW_SECONDS = 10 * 60;
+const FADE_SECONDS = 8; /* volume fades to silence over the last 8s */
+const FADE_IN_SECONDS = 0.8;
 
 const NOTES: Record<string, string> = {
   windows: "Install once — the launcher keeps the game updated automatically.",
@@ -66,8 +68,8 @@ export default function Page() {
   const [previewLeft, setPreviewLeft] = useState(PREVIEW_SECONDS);
   const [previewDone, setPreviewDone] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const listenedRef = useRef(0); /* seconds of preview actually heard */
+  const fadeInAtRef = useRef(0);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{ dx: number; dy: number } | null>(null);
 
@@ -87,8 +89,11 @@ export default function Page() {
     const onPause = () => setPlaying(false);
     const onWaiting = () => setLoading(true);
     const onPlaying = () => setLoading(false);
-    const onTime = () => setElapsed(audio.currentTime);
-    const onMeta = () => setDuration(audio.duration || 0);
+    const onTime = () => {
+      /* Fallback is the full 33-min station file: never play past the
+         10:00 preview point, whatever the file length is. */
+      if (audio.currentTime >= PREVIEW_SECONDS) audio.pause();
+    };
     const onError = () => {
       if (!triedFallbackRef.current && audio.src.includes("/radio-preview/")) {
         triedFallbackRef.current = true;
@@ -104,23 +109,31 @@ export default function Page() {
     audio.addEventListener("waiting", onWaiting);
     audio.addEventListener("playing", onPlaying);
     audio.addEventListener("timeupdate", onTime);
-    audio.addEventListener("loadedmetadata", onMeta);
     audio.addEventListener("error", onError);
     return () => { audio.pause(); audio.removeAttribute("src"); };
   }, []);
 
+  /* Preview clock: 10:00 total across all stations. Volume fades in on
+     start/switch and fades out over the final FADE_SECONDS so the cut
+     at 10:00 lands in silence, not mid-lyric. */
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => {
-      setPreviewLeft((v) => {
-        if (v <= 1) {
-          audioRef.current?.pause();
-          setPreviewDone(true);
-          return 0;
-        }
-        return v - 1;
-      });
-    }, 1000);
+      const audio = audioRef.current;
+      listenedRef.current = Math.min(PREVIEW_SECONDS, listenedRef.current + 0.1);
+      const leftNow = PREVIEW_SECONDS - listenedRef.current;
+      setPreviewLeft(leftNow);
+      if (audio) {
+        const fadeIn = Math.min(1, (Date.now() - fadeInAtRef.current) / (FADE_IN_SECONDS * 1000));
+        const fadeOut = leftNow >= FADE_SECONDS ? 1 : Math.pow(Math.max(0, leftNow) / FADE_SECONDS, 1.5);
+        audio.volume = Math.max(0, Math.min(1, fadeIn * fadeOut));
+      }
+      if (leftNow <= 0) {
+        audio?.pause();
+        if (audio) audio.volume = 1;
+        setPreviewDone(true);
+      }
+    }, 100);
     return () => clearInterval(t);
   }, [playing]);
 
@@ -138,9 +151,9 @@ export default function Page() {
        Safari keeps the user-activation. No load() call: play() loads. */
     if (!audio.src.endsWith(STATIONS[index].file)) {
       audio.src = previewUrl(STATIONS[index].file);
-      setElapsed(0);
-      setDuration(0);
     }
+    fadeInAtRef.current = Date.now();
+    audio.volume = 0; /* fade-in interval raises it */
     audio.play().catch(() => {
       if (!triedFallbackRef.current) {
         triedFallbackRef.current = true;
@@ -154,12 +167,6 @@ export default function Page() {
   };
 
   const skip = (d: number) => togglePreview((station + d + STATIONS.length) % STATIONS.length);
-  const seek = (e: React.PointerEvent<HTMLDivElement>) => {
-    const audio = audioRef.current;
-    if (!audio || !duration) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    audio.currentTime = Math.min(duration, Math.max(0, ((e.clientX - r.left) / r.width) * duration));
-  };
   const onDragStart = (e: React.PointerEvent) => {
     const el = (e.currentTarget as HTMLElement).closest(".flux-dl-player") as HTMLElement;
     const r = el.getBoundingClientRect();
@@ -179,7 +186,7 @@ export default function Page() {
       <div className="flux-dl-strip">{locked ? "FLUX REC · COMING 20.12.2026" : "FLUX REC · OUT NOW"}</div>
       <div className="flux-dl-wrap">
         <div className="flux-dl-top">
-          <Link className="flux-dl-brand" href="/">flux<small>REC</small></Link>
+          <Link className="flux-dl-brand" href="/" aria-label="Flux home"><img src={FLUX_REC_LOGO} alt="Flux Rec" /></Link>
           <Link className="flux-dl-home" href="/">Flux home</Link>
         </div>
 
@@ -188,7 +195,7 @@ export default function Page() {
             <img src={FLUX_FM_ART} alt="" />
             <img src={NEON_FM_ART} alt="" />
             <img src={LOBBY_CLASSICS_ART} alt="" />
-            <div className="flux-dl-collage-logo">FLUX<span>REC</span></div>
+            <div className="flux-dl-collage-logo"><img src={FLUX_REC_LOGO} alt="Flux Rec" /></div>
           </div>
           <div className="flux-dl-hero-row">
             <div>
@@ -218,7 +225,7 @@ export default function Page() {
             <div>
               <p className="flux-dl-kicker">Music</p>
               <h2>Flux Radio</h2>
-              <p>10-minute preview before launch. Drag the player anywhere.</p>
+              <p>10-minute preview before launch — one shared clock across all stations, fading out at the end. Drag the player anywhere.</p>
             </div>
             <div className="flux-dl-preview-time" role="timer">
               {previewDone ? "Preview ended" : `${fmt(previewLeft)} preview left`}
@@ -230,6 +237,7 @@ export default function Page() {
               <div className="flux-dl-station-shade" aria-hidden="true" />
               <div className="flux-dl-station-copy">
                 <small>{st.track} · {st.genre}</small>
+                <h3>{st.name}</h3>
                 <p>{st.desc}</p>
                 <button type="button" disabled={previewDone} aria-pressed={playing && station === i} className="flux-dl-preview-pill" onClick={() => togglePreview(i)}>
                   {loading && station === i ? "Loading…" : playing && station === i ? "❚❚ Pause" : "▶ Preview Station"}
@@ -294,12 +302,18 @@ export default function Page() {
               <button type="button" aria-label="Close player" onClick={() => { audioRef.current?.pause(); setPlayerOpen(false); }}>✕</button>
             </div>
             <div className="flux-dl-player-time">
-              <span>{fmt(elapsed)}</span>
-              <div className="flux-dl-player-bar" role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={Math.floor(elapsed)} onPointerDown={seek}>
-                <i style={{ width: `${duration ? Math.min(100, (elapsed / duration) * 100) : 0}%` }} />
+              <span>{fmt(PREVIEW_SECONDS - previewLeft)}</span>
+              <div className="flux-dl-player-bar" role="progressbar" aria-label="Preview progress" aria-valuemin={0} aria-valuemax={PREVIEW_SECONDS} aria-valuenow={Math.floor(PREVIEW_SECONDS - previewLeft)}>
+                <i style={{ width: `${((PREVIEW_SECONDS - previewLeft) / PREVIEW_SECONDS) * 100}%` }} />
               </div>
-              <span>{duration ? fmt(duration) : "--:--"}</span>
+              <span>{fmt(PREVIEW_SECONDS)}</span>
             </div>
+            {previewLeft <= FADE_SECONDS && !previewDone && (
+              <div className="flux-dl-player-fade">Preview fading out…</div>
+            )}
+            {previewDone && (
+              <div className="flux-dl-player-fade">Preview ended — full stations at launch.</div>
+            )}
           </div>
         )}
 

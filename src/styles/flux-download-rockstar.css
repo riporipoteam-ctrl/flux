@@ -110,3 +110,26 @@
 @media (prefers-reduced-motion:reduce){
   .flux-dl *,.flux-dl *::after{animation:none!important;transition:none!important}
 }
+
+/* v24: real logo, station headings, player polish */
+.flux-dl-brand{display:inline-flex;align-items:center}
+.flux-dl-brand img{height:44px;width:auto;display:block;filter:drop-shadow(0 4px 18px rgba(29,155,240,.45))}
+.flux-dl-collage-logo{padding:22px 34px;background:linear-gradient(160deg,rgba(4,14,32,.94),rgba(8,42,88,.9))}
+.flux-dl-collage-logo img{display:block;width:min(460px,72vw);height:auto}
+.flux-dl-station-copy h3{margin:6px 0 0;font-size:clamp(30px,4.6vw,48px);font-weight:900;letter-spacing:-.015em;line-height:1.02;text-shadow:0 3px 22px rgba(0,0,0,.75)}
+.flux-dl-station.is-flux{--accent:#35c3ff}.flux-dl-station.is-neon{--accent:#f472d0}.flux-dl-station.is-lobby{--accent:#f5c451}
+.flux-dl-station.is-active{border-color:var(--accent);box-shadow:0 26px 70px rgba(0,0,0,.5),0 0 0 1px var(--accent),0 0 44px -6px var(--accent)}
+.flux-dl-station .flux-dl-eq i{background:var(--accent)}
+.flux-dl-player{width:min(460px,calc(100vw - 24px))}
+.flux-dl-player-bar{cursor:default;height:7px}
+.flux-dl-player-bar i{transition:width .12s linear}
+.flux-dl-player-fade{text-align:center;color:#bfe3ff;font-size:12px;font-weight:700;letter-spacing:.08em;margin-top:7px;text-transform:uppercase}
+.flux-dl-preview-pill:focus-visible,.flux-dl-player-controls button:focus-visible,.flux-dl-home:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
+.flux-dl-count{box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.flux-dl-hero-btn{font-size:17px}
+@media (max-width:720px){
+  .flux-dl-brand img{height:34px}
+  .flux-dl-collage-logo{padding:14px 18px}
+  .flux-dl-station-copy h3{font-size:28px}
+  .flux-dl-player{right:12px;bottom:12px}
+}
