@@ -148,3 +148,53 @@
   .flux-dl-preview-time,.flux-dl-btn.is-locked,.flux-dl-dial.is-playing i,
   .flux-dl-clock>span:last-child b,.flux-dl-stations button,.flux-dl-card{animation:none!important}
 }
+
+/* v21: banner text from page state (COMING before launch, OUT NOW after) */
+.flux-dl::before{content:attr(data-banner)}
+/* Station cards with generated logo/background art */
+.flux-dl-station{position:relative;display:flex;gap:26px;align-items:center;border-radius:28px;overflow:hidden;
+  padding:30px clamp(22px,4vw,48px);min-height:250px;background-size:cover;background-position:center;
+  border:1px solid var(--dl-line);transition:transform .5s var(--dl-ease),box-shadow .35s;
+  animation:flux-dl-fade-up .8s var(--dl-ease) both}
+.flux-dl-station:hover{transform:translateY(-6px) scale(1.01);box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.flux-dl-station.is-active{outline:3px solid #fff;outline-offset:-3px}
+.flux-dl-station-logo{width:190px;height:190px;object-fit:cover;border-radius:22px;flex:none;
+  box-shadow:0 18px 40px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35)}
+.flux-dl-station-copy h3{margin:0;font-size:clamp(28px,4vw,46px);font-weight:900;text-transform:uppercase;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.6)}
+.flux-dl-station-copy p{color:#eaf4fe;line-height:1.55;max-width:34em;margin:10px 0 4px;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.flux-dl-station-copy small{display:block;color:var(--dl-cyan);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.flux-dl-station .flux-dl-preview-pill{border:0;cursor:pointer;font-family:inherit}
+.flux-dl-station .flux-dl-preview-pill:disabled{opacity:.55;cursor:not-allowed}
+/* Draggable popup player, like the VI music bar */
+@keyframes flux-dl-player-in{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+.flux-dl-player{position:fixed;right:18px;bottom:18px;z-index:60;width:min(560px,calc(100vw - 24px));
+  display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;box-sizing:border-box;
+  padding:14px 18px;border-radius:24px;color:#fff;border:1px solid rgba(255,255,255,.28);
+  background:linear-gradient(120deg,rgba(10,38,66,.94),rgba(18,70,120,.92));backdrop-filter:blur(14px);
+  box-shadow:0 28px 70px rgba(0,0,0,.6);animation:flux-dl-player-in .45s var(--dl-ease) both}
+.flux-dl-player-drag{display:flex;gap:14px;align-items:center;cursor:grab;touch-action:none;user-select:none;min-width:0}
+.flux-dl-player-drag:active{cursor:grabbing}
+.flux-dl-player-drag img{width:64px;height:64px;border-radius:14px;object-fit:cover;flex:none;pointer-events:none;
+  border:1px solid rgba(255,255,255,.4)}
+.flux-dl-player-meta{min-width:0}
+.flux-dl-player-meta strong{display:block;font-size:18px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flux-dl-player-meta span{display:block;color:#cfe8fb;font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flux-dl-player-meta em{font-style:normal;font-weight:900;border:1px solid rgba(255,255,255,.6);
+  border-radius:6px;padding:1px 6px;margin-right:6px;font-size:11px;letter-spacing:.1em}
+.flux-dl-player-grip{color:rgba(255,255,255,.65);font-size:20px;margin-left:auto}
+.flux-dl-player-controls{display:flex;gap:8px;align-items:center}
+.flux-dl-player-controls button{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(255,255,255,.14);color:#fff;font-size:16px;transition:transform .3s var(--dl-ease),background .2s}
+.flux-dl-player-controls button:hover{transform:scale(1.12);background:rgba(255,255,255,.28)}
+.flux-dl-player-controls button.is-main{width:56px;height:56px;background:#fff;color:#04121f;font-size:20px}
+.flux-dl-player-time{grid-column:1/-1;display:flex;gap:12px;align-items:center;
+  font-variant-numeric:tabular-nums;font-size:13px;color:#cfe8fb}
+.flux-dl-player-bar{flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
+.flux-dl-player-bar i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .5s linear}
+@media (max-width:700px){
+  .flux-dl-station{flex-direction:column;align-items:flex-start;min-height:0}
+  .flux-dl-station-logo{width:130px;height:130px}
+  .flux-dl-player{grid-template-columns:1fr}
+  .flux-dl-player-controls{justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){.flux-dl-station,.flux-dl-player{animation:none!important}}

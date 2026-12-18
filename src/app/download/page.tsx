@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART } from "./radio-art";
 import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 
 const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00");
@@ -15,22 +16,15 @@ const PREVIEW_SECONDS = 10 * 60;
 
 const NOTES: Record<string, string> = {
   windows: "Install once — the launcher keeps the game updated automatically.",
-  android: "Beta. Install the Flux Rec app and tap Play once: it downloads and installs the game (1.4 GB), connects to Flux Rec servers, and launches. Allow the install and connection prompts on first run.",
   ios: "Beta. Flux Rec iOS IPA for Sideloadly. Sign it with your Apple ID; free signing needs a refresh every 7 days.",
   quest: "Beta, untested on headset. Developer Mode on: copy the OBB to Headset/Android/obb/com.AgainstGravity.RecRoom/, install the APK with SideQuest, then launch from Library > Unknown Sources.",
 };
-const BADGES: Record<string, string> = { windows: "RECOMMENDED", android: "BETA", ios: "BETA", quest: "BETA" };
+const BADGES: Record<string, string> = { windows: "RECOMMENDED", ios: "BETA", quest: "BETA" };
 
 const STATIONS = [
-  ["42 · FLUX FM", "42-flux-fm.mp3", "Pop anthems"],
-  ["43 · NEON FM", "43-neon-fm.mp3", "80s neon"],
-  ["44 · F-ROCK", "44-f-rock.mp3", "Rock"],
-  ["45 · LOBBY CLASSICS", "45-lobby-classics.mp3", "Funk · disco · hip-hop"],
-  ["46 · VELVET FM", "46-velvet-fm.mp3", "Chill R&B · soul"],
-  ["47 · STROBE FM", "47-strobe-fm.mp3", "EDM"],
-  ["48 · PERREO FM", "48-perreo-fm.mp3", "Spanish · Latin"],
-  ["49 · RIMO CTRL FM", "49-rimo-ctrl-fm.mp3", "Copycat comedy"],
-  ["50 · THE NORTH POLE FM", "50-north-pole-fm.mp3", "Christmas · Santa DJ"],
+  { label: "42 · FLUX FM", name: "FLUX FM", file: "42-flux-fm.mp3", genre: "Pop anthems", img: FLUX_FM_ART, desc: "The sound of Flux Rec. Big pop anthems and the songs everyone will know." },
+  { label: "43 · NEON FM", name: "NEON FM", file: "43-neon-fm.mp3", genre: "80s neon", img: NEON_FM_ART, desc: "Synth, chrome and midnight drives. Pure 80s neon energy." },
+  { label: "45 · LOBBY CLASSICS", name: "LOBBY CLASSICS", file: "45-lobby-classics.mp3", genre: "Funk · disco · hip-hop", img: LOBBY_CLASSICS_ART, desc: "Funk, disco and hip-hop classics for the lobby. Golden hour groove." },
 ] as const;
 const stationUrl = (file: string) =>
   `https://github.com/riporipoteam-ctrl/rrflux/releases/download/radio-update50/${file}`;
@@ -60,6 +54,11 @@ export default function Page() {
   const [playing, setPlaying] = useState(false);
   const [previewLeft, setPreviewLeft] = useState(PREVIEW_SECONDS);
   const [previewDone, setPreviewDone] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [pos, setPos] = useState<{x:number;y:number}|null>(null);
+  const dragRef = useRef<{dx:number;dy:number}|null>(null);
 
   useEffect(() => { let c=false; resolveLatestWindowsDownload().then(r=>{if(!c) setWindowsHref(r.url)}); return ()=>{c=true}; }, []);
 
@@ -88,7 +87,8 @@ export default function Page() {
       return;
     }
     setStation(index);
-    audio.src = stationUrl(STATIONS[index][1]);
+    setPlayerOpen(true);
+    audio.src = stationUrl(STATIONS[index].file);
     try {
       await audio.play();
       setPlaying(true);
@@ -97,8 +97,21 @@ export default function Page() {
     }
   };
 
+  const fmt = (v:number) => `${Math.floor(v/60)}:${pad(Math.floor(v%60))}`;
+  const skip = (d:number) => void togglePreview((station + d + STATIONS.length) % STATIONS.length);
+  const onDragStart = (e: React.PointerEvent) => {
+    const el = (e.currentTarget as HTMLElement).closest(".flux-dl-player") as HTMLElement;
+    const r = el.getBoundingClientRect();
+    dragRef.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!dragRef.current) return;
+    setPos({ x: Math.min(Math.max(8, e.clientX - dragRef.current.dx), window.innerWidth - 340), y: Math.min(Math.max(8, e.clientY - dragRef.current.dy), window.innerHeight - 120) });
+  };
+
   return (
-    <main className="flux-dl">
+    <main className="flux-dl" data-banner={locked ? "FLUX REC · COMING 20.12.2026" : "FLUX REC · OUT NOW"}>
       <div className="flux-dl-wrap">
         <div className="flux-dl-top">
           <Link className="flux-dl-brand" href="/">flux<small>REC</small></Link>
@@ -109,8 +122,8 @@ export default function Page() {
         <h1>Download Flux Rec</h1>
         <p className="flux-dl-sub">
           {locked
-            ? "Downloads are locked until launch — 20 December 2026. No sign-in needed when they open. Windows is the supported route; Android, iOS and Quest are beta."
-            : "Downloads are open. Pick your platform — no sign-in needed. Windows is the supported launch route; Android, iOS and Quest are beta."}
+            ? "Downloads are locked until launch — 20 December 2026. No sign-in needed when they open. Windows is the supported route; iOS and Quest are beta."
+            : "Downloads are open. Pick your platform — no sign-in needed. Windows is the supported launch route; iOS and Quest are beta."}
         </p>
 
         <section className="flux-dl-count" aria-label="Launch countdown">
@@ -130,7 +143,7 @@ export default function Page() {
           <div className="flux-dl-radio-head">
             <div>
               <h2>Flux Radio</h2>
-              <p>10-minute preview of stations 42–50 before launch.</p>
+              <p>10-minute preview before launch. Drag the player anywhere.</p>
             </div>
             <div className="flux-dl-preview-time" role="timer">
               {previewDone ? "Preview ended" : `${pad(Math.floor(previewLeft / 60))}:${pad(previewLeft % 60)} left`}
@@ -142,28 +155,26 @@ export default function Page() {
             ))}
           </div>
           <div className="flux-dl-stations">
-            {STATIONS.map(([label, , genre], i) => (
-              <button
-                key={label}
-                type="button"
-                disabled={previewDone}
-                aria-pressed={playing && station === i}
-                className={station === i ? "is-active" : ""}
-                onClick={() => void togglePreview(i)}
-              >
-                {label}
-                <small>{genre}</small>
-                <span className="flux-dl-preview-pill">
-                  {playing && station === i ? "❚❚ Pause" : "▶ Preview Station"}
-                </span>
-              </button>
+            {STATIONS.map((st, i) => (
+              <article key={st.label} className={`flux-dl-station${station === i && playerOpen ? " is-active" : ""}`} style={{ backgroundImage: `linear-gradient(90deg,rgba(3,10,20,.88) 0%,rgba(3,10,20,.45) 55%,rgba(3,10,20,.08)),url(${st.img})` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="flux-dl-station-logo" src={st.img} alt={`${st.name} logo`} />
+                <div className="flux-dl-station-copy">
+                  <h3>{st.label}</h3>
+                  <p>{st.desc}</p>
+                  <small>{st.genre}</small>
+                  <button type="button" disabled={previewDone} aria-pressed={playing && station === i} className="flux-dl-preview-pill" onClick={() => void togglePreview(i)}>
+                    {playing && station === i ? "❚❚ Pause" : "▶ Preview Station"}
+                  </button>
+                </div>
+              </article>
             ))}
           </div>
-          <audio ref={audioRef} preload="none" onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} />
+          <audio ref={audioRef} preload="none" onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} onTimeUpdate={(e) => setElapsed(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)} />
         </section>
 
         <div className="flux-dl-grid">
-          {PLATFORM_DOWNLOADS.map((p) => (
+          {PLATFORM_DOWNLOADS.filter((p) => p.id !== "android").map((p) => (
             <section
               key={p.id}
               aria-label={`Download Flux Rec for ${p.label}`}
@@ -195,6 +206,31 @@ export default function Page() {
             anyway. Never disable Windows Security.
           </p>
         </section>
+
+        {playerOpen && (
+          <div className="flux-dl-player" role="region" aria-label="Radio player" style={pos ? { left: pos.x, top: pos.y, right: "auto", bottom: "auto" } : undefined}>
+            <div className="flux-dl-player-drag" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={() => { dragRef.current = null; }} title="Drag to move">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={STATIONS[station].img} alt={`${STATIONS[station].name} thumbnail`} />
+              <div className="flux-dl-player-meta">
+                <strong>{STATIONS[station].name}</strong>
+                <span><em>PREVIEW</em> {STATIONS[station].genre} · {previewDone ? "Preview ended" : `${fmt(previewLeft)} preview left`}</span>
+              </div>
+              <span className="flux-dl-player-grip" aria-hidden="true">⠿</span>
+            </div>
+            <div className="flux-dl-player-controls">
+              <button type="button" aria-label="Previous station" onClick={() => skip(-1)}>⏮</button>
+              <button type="button" className="is-main" aria-label={playing ? "Pause" : "Play"} onClick={() => void togglePreview(station)}>{playing ? "❚❚" : "▶"}</button>
+              <button type="button" aria-label="Next station" onClick={() => skip(1)}>⏭</button>
+              <button type="button" aria-label="Close player" onClick={() => { audioRef.current?.pause(); setPlaying(false); setPlayerOpen(false); }}>✕</button>
+            </div>
+            <div className="flux-dl-player-time">
+              <span>{fmt(elapsed)}</span>
+              <div className="flux-dl-player-bar"><i style={{ width: `${duration ? Math.min(100, (elapsed / duration) * 100) : 0}%` }} /></div>
+              <span>{duration ? fmt(duration) : "--:--"}</span>
+            </div>
+          </div>
+        )}
 
         <p className="flux-dl-foot">
           <Link href="/help/">Help</Link> ·{" "}
