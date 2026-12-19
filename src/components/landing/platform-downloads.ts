@@ -15,12 +15,6 @@ export const PLATFORM_DOWNLOADS = [
     href: WINDOWS_DOWNLOAD,
   },
   {
-    id: "android",
-    label: "Android",
-    detail: "One-tap installer (.apk)",
-    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-android-installer/FluxRec-Installer.apk",
-  },
-  {
     id: "ios",
     label: "iOS",
     detail: "Sideloadly (.ipa)",

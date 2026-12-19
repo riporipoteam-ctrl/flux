@@ -260,7 +260,7 @@ export default function Page() {
             : "Downloads are open. Pick your platform. Windows is the supported launch route; iOS and Quest are beta."}
         </p>
         <div className="flux-dl-grid">
-          {PLATFORM_DOWNLOADS.filter((p) => p.id !== "android").map((p) => (
+          {PLATFORM_DOWNLOADS.map((p) => (
             <section key={p.id} aria-label={`Download Flux Rec for ${p.label}`} className={`flux-dl-card${p.id === "windows" ? " is-main" : ""}`}>
               <div className="flux-dl-icon" aria-hidden="true">{p.label[0]}</div>
               <h3>{p.label}</h3>

@@ -63,15 +63,15 @@
 
 .flux-dl-section-title{font-size:clamp(34px,5vw,52px);font-weight:900;margin:48px 0 8px;letter-spacing:-.02em}
 .flux-dl-sub{color:var(--muted);font-size:17px;max-width:760px}
-.flux-dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-top:24px}
-.flux-dl-card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:26px;padding:28px;transition:transform .35s,border-color .3s}
+.flux-dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:18px;margin-top:24px}
+.flux-dl-card{min-width:0;overflow-wrap:anywhere;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:26px;padding:28px;transition:transform .35s,border-color .3s}
 .flux-dl-card:hover{transform:translateY(-4px);border-color:rgba(90,200,255,.55)}
 .flux-dl-card.is-main{border-color:var(--blue);box-shadow:0 20px 60px rgba(29,155,240,.22)}
 .flux-dl-icon{width:54px;height:54px;border-radius:16px;background:linear-gradient(150deg,#35c3ff,#0b5fa5);display:grid;place-items:center;font-size:26px;font-weight:900;margin-bottom:16px}
 .flux-dl-card h3{font-size:28px;margin:0 0 6px}
 .flux-dl-detail{color:#cfe6ff;font-weight:700;margin:0 0 12px}
 .flux-dl-badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:900;letter-spacing:.22em;color:#bfe3ff}
-.flux-dl-note{color:var(--muted);line-height:1.55;min-height:72px}
+.flux-dl-note{color:var(--muted);line-height:1.55;min-height:72px;overflow-wrap:anywhere;word-break:break-word}
 .flux-dl-btn{display:block;text-align:center;background:linear-gradient(180deg,#4cc3ff,#1288d8);color:#fff;text-decoration:none;font-weight:800;padding:15px;border-radius:999px}
 .flux-dl-btn.is-locked{background:rgba(255,255,255,.09);color:#e8f3ff;border:1px solid var(--line)}
 .flux-dl-warn{margin-top:22px;border:1px solid var(--line);border-radius:22px;padding:22px 26px;background:rgba(255,255,255,.03);color:var(--muted)}
