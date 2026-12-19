@@ -142,6 +142,8 @@ export function WelcomeLanding() {
         .flux-landing-download small{font-weight:600;font-size:12.5px;opacity:.92}
         .flux-landing-create{display:inline-flex;align-items:center;color:#e7f3fe;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:16px;border:1px solid rgba(125,190,245,.45);background:rgba(13,32,54,.55)}
         .flux-landing-create:hover{border-color:#1d9bf0}
+        .flux-landing-discord{display:inline-flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:16px;background:#5865F2;box-shadow:0 12px 34px rgba(88,101,242,.4);transition:transform .15s ease,box-shadow .15s ease}
+        .flux-landing-discord:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(88,101,242,.55)}
         .flux-landing-platforms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px;max-width:640px}
         @media(max-width:860px){.flux-landing-platforms{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:auto}}
         .flux-landing-platform{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:1px solid rgba(125,190,245,.28);background:rgba(10,24,42,.62);color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease,background .15s ease}
@@ -198,6 +200,9 @@ export function WelcomeLanding() {
             <Link className="flux-landing-create" href="/signup">
               Create account
             </Link>
+            <a className="flux-landing-discord" href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer">
+              Join our Discord
+            </a>
           </div>
           <div className="flux-landing-platforms" aria-label="Download Flux Rec by platform">
             {PLATFORM_DOWNLOADS.map((p) => (

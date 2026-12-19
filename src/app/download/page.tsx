@@ -203,6 +203,7 @@ export default function Page() {
               <span>WELCOME TO FLUX</span>
             </div>
             <a className="flux-dl-hero-btn" href="#platforms">{locked ? "Downloads locked" : "Download"}</a>
+            <a className="flux-dl-hero-btn" href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer" style={{background:"#5865F2",color:"#fff"}}>Join our Discord</a>
             <div className="flux-dl-hero-platforms">WINDOWS<br />iOS · QUEST</div>
           </div>
         </section>
@@ -318,6 +319,7 @@ export default function Page() {
         )}
 
         <p className="flux-dl-foot">
+          <a href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer">Discord</a> ·{" "}
           <Link href="/help/">Help</Link> · <Link href="/support/">Support</Link> ·{" "}
           <Link href="/conduct/">Code of Conduct</Link> · <Link href="/">Flux home</Link>
         </p>
