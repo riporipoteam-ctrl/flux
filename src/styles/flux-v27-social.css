@@ -1,0 +1,291 @@
+/* Flux v27 — one design system for every social page + /flux-rec.
+   Scoped to the social shell, phone dock/drawer, auth and portaled
+   dialogs/menus. Download page (.flux-dl) is never matched.
+   Flux blue only. No GTA sunset, no X-clone leftovers. */
+
+:is(.flux-app.flux-social, .flux-phone-nav, .flux-navigation-drawer, .xxauth) {
+  --f27-blue: #0f8fe8;
+  --f27-blue-hover: #0b7cc9;
+  --f27-blue-deep: #0a6cb0;
+  --f27-blue-soft: rgba(15, 143, 232, 0.12);
+  --f27-blue-softer: rgba(15, 143, 232, 0.07);
+  --f27-like: #e0245e;
+  --f27-repost: #00a06a;
+  --f27-line: rgba(127, 152, 178, 0.18);
+  /* Re-point legacy aliases so hardcoded X-blue/grey fallbacks die. */
+  --xx-blue: var(--f27-blue);
+  --p-accent: var(--f27-blue);
+}
+
+/* ---------- Sidebar: ONE active indicator ---------- */
+.flux-app.flux-social .flux-sidebar-link {
+  min-height: 48px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 550;
+}
+.flux-app.flux-social .flux-sidebar-link.is-active {
+  background: var(--f27-blue-soft);
+  color: var(--f27-blue);
+  font-weight: 700;
+}
+.flux-app.flux-social .flux-sidebar-link.is-active::before,
+.flux-app.flux-social .flux-sidebar-link.is-active::after {
+  content: none !important;
+}
+.flux-app.flux-social .flux-sidebar-post {
+  background: var(--f27-blue-deep) !important;
+  color: #fff !important;
+  border-radius: 14px;
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.flux-app.flux-social .flux-sidebar-post:hover {
+  background: var(--f27-blue-hover) !important;
+}
+
+/* ---------- Mobile dock ---------- */
+.flux-phone-nav .flux-phone-links a {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 550;
+}
+.flux-phone-nav .flux-phone-link.is-active {
+  color: var(--f27-blue);
+}
+.flux-phone-nav .flux-phone-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.flux-phone-nav .flux-phone-badge {
+  position: absolute;
+  top: -5px;
+  right: -11px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--f27-blue-deep);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ---------- Column: flat, one panel language ---------- */
+@media (min-width: 1024px) {
+  .flux-app.flux-social .flux-page-column {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+}
+
+/* ---------- Headers + tabs: one bar ---------- */
+.flux-app.flux-social .x-header h1,
+.flux-app.flux-social .xxheader h1 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.flux-app.flux-social .xxtab-bar {
+  display: none !important;
+}
+.flux-app.flux-social [role="tablist"] [role="tab"] {
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 48px;
+}
+
+/* ---------- Post cards ---------- */
+.flux-app.flux-social .xxpost {
+  padding: 14px 16px;
+}
+.flux-app.flux-social .xxpost-name {
+  font-weight: 700;
+}
+.flux-app.flux-social .xxpost-meta {
+  opacity: 1;
+}
+.flux-app.flux-social .xxpost-text {
+  line-height: 1.47;
+}
+.flux-app.flux-social .xxpost img,
+.flux-app.flux-social .xxpost video {
+  border-radius: 18px;
+}
+.flux-app.flux-social .xxact-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Composer ---------- */
+.flux-app.flux-social .flux-composer {
+  border: 0;
+  border-radius: 0;
+}
+.flux-app.flux-social .flux-post-btn {
+  background: var(--f27-blue-deep) !important;
+  color: #fff !important;
+  font-weight: 700;
+  padding: 0 20px;
+}
+.flux-app.flux-social .flux-post-btn:hover:not(:disabled) {
+  background: var(--f27-blue-hover) !important;
+}
+.flux-app.flux-social .flux-post-btn:disabled {
+  background: var(--f27-blue-soft) !important;
+  color: var(--f27-blue) !important;
+  opacity: 1;
+}
+
+/* ---------- Buttons / inputs everywhere social ---------- */
+.flux-app.flux-social .xxbtn-blue,
+.flux-app.flux-social .x-btn-blue {
+  background: var(--f27-blue-deep) !important;
+  color: #fff !important;
+  font-weight: 700;
+}
+.flux-app.flux-social input,
+.flux-app.flux-social textarea,
+.flux-app.flux-social select {
+  font-size: 16px;
+}
+@media (min-width: 1024px) {
+  .flux-app.flux-social input,
+  .flux-app.flux-social textarea,
+  .flux-app.flux-social select {
+    font-size: 15px;
+  }
+}
+.flux-app.flux-social input:focus-visible,
+.flux-app.flux-social textarea:focus-visible {
+  border-color: var(--f27-blue) !important;
+  box-shadow: 0 0 0 3px var(--f27-blue-soft);
+  outline: none;
+}
+
+/* ---------- Rows: notifications / settings / follow / trends ---------- */
+.flux-app.flux-social .x-row {
+  min-height: 64px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+/* ---------- Empty / error states: one language ---------- */
+.flux-app.flux-social .xxempty {
+  text-align: center;
+  padding: 40px 24px;
+}
+.flux-app.flux-social .xxempty p,
+.flux-app.flux-social .frx-empty {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---------- /flux-rec ---------- */
+.flux-app.flux-social .frx-hero-logo img {
+  object-fit: contain;
+  padding: 8px;
+}
+.flux-app.flux-social .frx-hero-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--f27-blue);
+}
+.flux-app.flux-social .frx-card {
+  border: 1px solid var(--f27-line);
+  border-radius: 18px;
+  transition: border-color 0.15s ease;
+}
+.flux-app.flux-social .frx-card:hover {
+  border-color: var(--f27-blue);
+  transform: none;
+}
+.flux-app.flux-social .frx-stats {
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.flux-app.flux-social .frx-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.flux-app.flux-social .frx-connect-btn,
+.flux-app.flux-social .frx-shop-buy {
+  background: var(--f27-blue-deep);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 999px;
+}
+.flux-app.flux-social .frx-connect-btn:hover,
+.flux-app.flux-social .frx-shop-buy:hover:not(:disabled) {
+  background: var(--f27-blue-hover);
+}
+.flux-app.flux-social .frx-shop-card {
+  border: 1px solid var(--f27-line);
+  border-radius: 18px;
+}
+.flux-app.flux-social .frx-retry {
+  color: var(--f27-blue);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.flux-app.flux-social .frx-section-head h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Auth (login / signup) ---------- */
+.xxauth .xxauth-submit,
+.xxauth button[type="submit"] {
+  background: var(--f27-blue-deep) !important;
+  color: #fff !important;
+  font-weight: 700;
+  min-height: 52px;
+  border-radius: 999px;
+}
+.xxauth input {
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+.xxauth input:focus-visible {
+  border-color: var(--f27-blue) !important;
+  box-shadow: 0 0 0 3px var(--f27-blue-soft);
+  outline: none;
+}
+
+/* ---------- Portaled dialogs / menus ---------- */
+:is([role="dialog"], [role="menu"]) {
+  border-radius: 18px;
+}
+[role="menu"] [role="menuitem"] {
+  min-height: 40px;
+  font-size: 15px;
+}
+
+/* ---------- Type floor: nothing shouty-tiny ---------- */
+.flux-app.flux-social .flux-composer .text-\[9px\],
+.flux-app.flux-social .flux-composer .text-\[10px\] {
+  font-size: 12px !important;
+  font-weight: 550 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flux-app.flux-social *,
+  .flux-phone-nav * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

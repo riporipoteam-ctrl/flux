@@ -8,16 +8,13 @@ import "./globals.css";
 import "@/styles/editor-surfaces.css";
 import "@/styles/flux-engine.css";
 import "@/styles/flux-v11.css";
-import "@/styles/askai-v11.css";
 import "@/styles/flux-v11-deep.css";
 import "@/styles/flux-v11-posts.css";
-import "@/styles/askai-v11-deep.css";
 import "@/styles/flux-v11-visible.css";
 import "@/styles/flux-v12-rebuild.css";
 import "@/styles/flux-v13-redesign.css";
 import "@/styles/flux-motion.css";
 import "@/styles/flux-x.css";
-import "@/styles/askai-grok.css";
 import "@/styles/flux-platform.css";
 import "@/styles/flux-social-navigation.css";
 import "@/styles/flux-rec-blue.css";
@@ -26,6 +23,7 @@ import "@/styles/flux-v15-redesign.css";
 import "@/styles/flux-v16-clean.css";
 
 import "@/styles/flux-v26-social.css";
+import "@/styles/flux-v27-social.css";
 /* Download page only: every selector is scoped to .flux-dl, so the
    posts/social UI stays on the v16 look above, untouched. */
 import "@/styles/flux-download-rockstar.css";

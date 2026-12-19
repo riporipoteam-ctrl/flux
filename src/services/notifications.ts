@@ -107,6 +107,18 @@ export async function markAllNotificationsRead(userId: string): Promise<void> {
 }
 
 export async function getUnreadCount(userId: string): Promise<number> {
-  const list = await getNotifications(userId, 50);
-  return list.filter((n) => !n.read).length;
+  try {
+    const { getCountFromServer } = await import("firebase/firestore");
+    const snap = await getCountFromServer(
+      query(
+        collection(db, "notifications"),
+        where("userId", "==", userId),
+        where("read", "==", false)
+      )
+    );
+    return snap.data().count;
+  } catch {
+    const list = await getNotifications(userId, 50);
+    return list.filter((n) => !n.read).length;
+  }
 }

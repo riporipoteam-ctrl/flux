@@ -97,8 +97,15 @@ export default function MainLayout({
     );
   }
 
-  if (loading || !stickyResolved) return <LoadingScreen label="Loading Flux" />;
-  if (!user) return <LoadingScreen label="Opening sign in" />;
+  // Paint the shell from the cached profile snapshot while Firebase auth
+  // confirms in the background — refresh must not be a full-screen spinner
+  // for a signed-in user. The effect above still redirects if auth
+  // resolves signed-out.
+  const hasSnapshot = Boolean(profile?.username);
+  if ((loading || !stickyResolved) && !hasSnapshot)
+    return <LoadingScreen label="Loading Flux" />;
+  if (!user && !loading && !hasSnapshot)
+    return <LoadingScreen label="Opening sign in" />;
 
   if (!profile) {
     return (

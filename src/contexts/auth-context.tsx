@@ -108,13 +108,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     writeCachedProfile(next);
   }, []);
 
+  const loadInflight = useMemo(
+    () => new Map<string, Promise<UserProfile>>(),
+    []
+  );
   const loadProfile = useCallback(async (u: User) => {
-    return await withTimeout(
+    const existing = loadInflight.get(u.uid);
+    if (existing) return existing;
+    const promise = withTimeout(
       ensureUserDocument(u.uid, u.email || "", u.displayName, u.photoURL),
       8_000,
       "Profile loading timed out"
-    );
-  }, []);
+    ).finally(() => loadInflight.delete(u.uid));
+    loadInflight.set(u.uid, promise);
+    return promise;
+  }, [loadInflight]);
 
   const refreshProfile = useCallback(async () => {
     if (!user) return;
@@ -241,14 +249,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
         const result = await signInWithFluxRecAccount(id, password);
         storeFluxToken(result.sessionToken);
-        // Auth listener may have loaded the profile before the game sync
-        // patched the username in; reload so state+cache hold @username.
+        // Navigate on auth, not on sync: seed the exact-case game identity
+        // now, let the auth listener's deduped profile load reconcile in
+        // the background.
         if (auth.currentUser) {
-          const fresh = await loadProfile(auth.currentUser).catch(() => null);
-          if (fresh) applyProfile(fresh.username ? fresh : {
-            ...fresh, username: result.account.username,
-            displayName: fresh.displayName || result.account.displayName,
-            onboardingComplete: true });
+          const cached = readCachedProfile(auth.currentUser.uid);
+          if (cached) {
+            applyProfile({
+              ...cached,
+              username: result.account.username,
+              displayName: result.account.displayName || cached.displayName,
+              onboardingComplete: true,
+            });
+          }
+          void loadProfile(auth.currentUser)
+            .then((fresh) =>
+              applyProfile(fresh.username ? fresh : {
+                ...fresh, username: result.account.username,
+                displayName: fresh.displayName || result.account.displayName,
+                onboardingComplete: true })
+            )
+            .catch(() => undefined);
         }
         const { refreshFluxLink } = await import("@/hooks/use-flux-link");
         refreshFluxLink();
@@ -329,28 +350,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    try {
-      const { clearStoredFluxToken, clearStoredFluxAccount } = await import(
-        "@/services/fluxrec-pairing"
-      );
-      clearStoredFluxToken();
-      clearStoredFluxAccount();
-      const { refreshFluxLink } = await import("@/hooks/use-flux-link");
-      refreshFluxLink();
-    } catch { /* ignore */ }
-    if (user && typeof window !== "undefined") {
-      localStorage.removeItem(cacheKey(user.uid));
-      localStorage.removeItem(LAST_PROFILE_KEY);
-    }
-    // Deliberately keep the UID-specific completion marker. Signing out does not
-    // turn an existing account into a new account on the next sign-in.
-    if (!isFirebaseConfigured) {
-      setProfile(null);
-      setUser(null);
-      return;
-    }
-    await firebaseSignOut(auth);
+    // Instant sign-out: clear local identity and let callers navigate now;
+    // Firebase sign-out finishes in the background. Never call
+    // refreshFluxLink here — with Firebase still signed in it would
+    // silently re-issue the Flux Rec session being cleared.
+    const uid = user?.uid;
+    setUser(null);
     setProfile(null);
+    setLoading(false);
+    if (typeof window !== "undefined") {
+      try {
+        if (uid) localStorage.removeItem(cacheKey(uid));
+        localStorage.removeItem(LAST_PROFILE_KEY);
+        localStorage.setItem("flux-signed-out-at", String(Date.now()));
+      } catch { /* ignore */ }
+    }
+    void (async () => {
+      try {
+        const { clearStoredFluxToken, clearStoredFluxAccount } = await import(
+          "@/services/fluxrec-pairing"
+        );
+        clearStoredFluxToken();
+        clearStoredFluxAccount();
+        const { clearFluxLink } = await import("@/hooks/use-flux-link");
+        clearFluxLink();
+      } catch { /* ignore */ }
+      if (isFirebaseConfigured) {
+        await firebaseSignOut(auth).catch(() => undefined);
+      }
+    })();
   }, [user]);
 
   const value = useMemo(() => ({

@@ -25,7 +25,20 @@ function backToTop(event: React.MouseEvent) {
 }
 export function MobileNav() {
   const pathname = usePathname() || "/home";
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!user?.uid) { setUnread(0); return; }
+    let alive = true;
+    const load = () =>
+      import("@/services/notifications")
+        .then(({ getUnreadCount }) => getUnreadCount(user.uid))
+        .then((n) => { if (alive) setUnread(n); })
+        .catch(() => undefined);
+    void load();
+    const timer = window.setInterval(load, 60_000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [user?.uid, pathname]);
   const [mounted, setMounted] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const profileHref = profile?.username
@@ -72,7 +85,14 @@ export function MobileNav() {
                         onClick={active ? backToTop : undefined}
                         className={cn("flux-phone-link", active && "is-active")}
                       >
-                        <NavIcon name={tab.icon} active={active} />
+                        <span className="flux-phone-icon">
+                          <NavIcon name={tab.icon} active={active} />
+                          {tab.href === "/notifications" && unread > 0 ? (
+                            <span className="flux-phone-badge" aria-label={`${unread} unread`}>
+                              {unread > 99 ? "99+" : unread}
+                            </span>
+                          ) : null}
+                        </span>
                         <span>{tab.short || tab.label}</span>
                       </Link>
                     );

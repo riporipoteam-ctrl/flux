@@ -60,6 +60,13 @@ async function loadLinkedAccount(): Promise<FluxSocialLinkedAccount | null> {
   return null;
 }
 
+/** Explicit sign-out: forget the linked account everywhere, immediately. */
+export function clearFluxLink(): void {
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  retryStep = 0;
+  publish(null);
+}
+
 /** Re-read the link state (after linking/unlinking elsewhere). */
 export function refreshFluxLink(): void {
   if (inflight) return;

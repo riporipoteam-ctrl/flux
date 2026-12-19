@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocs,
   serverTimestamp,
+  increment,
   writeBatch,
   limit,
   query,
@@ -47,33 +48,23 @@ export async function followUser(
     createdAt: serverTimestamp(),
   });
 
-  const [fSnap, tSnap] = await Promise.all([
-    getDoc(followerUser),
-    getDoc(followingUser),
-  ]);
-
-  batch.update(followerUser, {
-    followingCount: (fSnap.data()?.followingCount ?? 0) + 1,
-  });
-  batch.update(followingUser, {
-    followersCount: (tSnap.data()?.followersCount ?? 0) + 1,
-  });
+  batch.update(followerUser, { followingCount: increment(1) });
+  batch.update(followingUser, { followersCount: increment(1) });
 
   await batch.commit();
 
-  try {
-    const { bumpChallengeProgress } = await import("./shop");
-    await bumpChallengeProgress(followerId, "follow");
-  } catch {
-    /* optional */
-  }
-
-  await createNotification({
-    userId: followingId,
-    actorId: followerId,
-    type: "follow",
-    message: "started following you",
-  });
+  void (async () => {
+    try {
+      const { bumpChallengeProgress } = await import("./shop");
+      await bumpChallengeProgress(followerId, "follow");
+    } catch { /* optional */ }
+    await createNotification({
+      userId: followingId,
+      actorId: followerId,
+      type: "follow",
+      message: "started following you",
+    }).catch(() => undefined);
+  })();
 }
 
 export async function unfollowUser(
@@ -89,17 +80,8 @@ export async function unfollowUser(
 
   const followerUser = doc(db, "users", followerId);
   const followingUser = doc(db, "users", followingId);
-  const [fSnap, tSnap] = await Promise.all([
-    getDoc(followerUser),
-    getDoc(followingUser),
-  ]);
-
-  batch.update(followerUser, {
-    followingCount: Math.max(0, (fSnap.data()?.followingCount ?? 0) - 1),
-  });
-  batch.update(followingUser, {
-    followersCount: Math.max(0, (tSnap.data()?.followersCount ?? 0) - 1),
-  });
+  batch.update(followerUser, { followingCount: increment(-1) });
+  batch.update(followingUser, { followersCount: increment(-1) });
 
   await batch.commit();
 }

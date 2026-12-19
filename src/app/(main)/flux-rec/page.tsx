@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SafeImg } from "@/components/shared/safe-img";
 import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 import { MediaLightbox } from "@/components/posts/media-lightbox";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   Flame,
@@ -79,8 +79,8 @@ function RoomCard({ room, onOpen }: { room: FluxRecRoom; onOpen: () => void }) {
         <h3>{room.name}</h3>
         <p>{room.description || "A Flux Rec room."}</p>
         <div className="frx-stats">
-          <span><Trophy className="h-3.5 w-3.5" /> {formatCompact(room.visits)}</span>
-          <span><Heart className="h-3.5 w-3.5" /> {formatCompact(room.cheers)}</span>
+          <span title="Visits"><Users className="h-3.5 w-3.5" /> {formatCompact(room.visits)} visits</span>
+          <span title="Cheers"><Heart className="h-3.5 w-3.5" /> {formatCompact(room.cheers)} cheers</span>
         </div>
       </div>
     </button>
@@ -316,6 +316,7 @@ function SkeletonGrid() {
 export default function FluxRecPage() {
   const { user, profile, refreshProfile } = useAuth();
   const [rooms, setRooms] = useState<FluxRecRoom[]>([]);
+  const [roomsError, setRoomsError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<FluxRecRoom | null>(null);
   const [pairOpen, setPairOpen] = useState(false);
@@ -365,11 +366,22 @@ export default function FluxRecPage() {
     }
   }, [token]);
 
+  const loadRooms = useCallback(async () => {
+    const r = await fetchFluxRecRooms();
+    if (r === null) {
+      setRoomsError(true);
+    } else {
+      setRooms(r);
+      setRoomsError(false);
+    }
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
     let alive = true;
-    fetchFluxRecRooms().then((r) => {
-      if (alive) { setRooms(r); setLoading(false); }
-    });
+    void loadRooms();
+    const onFocus = () => { if (alive) void loadRooms(); };
+    window.addEventListener("focus", onFocus);
     // Permanent connection: signed in = connected. Validate/re-issue the
     // session silently; transient errors never disconnect (the old code
     // cleared the token on ANY /me error, incl. quota 429s).
@@ -377,8 +389,8 @@ export default function FluxRecPage() {
       if (!alive) return;
       if (me) { setLinked(me); setToken(readStoredFluxToken()); }
     });
-    return () => { alive = false; };
-  }, []);
+    return () => { alive = false; window.removeEventListener("focus", onFocus); };
+  }, [loadRooms]);
 
   // The launcher links here with `?link=fluxrec`; open the same pairing dialog
   // as the page button and remove the one-shot parameter from browser history.
@@ -409,8 +421,12 @@ export default function FluxRecPage() {
     []
   );
 
+  const loadedTokenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (token && linked) void loadMine(token);
+    if (token && linked && loadedTokenRef.current !== token) {
+      loadedTokenRef.current = token;
+      void loadMine(token);
+    }
   }, [token, linked, loadMine]);
 
   useEffect(() => {
@@ -440,8 +456,23 @@ export default function FluxRecPage() {
       setToken(t);
       setLinked(account);
       refreshFluxLink();
+      // Keep the Firestore profile pointing at the same game account, so
+      // profile tokens/photos and this page never show different accounts.
+      if (user?.uid && account.accountId) {
+        void (async () => {
+          try {
+            const { doc, setDoc } = await import("firebase/firestore");
+            const { db } = await import("@/lib/firebase");
+            await setDoc(
+              doc(db, "users", user.uid),
+              { fluxRecAccountId: account.accountId },
+              { merge: true }
+            );
+          } catch { /* profile sync retries on next sign-in */ }
+        })();
+      }
     },
-    []
+    [user?.uid]
   );
 
 
@@ -551,9 +582,13 @@ export default function FluxRecPage() {
                 <Link2 className="h-4 w-4" /> Sign in
               </Link>
             )}
-            <span className="frx-hero-live" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, color: "#f97316" }}>
-              <Flame className="h-4 w-4" />
-              {loading ? "…" : `${formatCompact(totalVisits)} total visits`}
+            <span className="frx-hero-live">
+              <Users className="h-4 w-4" />
+              {loading
+                ? "…"
+                : roomsError
+                  ? "Room stats unavailable right now"
+                  : `${formatCompact(totalVisits)} visits across ${rooms.length} rooms`}
             </span>
           </div>
         </div>
@@ -779,12 +814,20 @@ export default function FluxRecPage() {
       <section className="frx-section">
         <div className="frx-section-head">
           <h2>Rooms</h2>
-          <span>{loading ? "Loading…" : `${rooms.length} rooms`}</span>
+          <span>{loading ? "Loading…" : roomsError ? "" : `${rooms.length} rooms`}</span>
         </div>
         {loading ? (
           <SkeletonGrid />
+        ) : roomsError ? (
+          <p className="frx-empty">
+            Couldn&apos;t reach the game backend — stats would be wrong, so
+            nothing is shown.{" "}
+            <button type="button" className="frx-retry" onClick={() => void loadRooms()}>
+              Try again
+            </button>
+          </p>
         ) : rooms.length === 0 ? (
-          <p className="frx-empty">Couldn&apos;t reach the game backend — try again in a bit.</p>
+          <p className="frx-empty">No rooms yet — be the first to build one in Flux Rec.</p>
         ) : (
           <div className="frx-grid">
             {rooms.map((room) => (

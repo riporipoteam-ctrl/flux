@@ -25,13 +25,14 @@ import { cn } from "@/lib/utils";
 import { useDraft } from "@/hooks/use-draft";
 import { GifPicker, type GifResult } from "@/components/posts/gif-picker";
 import { HashtagSuggest } from "@/components/posts/hashtag-suggest";
-import type { MediaItem } from "@/types";
-import { ensureHashtagsFromText } from "@/services/hashtags";
+import type { MediaItem, PostWithAuthor } from "@/types";
 
 const QUICK_EMOJIS = ["✨", "🔥", "💙", "😂", "🙌", "🚀", "👀", "🎯", "☕", "💯"];
 
 export function SafeComposeBox({
   onSuccess,
+  onOptimistic,
+  onPostFailed,
   autofocus,
   parentId,
   quoteOfId,
@@ -40,6 +41,8 @@ export function SafeComposeBox({
   placeholder = "What's happening?",
 }: {
   onSuccess?: (postId: string) => void;
+  onOptimistic?: (post: PostWithAuthor) => void;
+  onPostFailed?: (postId: string) => void;
   autofocus?: boolean;
   parentId?: string;
   quoteOfId?: string;
@@ -47,7 +50,7 @@ export function SafeComposeBox({
   eventId?: string;
   placeholder?: string;
 }) {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, updateProfileOptimistic } = useAuth();
   const useDrafts = !parentId && !quoteOfId && !groupId && !eventId;
   const { text, setText, clearDraft } = useDraft(useDrafts);
   const [files, setFiles] = useState<File[]>([]);
@@ -150,45 +153,108 @@ export function SafeComposeBox({
 
   const submit = async () => {
     if (!user || !canPost) return;
-    setPosting(true);
     try {
       assertContentAllowed(text, "post");
       for (const option of pollOptions) {
         if (option.trim()) assertContentAllowed(option, "post");
       }
-      const newPostId = await createPost({
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not publish this post.");
+      return;
+    }
+    // Optimistic: clear the composer and show the post immediately; the
+    // network work (upload, hashtags, challenges) finishes in background.
+    const snapshot = {
+      text,
+      files,
+      extraMedia: [...gifMedia, ...gameMedia],
+      previews: [...previews],
+      poll: showPoll ? { options: pollOptions.filter((option) => option.trim()) } : null,
+      mediaCount,
+    };
+    const postId = crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+    reset();
+    if (onOptimistic && profile && !parentId) {
+      onOptimistic({
+        id: postId,
         authorId: user.uid,
-        text,
-        files,
-        extraMedia: [...gifMedia, ...gameMedia],
-        parentId: parentId ?? null,
+        text: snapshot.text.trim(),
+        media: [
+          ...snapshot.previews.map((url) => ({ type: "image" as const, url })),
+          ...snapshot.extraMedia,
+        ],
+        poll: null,
+        type: quoteOfId ? "quote" : "post",
+        parentId: null,
+        rootId: null,
         quoteOfId: quoteOfId ?? null,
+        repostOfId: null,
+        threadId: null,
+        threadOrder: null,
+        hashtags: [],
+        mentions: [],
         groupId: groupId ?? null,
         eventId: eventId ?? null,
-        type: parentId ? "reply" : quoteOfId ? "quote" : "post",
-        poll: showPoll ? { options: pollOptions.filter((option) => option.trim()) } : null,
-      });
-      await ensureHashtagsFromText(text).catch(() => undefined);
-      try {
-        const { bumpChallengeProgress } = await import("@/services/shop");
-        if (parentId) await bumpChallengeProgress(user.uid, "reply");
-        else {
-          await bumpChallengeProgress(user.uid, "post");
-          if (mediaCount) await bumpChallengeProgress(user.uid, "media");
-        }
-      } catch {
-        // Challenges are optional and must never prevent a post.
-      }
-      reset();
-      await refreshProfile();
-      toast.success(parentId ? "Reply posted" : "Posted");
-      onSuccess?.(newPostId);
-    } catch (error) {
-      console.error(error);
-      toast.error(error instanceof Error ? error.message : "Could not publish this post.");
-    } finally {
-      setPosting(false);
+        visibility: "public",
+        likesCount: 0,
+        repliesCount: 0,
+        repostsCount: 0,
+        quotesCount: 0,
+        bookmarksCount: 0,
+        viewsCount: 0,
+        isPinnedToProfile: false,
+        scheduledFor: null,
+        isDraft: false,
+        isDeleted: false,
+        createdAt: { toDate: () => new Date() },
+        updatedAt: { toDate: () => new Date() },
+        author: profile,
+        likedByMe: false,
+        bookmarkedByMe: false,
+        repostedByMe: false,
+        quotedPost: null,
+      } as unknown as PostWithAuthor);
     }
+    void (async () => {
+      try {
+        const newPostId = await createPost({
+          authorId: user.uid,
+          text: snapshot.text,
+          files: snapshot.files,
+          extraMedia: snapshot.extraMedia,
+          parentId: parentId ?? null,
+          quoteOfId: quoteOfId ?? null,
+          groupId: groupId ?? null,
+          eventId: eventId ?? null,
+          type: parentId ? "reply" : quoteOfId ? "quote" : "post",
+          poll: snapshot.poll,
+          postId,
+        });
+        updateProfileOptimistic({
+          coins: (profile?.coins ?? 0) + 5,
+        } as Partial<NonNullable<typeof profile>>);
+        onSuccess?.(newPostId);
+        void (async () => {
+          try {
+            const { bumpChallengeProgress } = await import("@/services/shop");
+            if (parentId) await bumpChallengeProgress(user.uid, "reply");
+            else {
+              await bumpChallengeProgress(user.uid, "post");
+              if (snapshot.mediaCount) await bumpChallengeProgress(user.uid, "media");
+            }
+          } catch { /* challenges never block a post */ }
+        })();
+      } catch (error) {
+        console.error(error);
+        onPostFailed?.(postId);
+        setText((current) => current || snapshot.text);
+        toast.error(
+          error instanceof Error
+            ? `${error.message} Your text is back in the composer.`
+            : "Could not publish this post. Your text is back in the composer."
+        );
+      }
+    })();
   };
 
   return (

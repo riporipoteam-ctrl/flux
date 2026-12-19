@@ -71,18 +71,18 @@ function toRoom(r: Record<string, unknown>): FluxRecRoom {
 }
 
 /** Public Flux Rec rooms — live from the game backend. */
-export async function fetchFluxRecRooms(): Promise<FluxRecRoom[]> {
+export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(`${ROOMS_API}/rooms/hot?view=web`, { signal: ctrl.signal });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data: unknown = await res.json();
     const list = Array.isArray(data) ? data : isRecord(data) ? data.Results : null;
-    if (!Array.isArray(list)) return [];
+    if (!Array.isArray(list)) return null;
     return list.filter(isRoomCard).map(toRoom);
   } catch {
-    return [];
+    return null;
   } finally {
     window.clearTimeout(timer);
   }

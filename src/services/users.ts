@@ -122,8 +122,16 @@ export async function getUserByUsername(username: string): Promise<UserProfile |
     const userSnap = await getDoc(doc(db, "users", reservedUid));
     if (userSnap.exists()) return mapUser(userSnap.id, userSnap.data());
   }
-  const q = query(collection(db, "users"), where("username", "==", uname), limit(1));
-  const snap = await getDocs(q);
+  // Stored usernames keep game case ("Ripo6000"); the lowercase query alone
+  // never matches them, so also try the exact input case.
+  let snap = await getDocs(
+    query(collection(db, "users"), where("username", "==", username.trim()), limit(1))
+  );
+  if (snap.empty && username.trim() !== uname) {
+    snap = await getDocs(
+      query(collection(db, "users"), where("username", "==", uname), limit(1))
+    );
+  }
   if (snap.empty) return null;
   const d = snap.docs[0];
   return mapUser(d.id, d.data());

@@ -100,7 +100,7 @@ export async function uploadPostMedia(uid: string, postId: string, original: Fil
 
   if (!original.type.startsWith("image/")) throw new Error("Choose an image or video file.");
   if (original.size > 35 * 1024 * 1024) throw new Error("Images must be under 35 MB before processing.");
-  const processed = await processStoryImage(original, { maxDimension: 4096, quality: 0.94 });
+  const processed = await processStoryImage(original, { maxDimension: 1600, quality: 0.82 });
   return uploadImage(`posts/${uid}/${postId}/${index}-${Date.now()}.webp`, processed.file, onProgress);
 }
 

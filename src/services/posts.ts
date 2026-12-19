@@ -60,12 +60,39 @@ function mapPost(id: string, data: DocumentData): Post {
   };
 }
 
+const authorCache = new Map<string, { profile: Awaited<ReturnType<typeof getUser>>; at: number }>();
+async function getAuthorCached(uid: string) {
+  const hit = authorCache.get(uid);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.profile;
+  const profile = await getUser(uid).catch(() => null);
+  authorCache.set(uid, { profile, at: Date.now() });
+  return profile;
+}
+const interactionCache = new Map<string, { likes: Set<string>; bookmarks: Set<string>; reposts: Set<string>; at: number }>();
+async function getInteractionSets(uid: string) {
+  const hit = interactionCache.get(uid);
+  if (hit && Date.now() - hit.at < 60_000) return hit;
+  const [likes, bookmarks, reposts] = await Promise.all([
+    getDocs(collection(db, "users", uid, "likes")).catch(() => null),
+    getDocs(collection(db, "users", uid, "bookmarks")).catch(() => null),
+    getDocs(collection(db, "users", uid, "reposts")).catch(() => null),
+  ]);
+  const entry = {
+    likes: new Set(likes?.docs.map((d) => d.id) ?? []),
+    bookmarks: new Set(bookmarks?.docs.map((d) => d.id) ?? []),
+    reposts: new Set(reposts?.docs.map((d) => d.id) ?? []),
+    at: Date.now(),
+  };
+  interactionCache.set(uid, entry);
+  return entry;
+}
+
 async function attachAuthors(
   posts: Post[],
   currentUid?: string | null
 ): Promise<PostWithAuthor[]> {
   const authorIds = [...new Set(posts.map((p) => p.authorId))];
-  const authors = await Promise.all(authorIds.map((id) => getUser(id)));
+  const authors = await Promise.all(authorIds.map((id) => getAuthorCached(id)));
   const authorMap = new Map(
     authors.filter(Boolean).map((a) => [a!.uid, a!])
   );
@@ -76,14 +103,10 @@ async function attachAuthors(
       let bookmarkedByMe = false;
       let repostedByMe = false;
       if (currentUid) {
-        const [like, bookmark, repost] = await Promise.all([
-          getDoc(doc(db, "posts", post.id, "likes", currentUid)),
-          getDoc(doc(db, "posts", post.id, "bookmarks", currentUid)),
-          getDoc(doc(db, "posts", post.id, "reposts", currentUid)),
-        ]);
-        likedByMe = like.exists();
-        bookmarkedByMe = bookmark.exists();
-        repostedByMe = repost.exists();
+        const sets = await getInteractionSets(currentUid);
+        likedByMe = sets.likes.has(post.id);
+        bookmarkedByMe = sets.bookmarks.has(post.id);
+        repostedByMe = sets.reposts.has(post.id);
       }
 
       let quotedPost: PostWithAuthor | null = null;
@@ -128,17 +151,23 @@ export async function createPost(input: {
   isDraft?: boolean;
   groupId?: string | null;
   eventId?: string | null;
+  /** Client-generated id so the optimistic post and the real doc share it. */
+  postId?: string;
 }): Promise<string> {
-  const postRef = doc(collection(db, "posts"));
+  const postRef = input.postId
+    ? doc(db, "posts", input.postId)
+    : doc(collection(db, "posts"));
   const postId = postRef.id;
 
   const media: MediaItem[] = [...(input.extraMedia || [])];
   if (input.files?.length) {
-    for (let i = 0; i < input.files.length; i++) {
-      const file = input.files[i];
-      const url = await uploadPostMedia(input.authorId, postId, file, i);
-      media.push({ type: fileToMediaType(file), url });
-    }
+    const uploaded = await Promise.all(
+      input.files.map(async (file, i) => ({
+        type: fileToMediaType(file),
+        url: await uploadPostMedia(input.authorId, postId, file, i),
+      }))
+    );
+    media.push(...uploaded);
   }
 
   let poll: Poll | null = null;
@@ -230,39 +259,40 @@ export async function createPost(input: {
 
   await batch.commit();
 
-  // hashtags
-  const { setDoc } = await import("firebase/firestore");
-  for (const tag of hashtags) {
-    const tagRef = doc(db, "hashtags", tag);
-    const tagSnap = await getDoc(tagRef);
-    if (tagSnap.exists()) {
-      await updateDoc(tagRef, {
-        postsCount: increment(1),
-        lastUsedAt: serverTimestamp(),
-        trendingScore: increment(1),
-      });
-    } else {
-      await setDoc(tagRef, {
-        tag,
-        postsCount: 1,
-        lastUsedAt: serverTimestamp(),
-        trendingScore: 1,
-      });
-    }
-  }
-
-  if (input.parentId) {
-    const parent = await getDoc(doc(db, "posts", input.parentId));
-    if (parent.exists()) {
-      await createNotification({
-        userId: parent.data().authorId,
-        actorId: input.authorId,
-        type: "reply",
-        message: "replied to your post",
-        postId: postId,
-      });
-    }
-  }
+  // Side effects the poster never sees: one batched hashtag pass and the
+  // reply notification run in the background, never blocking the post.
+  void (async () => {
+    try {
+      if (hashtags.length) {
+        const tagBatch = writeBatch(db);
+        for (const tag of hashtags) {
+          tagBatch.set(
+            doc(db, "hashtags", tag),
+            {
+              tag,
+              postsCount: increment(1),
+              lastUsedAt: serverTimestamp(),
+              trendingScore: increment(1),
+            },
+            { merge: true }
+          );
+        }
+        await tagBatch.commit();
+      }
+      if (input.parentId) {
+        const parent = await getDoc(doc(db, "posts", input.parentId));
+        if (parent.exists()) {
+          await createNotification({
+            userId: parent.data().authorId,
+            actorId: input.authorId,
+            type: "reply",
+            message: "replied to your post",
+            postId: postId,
+          });
+        }
+      }
+    } catch { /* non-blocking */ }
+  })();
 
   return postId;
 }
@@ -476,6 +506,17 @@ export async function toggleLike(
     batch.delete(userLikeRef);
     batch.update(postRef, { likesCount: increment(-1) });
     await batch.commit();
+    interactionCache.delete(uid);
+    // Keep the author's received-likes total honest on unlike too.
+    void getDoc(postRef)
+      .then((post) =>
+        post.exists()
+          ? updateDoc(doc(db, "users", post.data().authorId), {
+              likesCount: increment(-1),
+            })
+          : undefined
+      )
+      .catch(() => undefined);
     return false;
   }
 
@@ -483,28 +524,30 @@ export async function toggleLike(
   batch.set(userLikeRef, { postId, createdAt: serverTimestamp() });
   batch.update(postRef, { likesCount: increment(1) });
   await batch.commit();
+  interactionCache.delete(uid);
 
-  try {
-    const { bumpChallengeProgress } = await import("./shop");
-    await bumpChallengeProgress(uid, "like");
-  } catch {
-    /* optional */
-  }
-
-  const post = await getDoc(postRef);
-  if (post.exists()) {
-    await createNotification({
-      userId: post.data().authorId,
-      actorId: uid,
-      type: "like",
-      message: "liked your post",
-      postId,
-    });
-    await updateDoc(doc(db, "users", post.data().authorId), {
-      coins: increment(COIN_REWARDS.likeReceived),
-      likesCount: increment(1),
-    });
-  }
+  void (async () => {
+    try {
+      const { bumpChallengeProgress } = await import("./shop");
+      await bumpChallengeProgress(uid, "like");
+    } catch { /* optional */ }
+    try {
+      const post = await getDoc(postRef);
+      if (post.exists()) {
+        await createNotification({
+          userId: post.data().authorId,
+          actorId: uid,
+          type: "like",
+          message: "liked your post",
+          postId,
+        });
+        await updateDoc(doc(db, "users", post.data().authorId), {
+          coins: increment(COIN_REWARDS.likeReceived),
+          likesCount: increment(1),
+        });
+      }
+    } catch { /* non-blocking */ }
+  })();
   return true;
 }
 
@@ -544,6 +587,7 @@ export async function toggleRepost(
 
   if (existing.exists()) {
     batch.delete(ref);
+    batch.delete(doc(db, "users", uid, "reposts", postId));
     batch.update(doc(db, "posts", postId), {
       repostsCount: increment(-1),
     });
@@ -553,10 +597,15 @@ export async function toggleRepost(
   }
 
   batch.set(ref, { uid, createdAt: serverTimestamp() });
+  batch.set(doc(db, "users", uid, "reposts", postId), {
+    postId,
+    createdAt: serverTimestamp(),
+  });
   batch.update(doc(db, "posts", postId), {
     repostsCount: increment(1),
   });
   await batch.commit();
+  interactionCache.delete(uid);
 
   await createPost({
     authorId: uid,

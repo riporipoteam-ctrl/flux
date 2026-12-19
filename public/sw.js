@@ -1,5 +1,5 @@
 /* Flux service worker — prefer deployed files without disrupting active sessions. */
-const CACHE = "flux-shell-v4";
+const CACHE = "flux-shell-v5";
 const SCOPE_PATH = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 const scoped = (path) => `${SCOPE_PATH}${path}`;
 const PRECACHE = [scoped("/"), scoped("/manifest.webmanifest"), scoped("/favicon.ico"), scoped("/flux-icon.png"), scoped("/brand/flux-symbol.png"), scoped("/icons/flux-192.png"), scoped("/icons/flux-512.png"), scoped("/apple-touch-icon.png")];
@@ -24,6 +24,23 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith(scoped("/api/")) || url.pathname.endsWith(".mp3")) return;
 
   const isReleaseProof = /\/(version\.txt|release\.json)$/.test(url.pathname);
+  // Content-hashed build assets are immutable: cache-first, no network wait
+  // on repeat visits. HTML/release proof stay network-first below.
+  if (url.pathname.includes("/_next/static/")) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            void caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
   event.respondWith(
     fetch(request, { cache: request.mode === "navigate" || isReleaseProof ? "no-store" : "default" })
       .then((response) => {

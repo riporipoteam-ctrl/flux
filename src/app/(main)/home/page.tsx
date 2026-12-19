@@ -118,7 +118,7 @@ export default function HomePage() {
       } catch (cause) {
         if (!isCurrent()) return;
         console.error(cause);
-        if (!cached?.posts.length) setPosts([]);
+        if (!cached?.posts.length) setPosts((current) => current);
         setError(
           cause instanceof Error
             ? cause.message
@@ -260,7 +260,15 @@ export default function HomePage() {
       {/* Composer */}
       <section className="xxcomposer" aria-label="Create a post">
         <ComposeBox
-          onSuccess={() => void load(true)}
+          onOptimistic={(post) =>
+            setPosts((current) =>
+              current.some((p) => p.id === post.id) ? current : [post, ...current]
+            )
+          }
+          onPostFailed={(postId) =>
+            setPosts((current) => current.filter((p) => p.id !== postId))
+          }
+          onSuccess={() => void load(false)}
           placeholder="What's happening?"
         />
       </section>
