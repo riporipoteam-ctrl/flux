@@ -68,7 +68,8 @@ import { VerifiedBadge } from "@/components/shared/verified-badge";
 import { cn, formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
 import FluxRecAdminPanel from "@/components/admin/fluxrec-admin-panel";
-import { listGameReports, listNewGameAccounts, resolveGameReport, type GameReport, type NewGameAccount } from "@/services/fluxrec-admin";
+import { getPlayerDetail, listGameReports, listNewGameAccounts, resolveGameReport, type GameReport, type NewGameAccount, type PlayerDetail } from "@/services/fluxrec-admin";
+import { gameAvatarUrl } from "@/services/fluxrec-pairing";
 
 type AdminTab = "overview" | "fluxrec" | "newaccounts" | "users" | "reports" | "content" | "logs";
 
@@ -255,6 +256,14 @@ function NewAccountsPanel() {
   const [offset, setOffset] = useState(0);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<PlayerDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const openDetail = async (accountId: number) => {
+    setDetailLoading(true);
+    try { setDetail(await getPlayerDetail(accountId)); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not load player"); }
+    finally { setDetailLoading(false); }
+  };
   const PAGE = 25;
   const load = async (nextOffset: number, q: string) => {
     setLoading(true);
@@ -289,8 +298,11 @@ function NewAccountsPanel() {
       </div>
       <div className="mt-4 grid gap-2">
         {accounts.map((a) => (
-          <article key={a.accountId} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-3">
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${a.online ? "bg-emerald-500" : "bg-zinc-400"}`} title={a.online ? "Online now" : "Offline"} />
+          <article key={a.accountId} onClick={() => void openDetail(a.accountId)} className="flex cursor-pointer flex-wrap items-center gap-3 rounded-2xl border border-border p-3 transition hover:bg-muted/60">
+            <span className="relative shrink-0">
+              <GameAvatar profileImage={a.profileImage} name={a.displayName || a.username} size={44} />
+              <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#101114] ${a.online ? "bg-emerald-500" : "bg-zinc-400"}`} title={a.online ? "Online now" : "Offline"} />
+            </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-black">{a.displayName || a.username} <span className="font-bold text-muted-foreground">@{a.username} · #{a.accountId}</span></p>
               <p className="truncate text-[11px] text-muted-foreground">
@@ -298,7 +310,7 @@ function NewAccountsPanel() {
                 {a.isDeveloper ? " · developer" : ""}{a.isModerator ? " · moderator" : ""}
               </p>
             </div>
-            <Link href={profilePath(a.username)} className="rounded-full border border-border px-3 py-1.5 text-xs font-black hover:bg-muted">Profile</Link>
+            <span className="rounded-full border border-border px-3 py-1.5 text-xs font-black">View</span>
           </article>
         ))}
         {!loading && accounts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No accounts found.</p> : null}
@@ -308,9 +320,78 @@ function NewAccountsPanel() {
         <span className="text-xs font-bold text-muted-foreground">{total ? `${offset + 1}–${Math.min(total, offset + accounts.length)} of ${total}` : ""}</span>
         <Button variant="outline" className="rounded-full" disabled={loading || offset + PAGE >= total} onClick={() => void load(offset + PAGE, query)}>Older</Button>
       </div>
+      {detailLoading && !detail ? <div className="fixed inset-0 z-50 grid place-items-center bg-black/50"><Loader2 className="h-8 w-8 animate-spin text-white" /></div> : null}
+      {detail ? <PlayerDetailModal detail={detail} loading={detailLoading} onClose={() => setDetail(null)} onOpen={(id) => void openDetail(id)} /> : null}
     </section>
   );
 }
+
+function GameAvatar({ profileImage, name, size = 44 }: { profileImage?: string | null; name: string; size?: number }) {
+  const url = gameAvatarUrl(profileImage);
+  const [broken, setBroken] = useState(false);
+  if (url && !broken) return <img src={url} alt={name} width={size} height={size} loading="lazy" onError={() => setBroken(true)} className="rounded-full object-cover" style={{ width: size, height: size }} />;
+  return <span className="grid place-items-center rounded-full bg-sky-500/15 font-black text-sky-600" style={{ width: size, height: size, fontSize: size * 0.4 }}>{(name || "?").slice(0, 1).toUpperCase()}</span>;
+}
+
+function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: PlayerDetail; loading: boolean; onClose: () => void; onOpen: (id: number) => void }) {
+  const pl = detail.player;
+  const banner = gameAvatarUrl(pl.bannerImage);
+  const fmt = (v: string | null) => v ? new Date(v).toLocaleString() : "—";
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 p-3 sm:p-6" onClick={onClose}>
+      <div className="mx-auto max-w-3xl overflow-hidden rounded-[28px] bg-white text-left shadow-2xl dark:bg-[#101114]" onClick={(e) => e.stopPropagation()}>
+        <div className="relative h-28 bg-gradient-to-r from-sky-500 to-violet-600 sm:h-36">
+          {banner ? <img src={banner} alt="" className="h-full w-full object-cover" /> : null}
+          <button type="button" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/50 text-lg font-black text-white">×</button>
+        </div>
+        <div className="p-5 sm:p-7">
+          <div className="-mt-16 flex flex-wrap items-end gap-4">
+            <span className="relative shrink-0 rounded-full border-4 border-white dark:border-[#101114]"><GameAvatar profileImage={pl.profileImage} name={pl.displayName || pl.username} size={88} />
+              <span className={`absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-white ${pl.online ? "bg-emerald-500" : "bg-zinc-400"}`} /></span>
+            <div className="min-w-0 flex-1 pb-1">
+              <h3 className="truncate text-2xl font-black">{pl.displayName || pl.username}</h3>
+              <p className="text-sm font-bold text-muted-foreground">@{pl.username} · #{pl.accountId}{pl.isDeveloper ? " · developer" : ""}{pl.isModerator ? " · moderator" : ""}{pl.hasPlus ? " · Plus" : ""}</p>
+            </div>
+            <Link href={profilePath(pl.username)} className="mb-1 rounded-full border border-border px-4 py-2 text-xs font-black hover:bg-muted">Flux profile</Link>
+          </div>
+          {loading ? <p className="mt-3 flex items-center gap-2 text-xs font-bold text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p> : null}
+          {pl.bio ? <p className="mt-4 text-sm leading-6">{pl.bio}</p> : null}
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <MiniStat label="Played Flux Rec" value={pl.everPlayed ? "Yes" : "Not yet"} />
+            <MiniStat label="Status" value={pl.online ? "Online now" : "Offline"} />
+            <MiniStat label="Level" value={pl.level ?? "—"} />
+            <MiniStat label="Friends" value={detail.friendCount} />
+            <MiniStat label="Rooms created" value={detail.roomCount} />
+            <MiniStat label="Photos" value={detail.photoCount} />
+            <MiniStat label="Joined via" value={pl.source === "website" ? "Website" : "Game"} />
+            <MiniStat label="In room now" value={pl.currentRoom ? pl.currentRoom.name : "—"} />
+          </div>
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">Account created {fmt(pl.createdAt)} · Last login {fmt(pl.lastLoginTime)}</p>
+
+          <h4 className="mt-7 text-base font-black">Rooms ({detail.roomCount})</h4>
+          {detail.rooms.length ? <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{detail.rooms.map((r) => (
+            <article key={String(r.roomId)} className="overflow-hidden rounded-2xl border border-border">
+              {r.imageName ? <img src={gameAvatarUrl(r.imageName) ?? ""} alt={r.name} loading="lazy" className="aspect-video w-full object-cover" /> : <div className="grid aspect-video place-items-center bg-muted"><Gamepad2 className="h-6 w-6 text-muted-foreground" /></div>}
+              <div className="p-3"><p className="truncate text-sm font-black">{r.name}</p><p className="text-[11px] text-muted-foreground">{formatCount(r.visits)} visits</p></div>
+            </article>))}</div>
+          : <p className="mt-2 text-sm text-muted-foreground">No rooms created yet.</p>}
+
+          <h4 className="mt-7 text-base font-black">Pictures ({detail.photoCount})</h4>
+          {detail.photos.length ? <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{detail.photos.map((ph, i) => (
+            <a key={ph.id ?? i} href={ph.imageUrl} target="_blank" rel="noreferrer"><img src={ph.imageUrl} alt="" loading="lazy" className="aspect-square w-full rounded-2xl object-cover" /></a>))}</div>
+          : <p className="mt-2 text-sm text-muted-foreground">No pictures yet.</p>}
+
+          <h4 className="mt-7 text-base font-black">Friends ({detail.friendCount})</h4>
+          {detail.friends.length ? <div className="mt-3 flex flex-wrap gap-2">{detail.friends.map((f) => (
+            <button key={f.accountId} type="button" onClick={() => onOpen(f.accountId)} className="flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 text-xs font-black hover:bg-muted">
+              <GameAvatar profileImage={f.profileImage} name={f.displayName || f.username} size={26} />@{f.username}</button>))}</div>
+          : <p className="mt-2 text-sm text-muted-foreground">No friends yet.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 function Metric({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) { return <div className="rounded-[22px] border border-black/7 bg-white p-4 dark:border-white/10 dark:bg-[#101114]"><Icon className="h-5 w-5 text-violet-500" /><p className="mt-4 text-2xl font-black">{value}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p></div>; }
 function MiniStat({ label, value }: { label: string; value: string | number }) { return <div className="rounded-2xl bg-muted/60 p-3"><p className="truncate text-lg font-black">{typeof value === "number" ? formatCount(value) : value}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p></div>; }

@@ -280,3 +280,23 @@ export interface SpectatePreview {
 
 export const spectatePlayer = (username: string) =>
   adminCall<SpectatePreview>(`/api/admin/v1/troll/spectate?username=${encodeURIComponent(username)}`);
+
+export interface PlayerDetail {
+  player: {
+    accountId: number; username: string; displayName: string; profileImage: string;
+    bannerImage: string; bio: string | null; createdAt: string | null;
+    lastLoginTime: string | null; online: boolean; everPlayed: boolean;
+    source: "website" | "game"; isDeveloper: boolean; isModerator: boolean;
+    hasPlus: boolean; level: number | null;
+    currentRoom: { roomId: number; name: string; imageName: string | null } | null;
+  };
+  rooms: Array<{ roomId: number | null; name: string; imageName: string | null; description: string | null; visits: number; accessibility: number | null }>;
+  roomCount: number;
+  photos: Array<{ id: number | null; imageUrl: string; roomId: number | null; createdAt: string | null }>;
+  photoCount: number;
+  friends: Array<{ accountId: number; username: string; displayName: string; profileImage: string }>;
+  friendCount: number;
+}
+
+export const getPlayerDetail = (accountId: number) =>
+  adminCall<PlayerDetail>(`/api/admin/v1/players/detail?accountId=${accountId}`);
