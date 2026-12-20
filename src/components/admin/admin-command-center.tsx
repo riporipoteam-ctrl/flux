@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Activity,
@@ -320,28 +321,41 @@ function NewAccountsPanel() {
         <span className="text-xs font-bold text-muted-foreground">{total ? `${offset + 1}–${Math.min(total, offset + accounts.length)} of ${total}` : ""}</span>
         <Button variant="outline" className="rounded-full" disabled={loading || offset + PAGE >= total} onClick={() => void load(offset + PAGE, query)}>Older</Button>
       </div>
-      {detailLoading && !detail ? <div className="fixed inset-0 z-50 grid place-items-center bg-black/50"><Loader2 className="h-8 w-8 animate-spin text-white" /></div> : null}
+      {detailLoading && !detail ? createPortal(<div className="fixed inset-0 z-[200] grid place-items-center bg-black/50"><Loader2 className="h-8 w-8 animate-spin text-white" /></div>, document.body) : null}
       {detail ? <PlayerDetailModal detail={detail} loading={detailLoading} onClose={() => setDetail(null)} onOpen={(id) => void openDetail(id)} /> : null}
     </section>
   );
 }
 
+const AVATAR_COLORS = ["#0284c7", "#7c3aed", "#db2777", "#ea580c", "#059669", "#d97706", "#4f46e5", "#0d9488", "#dc2626", "#65a30d"];
+// Default in-game picture names (e.g. "recblue") resolve to a 1x1 blank
+// placeholder on the image CDN, so they must never render as an <img>.
+const DEFAULT_PICTURE = /^rec[a-z]+$/i;
+
 function GameAvatar({ profileImage, name, size = 44 }: { profileImage?: string | null; name: string; size?: number }) {
-  const url = gameAvatarUrl(profileImage);
-  const [broken, setBroken] = useState(false);
-  if (url && !broken) return <img src={url} alt={name} width={size} height={size} loading="lazy" onError={() => setBroken(true)} className="rounded-full object-cover" style={{ width: size, height: size }} />;
-  return <span className="grid place-items-center rounded-full bg-sky-500/15 font-black text-sky-600" style={{ width: size, height: size, fontSize: size * 0.4 }}>{(name || "?").slice(0, 1).toUpperCase()}</span>;
+  const raw = profileImage?.trim() || "";
+  const url = raw && !DEFAULT_PICTURE.test(raw) ? gameAvatarUrl(raw) : null;
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  if (url && brokenUrl !== url) return <img src={url} alt={name} width={size} height={size} loading="lazy" onError={() => setBrokenUrl(url)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) setBrokenUrl(url); }} className="shrink-0 rounded-full bg-muted object-cover" style={{ width: size, height: size }} />;
+  const clean = (name || "?").trim();
+  const initials = clean.split(/\s+/).slice(0, 2).map((w) => w.slice(0, 1)).join("").toUpperCase() || "?";
+  let hash = 0;
+  for (const ch of clean.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return <span aria-label={name} className="grid shrink-0 place-items-center rounded-full font-black text-white" style={{ width: size, height: size, fontSize: Math.max(10, size * 0.36), backgroundColor: AVATAR_COLORS[hash % AVATAR_COLORS.length] }}>{initials}</span>;
 }
 
 function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: PlayerDetail; loading: boolean; onClose: () => void; onOpen: (id: number) => void }) {
   const pl = detail.player;
-  const banner = gameAvatarUrl(pl.bannerImage);
+  const bannerRaw = pl.bannerImage?.trim() || "";
+  const banner = bannerRaw && !DEFAULT_PICTURE.test(bannerRaw) ? gameAvatarUrl(bannerRaw) : null;
+  const [brokenBanner, setBrokenBanner] = useState<string | null>(null);
+  const bannerBroken = banner !== null && brokenBanner === banner;
   const fmt = (v: string | null) => v ? new Date(v).toLocaleString() : "—";
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 p-3 sm:p-6" onClick={onClose}>
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-[28px] bg-white text-left shadow-2xl dark:bg-[#101114]" onClick={(e) => e.stopPropagation()}>
+  return createPortal(
+    <div className="fixed inset-0 z-[200] overflow-y-auto bg-black/60 p-3 sm:p-6" onClick={onClose}>
+      <div className="relative z-[201] mx-auto w-full max-w-[min(48rem,calc(100vw-1.5rem))] overflow-hidden rounded-[28px] bg-white text-left shadow-2xl dark:bg-[#101114]" onClick={(e) => e.stopPropagation()}>
         <div className="relative h-28 bg-gradient-to-r from-sky-500 to-violet-600 sm:h-36">
-          {banner ? <img src={banner} alt="" className="h-full w-full object-cover" /> : null}
+          {banner && !bannerBroken ? <img src={banner} alt="" onError={() => setBrokenBanner(banner)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) setBrokenBanner(banner); }} className="h-full w-full object-cover" /> : null}
           <button type="button" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/50 text-lg font-black text-white">×</button>
         </div>
         <div className="p-5 sm:p-7">
@@ -352,7 +366,7 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
               <h3 className="truncate text-2xl font-black">{pl.displayName || pl.username}</h3>
               <p className="text-sm font-bold text-muted-foreground">@{pl.username} · #{pl.accountId}{pl.isDeveloper ? " · developer" : ""}{pl.isModerator ? " · moderator" : ""}{pl.hasPlus ? " · Plus" : ""}</p>
             </div>
-            <Link href={profilePath(pl.username)} className="mb-1 rounded-full border border-border px-4 py-2 text-xs font-black hover:bg-muted">Flux profile</Link>
+            <Link href={profilePath(pl.username)} className="relative z-10 mb-1 shrink-0 rounded-full border border-border bg-white px-4 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">Flux profile</Link>
           </div>
           {loading ? <p className="mt-3 flex items-center gap-2 text-xs font-bold text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p> : null}
           {pl.bio ? <p className="mt-4 text-sm leading-6">{pl.bio}</p> : null}
@@ -371,7 +385,7 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
           <h4 className="mt-7 text-base font-black">Rooms ({detail.roomCount})</h4>
           {detail.rooms.length ? <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{detail.rooms.map((r) => (
             <article key={String(r.roomId)} className="overflow-hidden rounded-2xl border border-border">
-              {r.imageName ? <img src={gameAvatarUrl(r.imageName) ?? ""} alt={r.name} loading="lazy" className="aspect-video w-full object-cover" /> : <div className="grid aspect-video place-items-center bg-muted"><Gamepad2 className="h-6 w-6 text-muted-foreground" /></div>}
+              <RoomThumb imageName={r.imageName} name={r.name} />
               <div className="p-3"><p className="truncate text-sm font-black">{r.name}</p><p className="text-[11px] text-muted-foreground">{formatCount(r.visits)} visits</p></div>
             </article>))}</div>
           : <p className="mt-2 text-sm text-muted-foreground">No rooms created yet.</p>}
@@ -388,10 +402,18 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
           : <p className="mt-2 text-sm text-muted-foreground">No friends yet.</p>}
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 }
 
+
+function RoomThumb({ imageName, name }: { imageName?: string | null; name: string }) {
+  const raw = imageName?.trim() || "";
+  const url = raw && !DEFAULT_PICTURE.test(raw) ? gameAvatarUrl(raw) : null;
+  const [broken, setBroken] = useState(false);
+  if (!url || broken) return <div className="grid aspect-video place-items-center bg-muted"><Gamepad2 className="h-6 w-6 text-muted-foreground" /></div>;
+  return <img src={url} alt={name} loading="lazy" onError={() => setBroken(true)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) setBroken(true); }} className="aspect-video w-full object-cover" />;
+}
 
 function Metric({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) { return <div className="rounded-[22px] border border-black/7 bg-white p-4 dark:border-white/10 dark:bg-[#101114]"><Icon className="h-5 w-5 text-violet-500" /><p className="mt-4 text-2xl font-black">{value}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p></div>; }
 function MiniStat({ label, value }: { label: string; value: string | number }) { return <div className="rounded-2xl bg-muted/60 p-3"><p className="truncate text-lg font-black">{typeof value === "number" ? formatCount(value) : value}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p></div>; }
