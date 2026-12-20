@@ -273,33 +273,35 @@ export function WelcomeLanding() {
   );
 }
 
-/** Signed-in home banner: same latest-release download as the landing. */
+/** Signed-in home banner: compact download card, stacked on mobile. */
 export function DownloadBanner() {
   const release = useLatestRelease();
   return (
-    <section
-      aria-label="Download Flux Rec"
-      style={{
-        display: "flex", alignItems: "center", gap: 16, padding: "16px 20px",
-        margin: "12px 16px", borderRadius: 20,
-        background: "linear-gradient(135deg,#0a1626,#123a63)",
-        border: "1px solid rgba(29,155,240,.45)", color: "#fff",
-      }}
-    >
-      <img src={FLUXREC_MARK_DATA_URL} width={52} height={52} alt="Flux Rec" />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <strong style={{ display: "block", fontSize: 18 }}>Welcome to Flux Rec</strong>
-        <span style={{ opacity: 0.85, fontSize: 14 }}>
+    <section aria-label="Download Flux Rec" className="flux-dl-banner">
+      <style>{`
+        .flux-dl-banner{display:grid;grid-template-areas:"icon text button";grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 18px;margin:12px 16px;border-radius:20px;background:linear-gradient(135deg,#0a1626,#123a63);border:1px solid rgba(29,155,240,.45);color:#fff;box-sizing:border-box}
+        .flux-dl-banner-icon{grid-area:icon;width:52px;height:52px;border-radius:14px;object-fit:contain;display:block}
+        .flux-dl-banner-text{grid-area:text;min-width:0}
+        .flux-dl-banner-text strong{display:block;font-size:18px;line-height:1.25;overflow-wrap:break-word}
+        .flux-dl-banner-text span{display:block;margin-top:3px;opacity:.85;font-size:14px;line-height:1.45;overflow-wrap:break-word}
+        .flux-dl-banner-btn{grid-area:button;background:#1d9bf0;color:#fff;font-weight:800;font-size:15px;line-height:1.2;padding:12px 20px;border-radius:999px;white-space:nowrap;text-decoration:none;text-align:center;box-sizing:border-box}
+        .flux-dl-banner-btn:hover{background:#1283d6}
+        @media(max-width:640px){
+          .flux-dl-banner{grid-template-areas:"icon text" "button button";grid-template-columns:48px minmax(0,1fr);gap:10px 12px;padding:14px;margin:10px 12px;border-radius:18px}
+          .flux-dl-banner-icon{width:48px;height:48px}
+          .flux-dl-banner-text strong{font-size:17px}
+          .flux-dl-banner-text span{font-size:13.5px}
+          .flux-dl-banner-btn{width:100%;padding:13px 16px;font-size:16px}
+        }
+      `}</style>
+      <img className="flux-dl-banner-icon" src={FLUXREC_MARK_DATA_URL} width={52} height={52} alt="Flux Rec" />
+      <div className="flux-dl-banner-text">
+        <strong>Welcome to Flux Rec</strong>
+        <span>
           OUT NOW — the public Rec Room revival. Download the game{release.version ? ` (${release.version})` : ""}.
         </span>
       </div>
-      <Link
-        href="/download/"
-        style={{
-          background: "#1d9bf0", color: "#fff", fontWeight: 700,
-          padding: "10px 18px", borderRadius: 999, whiteSpace: "nowrap",
-        }}
-      >
+      <Link className="flux-dl-banner-btn" href="/download/">
         Download — OUT NOW
       </Link>
     </section>
