@@ -165,3 +165,21 @@
   .flux-dl-collage>img:nth-child(2),.flux-dl-collage>img:nth-child(3){display:none}
   .flux-dl-station-art{aspect-ratio:4/3;object-fit:contain;background:#050b18}
 }
+
+/* Launch-day UI upgrade + itch.io (scoped .flux-dl only) */
+.flux-dl-btn.is-itch{margin-top:10px;background:linear-gradient(180deg,#ff7a7a,#e83e4d);box-shadow:0 12px 30px rgba(250,92,92,.32)}
+.flux-dl-btn.is-itch:hover{filter:brightness(1.07)}
+.flux-dl-btn.is-itch.is-locked{background:rgba(250,92,92,.14);border:1px solid rgba(250,92,92,.4);color:#ffd9d9;box-shadow:none}
+.flux-dl-hero-btn.is-itch{background:linear-gradient(180deg,#ff7a7a,#e83e4d);box-shadow:0 12px 34px rgba(250,92,92,.42)}
+.flux-dl-hero-btn.is-itch.is-locked{background:rgba(250,92,92,.14);border:1px solid rgba(250,92,92,.45);color:#ffd9d9;box-shadow:none;cursor:default}
+.flux-dl-btn{transition:transform .25s,box-shadow .25s,filter .25s}
+.flux-dl-btn:not(.is-locked):hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(29,155,240,.5)}
+.flux-dl-btn:focus-visible,.flux-dl-hero-btn:focus-visible,.flux-dl-foot a:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
+.flux-dl-card.is-main{background:linear-gradient(180deg,rgba(29,155,240,.14),rgba(255,255,255,.02))}
+.flux-dl-clock>span{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 34px rgba(0,0,0,.35)}
+@keyframes fluxDlOpenPulse{0%,100%{box-shadow:0 0 0 0 rgba(53,195,255,.45)}50%{box-shadow:0 0 0 10px rgba(53,195,255,0)}}
+.flux-dl.is-open .flux-dl-strip{background:linear-gradient(90deg,#0b5fa5,#35c3ff 45%,#7dd3fc);color:#04182e}
+.flux-dl.is-open .flux-dl-count{border-color:rgba(53,195,255,.65);box-shadow:0 24px 70px rgba(29,155,240,.35)}
+.flux-dl.is-open .flux-dl-hero-btn:not(.is-itch):not(.is-locked){animation:fluxDlOpenPulse 2.2s ease-out 3}
+.flux-dl.is-open .flux-dl-card.is-main{box-shadow:0 24px 70px rgba(29,155,240,.42)}
+@media (max-width:720px){.flux-dl-hero-btn{padding:14px 26px}.flux-dl-clock{width:100%;justify-content:space-between}.flux-dl-clock>span{flex:1;min-width:0}}

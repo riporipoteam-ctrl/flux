@@ -12,10 +12,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
+import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, ITCH_DOWNLOAD, LAUNCH_UNLOCK_AT, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART, FLUX_REC_LOGO } from "./radio-art";
 
-const UNLOCK_AT = Date.parse("2026-12-20T12:00:00+01:00");
+const UNLOCK_AT = LAUNCH_UNLOCK_AT;
 const PREVIEW_SECONDS = 10 * 60;
 const FADE_SECONDS = 8; /* volume fades to silence over the last 8s */
 const FADE_IN_SECONDS = 0.8;
@@ -40,9 +40,24 @@ const releaseUrl = (file: string) =>
 function useNow() {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const tick = () => setNow(Date.now());
+    tick();
+    const t = setInterval(tick, 1000);
+    /* Exact unlock flip even if the 1s interval was throttled in a
+       background tab, plus instant re-check when the tab returns. */
+    const untilUnlock = UNLOCK_AT - Date.now();
+    const unlockTimer = untilUnlock > 0 ? setTimeout(tick, untilUnlock + 50) : null;
+    const onVisible = () => { if (!document.hidden) tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", tick);
+    window.addEventListener("pageshow", tick);
+    return () => {
+      clearInterval(t);
+      if (unlockTimer) clearTimeout(unlockTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("pageshow", tick);
+    };
   }, []);
   return now;
 }
@@ -182,7 +197,7 @@ export default function Page() {
   };
 
   return (
-    <main className="flux-dl">
+    <main className={`flux-dl${locked ? "" : " is-open"}`}>
       <div className="flux-dl-strip">{locked ? "FLUX REC · COMING 20.12.2026" : "FLUX REC · OUT NOW"}</div>
       <div className="flux-dl-wrap">
         <div className="flux-dl-top">
@@ -204,6 +219,11 @@ export default function Page() {
             </div>
             <a className="flux-dl-hero-btn" href="#platforms">{locked ? "Downloads locked" : "Download"}</a>
             <a className="flux-dl-hero-btn" href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer" style={{background:"#5865F2",color:"#fff"}}>Join our Discord</a>
+            {locked ? (
+              <span className="flux-dl-hero-btn is-itch is-locked" aria-disabled="true">itch.io · Opens 20 Dec</span>
+            ) : (
+              <a className="flux-dl-hero-btn is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
+            )}
             <div className="flux-dl-hero-platforms">WINDOWS<br />iOS · QUEST</div>
           </div>
         </section>
@@ -211,7 +231,7 @@ export default function Page() {
         <section className="flux-dl-count" aria-label="Launch countdown">
           <div>
             <strong>{locked ? "Downloads unlock in" : "Downloads are open"}</strong>
-            <span>20.12.2026</span>
+            <span>{locked ? "20.12.2026" : "20.12.2026 · OUT NOW"}</span>
           </div>
           <div className="flux-dl-clock" role="timer" aria-live="off">
             <span><b>{pad(days)}</b><small>days</small></span>
@@ -273,6 +293,11 @@ export default function Page() {
               ) : (
                 <a className="flux-dl-btn" href={p.id === "windows" ? windowsHref : p.href}>Download for {p.label}</a>
               )}
+              {p.id === "windows" && (locked ? (
+                <span className="flux-dl-btn is-itch is-locked" aria-disabled="true">🔒 itch.io · Opens 20 Dec</span>
+              ) : (
+                <a className="flux-dl-btn is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">Also on itch.io</a>
+              ))}
             </section>
           ))}
         </div>

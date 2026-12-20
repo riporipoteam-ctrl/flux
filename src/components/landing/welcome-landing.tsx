@@ -6,6 +6,8 @@ import Link from "next/link";
 import {
   PLATFORM_DOWNLOADS,
   WINDOWS_DOWNLOAD,
+  ITCH_DOWNLOAD,
+  LAUNCH_UNLOCK_AT,
 } from "@/components/landing/platform-downloads";
 
 /**
@@ -106,6 +108,19 @@ const SLIDES = [
 
 export function WelcomeLanding() {
   const [slide, setSlide] = useState(0);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const t = setInterval(tick, 1000);
+    const untilUnlock = LAUNCH_UNLOCK_AT - Date.now();
+    const unlockTimer = untilUnlock > 0 ? setTimeout(tick, untilUnlock + 50) : null;
+    const onVisible = () => { if (!document.hidden) tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", tick);
+    return () => { clearInterval(t); if (unlockTimer) clearTimeout(unlockTimer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", tick); };
+  }, []);
+  const locked = now === null ? true : now < LAUNCH_UNLOCK_AT;
   const release = useLatestRelease();
 
   useEffect(() => {
@@ -149,6 +164,9 @@ export function WelcomeLanding() {
         .flux-landing-platform{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:1px solid rgba(125,190,245,.28);background:rgba(10,24,42,.62);color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease,background .15s ease}
         .flux-landing-platform:hover{border-color:#1d9bf0;transform:translateY(-2px);background:rgba(16,42,70,.78)}
         .flux-landing-platform strong{font-size:15px}
+        .flux-landing-platform.is-itch{border-color:rgba(250,92,92,.55);background:linear-gradient(160deg,rgba(60,18,28,.72),rgba(10,24,42,.62))}
+        .flux-landing-platform.is-itch:hover{border-color:#fa5c5c}
+        .flux-landing-download:focus-visible,.flux-landing-create:focus-visible,.flux-landing-discord:focus-visible,.flux-landing-platform:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
         .flux-landing-platform small{color:#93b9d8;font-size:12px;line-height:1.35}
         .flux-landing-art{position:relative;border-radius:26px;overflow:hidden;border:1px solid rgba(125,190,245,.3);background:linear-gradient(160deg,rgba(18,52,88,.85),rgba(6,18,34,.9));box-shadow:0 30px 70px rgba(0,0,0,.5);aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
         .flux-landing-art img{width:100%;height:100%;object-fit:cover;display:block;animation:fluxLandingIn .55s ease both}
@@ -190,9 +208,9 @@ export function WelcomeLanding() {
           </ul>
           <div className="flux-landing-ctas">
             <Link className="flux-landing-download" href="/download/">
-              Download
+              {locked ? "Download" : "Download — Out now"}
               <small>
-                Opens 20 Dec · Windows launcher
+                {locked ? "Opens 20 Dec" : "Out now"} · Windows launcher
                 {release.version ? ` · ${release.version}` : ""}
                 {release.sizeMb ? ` · ${release.sizeMb}` : ""} · free
               </small>
@@ -215,6 +233,17 @@ export function WelcomeLanding() {
                 <small>{p.detail}</small>
               </Link>
             ))}
+            {locked ? (
+              <Link className="flux-landing-platform is-itch" href="/download/">
+                <strong>itch.io</strong>
+                <small>Windows · Opens 20 Dec</small>
+              </Link>
+            ) : (
+              <a className="flux-landing-platform is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">
+                <strong>itch.io</strong>
+                <small>Windows · Out now</small>
+              </a>
+            )}
           </div>
         </div>
 
