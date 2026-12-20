@@ -7,7 +7,6 @@ import {
   PLATFORM_DOWNLOADS,
   WINDOWS_DOWNLOAD,
   ITCH_DOWNLOAD,
-  LAUNCH_UNLOCK_AT,
 } from "@/components/landing/platform-downloads";
 
 /**
@@ -108,19 +107,6 @@ const SLIDES = [
 
 export function WelcomeLanding() {
   const [slide, setSlide] = useState(0);
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    tick();
-    const t = setInterval(tick, 1000);
-    const untilUnlock = LAUNCH_UNLOCK_AT - Date.now();
-    const unlockTimer = untilUnlock > 0 ? setTimeout(tick, untilUnlock + 50) : null;
-    const onVisible = () => { if (!document.hidden) tick(); };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", tick);
-    return () => { clearInterval(t); if (unlockTimer) clearTimeout(unlockTimer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", tick); };
-  }, []);
-  const locked = now === null ? true : now < LAUNCH_UNLOCK_AT;
   const release = useLatestRelease();
 
   useEffect(() => {
@@ -208,9 +194,9 @@ export function WelcomeLanding() {
           </ul>
           <div className="flux-landing-ctas">
             <Link className="flux-landing-download" href="/download/">
-              {locked ? "Download" : "Download — Out now"}
+              Download — OUT NOW
               <small>
-                {locked ? "Opens 20 Dec" : "Out now"} · Windows launcher
+                Out now · Windows launcher
                 {release.version ? ` · ${release.version}` : ""}
                 {release.sizeMb ? ` · ${release.sizeMb}` : ""} · free
               </small>
@@ -233,17 +219,10 @@ export function WelcomeLanding() {
                 <small>{p.detail}</small>
               </Link>
             ))}
-            {locked ? (
-              <Link className="flux-landing-platform is-itch" href="/download/">
-                <strong>itch.io</strong>
-                <small>Windows · Opens 20 Dec</small>
-              </Link>
-            ) : (
-              <a className="flux-landing-platform is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">
-                <strong>itch.io</strong>
-                <small>Windows · Out now</small>
-              </a>
-            )}
+            <a className="flux-landing-platform is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">
+              <strong>itch.io</strong>
+              <small>Windows · Out now</small>
+            </a>
           </div>
         </div>
 
@@ -311,7 +290,7 @@ export function DownloadBanner() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <strong style={{ display: "block", fontSize: 18 }}>Welcome to Flux Rec</strong>
         <span style={{ opacity: 0.85, fontSize: 14 }}>
-          The public Rec Room revival — download the game{release.version ? ` (${release.version})` : ""}.
+          OUT NOW — the public Rec Room revival. Download the game{release.version ? ` (${release.version})` : ""}.
         </span>
       </div>
       <Link
@@ -321,7 +300,7 @@ export function DownloadBanner() {
           padding: "10px 18px", borderRadius: 999, whiteSpace: "nowrap",
         }}
       >
-        Opens 20 Dec
+        Download — OUT NOW
       </Link>
     </section>
   );
