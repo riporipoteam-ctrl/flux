@@ -48,6 +48,8 @@ export interface FluxSocialExchangeResult {
   profileImage?: string | null;
   isJunior?: boolean;
   setup?: FluxSetupFlags;
+  isDeveloper?: boolean;
+  isModerator?: boolean;
   linkedAt: string;
 }
 
@@ -219,6 +221,8 @@ function seedFluxSession(result: FluxSocialExchangeResult): void {
     profileImage: result.profileImage ?? null,
     isJunior: result.isJunior === true,
     setup: result.setup,
+    isDeveloper: result.isDeveloper === true,
+    isModerator: result.isModerator === true,
     privacy: { showProfile: true, showRooms: true, showPhotos: true, showInventions: true },
   });
 }

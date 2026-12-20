@@ -75,7 +75,15 @@ type AdminTab = "overview" | "fluxrec" | "newaccounts" | "users" | "reports" | "
 export default function AdminCommandCenter() {
   const { user, profile } = useAuth();
   const linkedGame = useFluxLink();
-  const isAdmin = profile?.isAdmin || linkedGame?.isDeveloper;
+  const OWNER_GAME_ACCOUNT_ID = 121; // Ripo6000, Ripo Team owner/developer
+  const isAdmin = Boolean(
+    profile?.isAdmin || profile?.isOwner ||
+    linkedGame?.isDeveloper ||
+    linkedGame?.accountId === OWNER_GAME_ACCOUNT_ID ||
+    profile?.fluxRecAccountId === OWNER_GAME_ACCOUNT_ID ||
+    user?.email?.toLowerCase().trim() === "ripo.ripoteam@gmail.com" ||
+    profile?.email?.toLowerCase().trim() === "ripo.ripoteam@gmail.com"
+  );
   const [tab, setTab] = useState<AdminTab>(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "newaccounts"
       ? "newaccounts" : "overview");
