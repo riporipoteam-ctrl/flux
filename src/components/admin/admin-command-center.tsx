@@ -68,15 +68,17 @@ import { VerifiedBadge } from "@/components/shared/verified-badge";
 import { cn, formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
 import FluxRecAdminPanel from "@/components/admin/fluxrec-admin-panel";
-import { listGameReports, resolveGameReport, type GameReport } from "@/services/fluxrec-admin";
+import { listGameReports, listNewGameAccounts, resolveGameReport, type GameReport, type NewGameAccount } from "@/services/fluxrec-admin";
 
-type AdminTab = "overview" | "fluxrec" | "users" | "reports" | "content" | "logs";
+type AdminTab = "overview" | "fluxrec" | "newaccounts" | "users" | "reports" | "content" | "logs";
 
 export default function AdminCommandCenter() {
   const { user, profile } = useAuth();
   const linkedGame = useFluxLink();
   const isAdmin = profile?.isAdmin || linkedGame?.isDeveloper;
-  const [tab, setTab] = useState<AdminTab>("overview");
+  const [tab, setTab] = useState<AdminTab>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "newaccounts"
+      ? "newaccounts" : "overview");
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [reportCategory, setReportCategory] = useState<"flux" | "fluxrec">("flux");
@@ -165,6 +167,7 @@ export default function AdminCommandCenter() {
         <nav className="flex gap-2 overflow-x-auto pb-3 no-scrollbar">
           <Tab active={tab === "overview"} icon={Activity} label="Overview" onClick={() => setTab("overview")} />
           <Tab active={tab === "fluxrec"} icon={Gamepad2} label="Flux Rec game" onClick={() => setTab("fluxrec")} />
+          <Tab active={tab === "newaccounts"} icon={UserCheck} label="New accounts" onClick={() => setTab("newaccounts")} />
           <Tab active={tab === "users"} icon={Users} label="Users" onClick={() => setTab("users")} />
           <Tab active={tab === "reports"} icon={FileWarning} label={`Reports ${reports.length ? `(${reports.length})` : ""}`} onClick={() => setTab("reports")} />
           <Tab active={tab === "content"} icon={Eye} label="Content" onClick={() => setTab("content")} />
@@ -185,6 +188,8 @@ export default function AdminCommandCenter() {
         ) : null}
 
         {tab === "fluxrec" ? <FluxRecAdminPanel /> : null}
+
+        {tab === "newaccounts" ? <NewAccountsPanel /> : null}
 
         {!loading && tab === "users" ? (
           <section className="grid overflow-hidden rounded-[28px] border border-black/7 bg-white dark:border-white/10 dark:bg-[#101114] lg:grid-cols-[380px_minmax(0,1fr)]">
@@ -235,6 +240,70 @@ function UserControl({ target, activity, working, onRun, onReload, adminId }: { 
 }
 
 function Tab({ active, icon: Icon, label, onClick }: { active: boolean; icon: typeof Activity; label: string; onClick: () => void }) { return <button type="button" onClick={onClick} className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-black", active ? "bg-foreground text-background" : "border border-border bg-card text-muted-foreground")}><Icon className="h-4 w-4" />{label}</button>; }
+
+function NewAccountsPanel() {
+  const [accounts, setAccounts] = useState<NewGameAccount[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const PAGE = 25;
+  const load = async (nextOffset: number, q: string) => {
+    setLoading(true);
+    try {
+      const data = await listNewGameAccounts(PAGE, nextOffset, q.trim());
+      setAccounts(data.accounts ?? []);
+      setTotal(data.total ?? 0);
+      setOffset(nextOffset);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load new accounts");
+    } finally { setLoading(false); }
+  };
+  useEffect(() => { void load(0, ""); }, []);
+  return (
+    <section className="rounded-[28px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114] sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-black">New Flux Rec accounts</h2>
+          <p className="text-xs text-muted-foreground">Newest first · {total} total accounts</p>
+        </div>
+        <Button variant="outline" className="rounded-full font-black" disabled={loading} onClick={() => void load(offset, query)}>
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Refresh
+        </Button>
+      </div>
+      <div className="mt-4 flex gap-2">
+        <Input value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void load(0, query)}
+          placeholder="Search username or display name…" className="h-11 rounded-2xl" />
+        <Button className="h-11 rounded-2xl font-black" disabled={loading} onClick={() => void load(0, query)}>
+          <Search className="h-4 w-4" /> Search
+        </Button>
+      </div>
+      <div className="mt-4 grid gap-2">
+        {accounts.map((a) => (
+          <article key={a.accountId} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-3">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${a.online ? "bg-emerald-500" : "bg-zinc-400"}`} title={a.online ? "Online now" : "Offline"} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-black">{a.displayName || a.username} <span className="font-bold text-muted-foreground">@{a.username} · #{a.accountId}</span></p>
+              <p className="truncate text-[11px] text-muted-foreground">
+                Created {a.createdAt ? new Date(a.createdAt).toLocaleString() : "unknown"} · {a.source === "website" ? "Website linked" : "Game"} · {a.online ? "Online now" : "Offline"}
+                {a.isDeveloper ? " · developer" : ""}{a.isModerator ? " · moderator" : ""}
+              </p>
+            </div>
+            <Link href={profilePath(a.username)} className="rounded-full border border-border px-3 py-1.5 text-xs font-black hover:bg-muted">Profile</Link>
+          </article>
+        ))}
+        {!loading && accounts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No accounts found.</p> : null}
+      </div>
+      <div className="mt-4 flex items-center justify-between">
+        <Button variant="outline" className="rounded-full" disabled={loading || offset === 0} onClick={() => void load(Math.max(0, offset - PAGE), query)}>Newer</Button>
+        <span className="text-xs font-bold text-muted-foreground">{total ? `${offset + 1}–${Math.min(total, offset + accounts.length)} of ${total}` : ""}</span>
+        <Button variant="outline" className="rounded-full" disabled={loading || offset + PAGE >= total} onClick={() => void load(offset + PAGE, query)}>Older</Button>
+      </div>
+    </section>
+  );
+}
+
 function Metric({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) { return <div className="rounded-[22px] border border-black/7 bg-white p-4 dark:border-white/10 dark:bg-[#101114]"><Icon className="h-5 w-5 text-violet-500" /><p className="mt-4 text-2xl font-black">{value}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p></div>; }
 function MiniStat({ label, value }: { label: string; value: string | number }) { return <div className="rounded-2xl bg-muted/60 p-3"><p className="truncate text-lg font-black">{typeof value === "number" ? formatCount(value) : value}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p></div>; }
 function Empty({ icon: Icon, title, text }: { icon: typeof Eye; title: string; text: string }) { return <div className="grid min-h-[360px] place-items-center rounded-[28px] border border-dashed border-border bg-card text-center"><div><Icon className="mx-auto h-8 w-8 text-muted-foreground" /><h2 className="mt-4 text-xl font-black">{title}</h2><p className="mt-2 max-w-md text-sm text-muted-foreground">{text}</p></div></div>; }

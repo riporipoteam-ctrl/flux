@@ -289,8 +289,8 @@ function LoadingScreensManager() {
     try {
       const data = await listLoadingScreens();
       setScreens(data.screens ?? []);
-    } catch {
-      /* panel still usable for publishing */
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load loading screens");
     }
   };
   useEffect(() => { void load(); }, []);
@@ -370,13 +370,23 @@ function LoadingScreensManager() {
             <p>{s.description || "—"} · {s.active ? "Active (rotating)" : "Paused"} · {expiryLabel(s)}</p>
             <div className="fluxrec-admin-row">
               <Button variant="outline" className="rounded-full" disabled={working}
-                onClick={() => void toggleLoadingScreen(s.id, !s.active).then(load)}>
+                onClick={() => {
+                  setWorking(true);
+                  void toggleLoadingScreen(s.id, !s.active)
+                    .then(async () => { toast.success(s.active ? "Loading screen paused" : "Loading screen activated"); await load(); })
+                    .catch((e) => toast.error(e instanceof Error ? e.message : "Toggle failed"))
+                    .finally(() => setWorking(false));
+                }}>
                 {s.active ? "Pause" : "Activate"}
               </Button>
               <Button variant="destructive" className="rounded-full" disabled={working}
                 onClick={() => {
-                  if (window.confirm(`Delete loading screen "${s.title}"?`))
-                    void deleteLoadingScreen(s.id).then(load);
+                  if (!window.confirm(`Delete loading screen "${s.title}"?`)) return;
+                  setWorking(true);
+                  void deleteLoadingScreen(s.id)
+                    .then(async () => { setScreens((prev) => prev.filter((x) => x.id !== s.id)); toast.success("Loading screen deleted"); await load(); })
+                    .catch((e) => toast.error(e instanceof Error ? e.message : "Delete failed"))
+                    .finally(() => setWorking(false));
                 }}>
                 <Trash2 className="h-4 w-4" /> Delete
               </Button>
@@ -440,8 +450,8 @@ function AnnouncementsManager() {
     try {
       const data = await listAnnouncements();
       setItems(data.announcements ?? []);
-    } catch {
-      /* panel still usable for publishing */
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load announcements");
     }
   };
   useEffect(() => { void load(); }, []);
@@ -547,8 +557,12 @@ function AnnouncementsManager() {
             <div className="fluxrec-admin-row">
               <Button variant="destructive" className="rounded-full" disabled={working}
                 onClick={() => {
-                  if (window.confirm(`Delete announcement "${a.title}"?`))
-                    void deleteAnnouncement(a.announcementId).then(load);
+                  if (!window.confirm(`Delete announcement "${a.title}"?`)) return;
+                  setWorking(true);
+                  void deleteAnnouncement(a.announcementId)
+                    .then(async () => { setItems((prev) => prev.filter((x) => x.announcementId !== a.announcementId)); toast.success("Announcement deleted"); await load(); })
+                    .catch((e) => toast.error(e instanceof Error ? e.message : "Delete failed"))
+                    .finally(() => setWorking(false));
                 }}>
                 <Trash2 className="h-4 w-4" /> Delete
               </Button>
@@ -575,8 +589,8 @@ function BanProposalsList() {
           <strong>@{p.target_username}</strong> — {p.reason} ({p.duration_minutes === 0 ? "permanent" : `${p.duration_minutes} min`}) · {p.status}
           {p.status === "pending" ? (
             <div className="fluxrec-admin-row">
-              <Button variant="destructive" className="rounded-full" onClick={() => void reviewBanProposal(p.id, "confirm").then(load)}>Confirm ban</Button>
-              <Button variant="outline" className="rounded-full" onClick={() => void reviewBanProposal(p.id, "decline").then(load)}>Decline</Button>
+              <Button variant="destructive" className="rounded-full" onClick={() => void reviewBanProposal(p.id, "confirm").then(async () => { toast.success("Ban confirmed"); await load(); }).catch((e) => toast.error(e instanceof Error ? e.message : "Review failed"))}>Confirm ban</Button>
+              <Button variant="outline" className="rounded-full" onClick={() => void reviewBanProposal(p.id, "decline").then(async () => { toast.success("Proposal declined"); await load(); }).catch((e) => toast.error(e instanceof Error ? e.message : "Review failed"))}>Decline</Button>
             </div>
           ) : null}
         </article>

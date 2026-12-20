@@ -2,20 +2,64 @@ import { FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
 
 const API_BASE = "https://api.ripo-ripoteam.workers.dev";
 
-async function adminCall<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+async function adminFetch(path: string, init: RequestInit): Promise<Response> {
   const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
-  const res = await fetch(`${API_BASE}${path}`, {
+  const doFetch = (t: string | null) =>
+    fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: {
+        ...(init.headers as Record<string, string> | undefined),
+        ...(t ? { Authorization: `Bearer ${t}` } : {}),
+      },
+    });
+  let res = await doFetch(token);
+  if (res.status === 401) {
+    // One website session per account: signing in on another device/browser
+    // rotates it and this tab's token dies silently. Re-issue from the
+    // Firebase sign-in and retry once instead of failing every admin action.
+    try {
+      const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
+      await ensureFluxConnection();
+      const fresh = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+      if (fresh && fresh !== token) res = await doFetch(fresh);
+    } catch { /* fall through to the 401 below */ }
+  }
+  return res;
+}
+
+async function adminCall<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  const res = await adminFetch(path, {
     method: body ? "POST" : "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || `Admin request failed (${res.status})`);
+  if (!res.ok)
+    throw new Error(
+      res.status === 401
+        ? "Admin session expired — sign out and back in, then try again"
+        : data.error || `Admin request failed (${res.status})`
+    );
   return data;
 }
+
+export interface NewGameAccount {
+  accountId: number;
+  username: string;
+  displayName: string;
+  profileImage: string;
+  createdAt: string | null;
+  lastLoginTime: string | null;
+  online: boolean;
+  source: "website" | "game";
+  isDeveloper: boolean;
+  isModerator: boolean;
+}
+
+export const listNewGameAccounts = (limit = 25, offset = 0, q = "") =>
+  adminCall<{ total: number; limit: number; offset: number; accounts: NewGameAccount[] }>(
+    `/api/admin/v1/players/new?limit=${limit}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ""}`
+  );
 
 export interface GamePlayer {
   accountId: number;
@@ -88,7 +132,6 @@ export async function publishLoadingScreen(
   duration: LoadingScreenDuration = "permanent",
   custom?: { months: number; days: number }
 ) {
-  const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
   const form = new FormData();
   form.set("title", title);
   form.set("description", description);
@@ -98,9 +141,8 @@ export async function publishLoadingScreen(
     form.set("custom_months", String(custom?.months ?? 0));
     form.set("custom_days", String(custom?.days ?? 0));
   }
-  const res = await fetch(`${API_BASE}/api/admin/v1/loading-screens/create`, {
+  const res = await adminFetch("/api/admin/v1/loading-screens/create", {
     method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     body: form,
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -149,16 +191,14 @@ export async function publishAnnouncement(
   image?: File | null,
   targetAccountIds?: number[]
 ) {
-  const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
   const form = new FormData();
   form.set("title", title);
   form.set("body", body);
   if (image) form.set("image", image);
   if (targetAccountIds && targetAccountIds.length > 0)
     form.set("targetAccountIds", JSON.stringify(targetAccountIds));
-  const res = await fetch(`${API_BASE}/api/admin/v1/announcements/create`, {
+  const res = await adminFetch("/api/admin/v1/announcements/create", {
     method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     body: form,
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string; delivered?: number };
