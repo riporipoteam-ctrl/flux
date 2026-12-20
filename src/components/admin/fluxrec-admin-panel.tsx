@@ -304,10 +304,14 @@ function LoadingScreensManager() {
     if (!title.trim() || !image) return;
     setWorking(true);
     try {
-      await publishLoadingScreen(title.trim(), description.trim(), image, duration, {
+      const published = (await publishLoadingScreen(title.trim(), description.trim(), image, duration, {
         months: Number(customMonths) || 0,
         days: Number(customDays) || 0,
-      });
+      })) as { screen?: LoadingScreen };
+      if (published.screen) {
+        const scr = published.screen;
+        setScreens((prev) => [{ ...scr, imageUrl: scr.imageUrl || `https://img.ripo-ripoteam.workers.dev/${scr.imageName}`, expired: false, remainingMs: scr.expiresAt ? Math.max(0, Date.parse(scr.expiresAt) - Date.now()) : null }, ...prev.filter((x) => x.id !== scr.id)]);
+      }
       toast.success("Loading screen published — it will rotate in-game");
       setTitle(""); setDescription(""); pick(null);
       await load();
