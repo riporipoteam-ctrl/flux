@@ -306,8 +306,8 @@ function NewAccountsPanel() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-black">{a.displayName || a.username} <span className="font-bold text-muted-foreground">@{a.username} · #{a.accountId}</span></p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                Created {a.createdAt ? new Date(a.createdAt).toLocaleString() : "unknown"} · {a.source === "website" ? "Website linked" : "Game"} · {a.online ? "Online now" : "Offline"}
+              <p className="text-[11px] leading-5 text-muted-foreground">
+                Level {a.level ?? 1} · Created {a.createdAt ? new Date(a.createdAt).toLocaleString() : "unknown"} · Last login {a.lastLoginTime ? new Date(a.lastLoginTime).toLocaleString() : "never recorded"} · {(a.websiteLinked ?? a.source === "website") ? "Website linked" : "Game only"} · {a.online ? "Online now" : "Offline"}
                 {a.isDeveloper ? " · developer" : ""}{a.isModerator ? " · moderator" : ""}
               </p>
             </div>
@@ -359,28 +359,30 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
           <button type="button" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/50 text-lg font-black text-white">×</button>
         </div>
         <div className="p-5 sm:p-7">
-          <div className="-mt-16 flex flex-wrap items-end gap-4">
-            <span className="relative shrink-0 rounded-full border-4 border-white dark:border-[#101114]"><GameAvatar profileImage={pl.profileImage} name={pl.displayName || pl.username} size={88} />
+          <div className="-mt-14">
+            <span className="relative inline-block shrink-0 rounded-full border-4 border-white dark:border-[#101114]"><GameAvatar profileImage={pl.profileImage} name={pl.displayName || pl.username} size={88} />
               <span className={`absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-white ${pl.online ? "bg-emerald-500" : "bg-zinc-400"}`} /></span>
-            <div className="min-w-0 flex-1 pb-1">
-              <h3 className="truncate text-2xl font-black">{pl.displayName || pl.username}</h3>
-              <p className="text-sm font-bold text-muted-foreground">@{pl.username} · #{pl.accountId}{pl.isDeveloper ? " · developer" : ""}{pl.isModerator ? " · moderator" : ""}{pl.hasPlus ? " · Plus" : ""}</p>
+          </div>
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h3 className="break-words text-2xl font-black leading-tight">{pl.displayName || pl.username}</h3>
+              <p className="mt-1 break-words text-sm font-bold text-muted-foreground">@{pl.username} · #{pl.accountId}{pl.isDeveloper ? " · developer" : ""}{pl.isModerator ? " · moderator" : ""}{pl.hasPlus ? " · Plus" : ""}</p>
             </div>
-            <Link href={profilePath(pl.username)} className="relative z-10 mb-1 shrink-0 rounded-full border border-border bg-white px-4 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">Flux profile</Link>
+            <Link href={profilePath(pl.username)} className="shrink-0 self-start rounded-full border border-border bg-white px-4 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">Flux profile</Link>
           </div>
           {loading ? <p className="mt-3 flex items-center gap-2 text-xs font-bold text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p> : null}
           {pl.bio ? <p className="mt-4 text-sm leading-6">{pl.bio}</p> : null}
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <MiniStat label="Played Flux Rec" value={pl.everPlayed ? "Yes" : "Not yet"} />
             <MiniStat label="Status" value={pl.online ? "Online now" : "Offline"} />
-            <MiniStat label="Level" value={pl.level ?? "—"} />
+            <MiniStat label="Level" value={pl.level ?? 1} />
+            <MiniStat label="XP" value={pl.xp ?? 0} />
             <MiniStat label="Friends" value={detail.friendCount} />
             <MiniStat label="Rooms created" value={detail.roomCount} />
             <MiniStat label="Photos" value={detail.photoCount} />
-            <MiniStat label="Joined via" value={pl.source === "website" ? "Website" : "Game"} />
-            <MiniStat label="In room now" value={pl.currentRoom ? pl.currentRoom.name : "—"} />
+            <MiniStat label="Website linked" value={(pl.websiteLinked ?? pl.source === "website") ? "Yes" : "No"} />
           </div>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">Account created {fmt(pl.createdAt)} · Last login {fmt(pl.lastLoginTime)}</p>
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">Account created {fmt(pl.createdAt)} · {pl.lastLoginTime ? `Last login ${fmt(pl.lastLoginTime)}` : pl.everPlayed ? "Last login not recorded" : "Never logged in to the game"}{pl.currentRoom ? ` · In room now: ${pl.currentRoom.name}` : ""}</p>
 
           <h4 className="mt-7 text-base font-black">Rooms ({detail.roomCount})</h4>
           {detail.rooms.length ? <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{detail.rooms.map((r) => (

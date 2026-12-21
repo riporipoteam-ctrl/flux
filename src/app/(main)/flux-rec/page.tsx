@@ -28,6 +28,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
 import {
   fetchFluxRecRooms,
+  fetchFluxRecStats,
+  type FluxRecStats,
   fetchLinkedPhotos,
   fetchLinkedRooms,
   fetchShop,
@@ -69,6 +71,11 @@ function RoomCard({ room, onOpen }: { room: FluxRecRoom; onOpen: () => void }) {
           </div>
         )}
         {room.isRRO ? <span className="frx-rro">RRO</span> : null}
+        {room.isPrivate ? (
+          <span className="frx-rro" style={{ left: "auto", right: 10 }}>
+            Private
+          </span>
+        ) : null}
         {room.maxPlayers > 0 ? (
           <span className="frx-maxp">
             <Users className="h-3.5 w-3.5" /> up to {room.maxPlayers}
@@ -77,6 +84,29 @@ function RoomCard({ room, onOpen }: { room: FluxRecRoom; onOpen: () => void }) {
       </div>
       <div className="frx-body">
         <h3>{room.name}</h3>
+        {room.creatorName ? (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: 12.5,
+              opacity: 0.85,
+              margin: "2px 0 4px",
+            }}
+          >
+            {room.creatorAvatarUrl ? (
+              <SafeImg
+                src={room.creatorAvatarUrl}
+                alt=""
+                fallbackSrc={null}
+                hideOnError
+                style={{ width: 18, height: 18, borderRadius: "50%", objectFit: "cover" }}
+              />
+            ) : null}
+            <span>by {room.creatorName}</span>
+          </div>
+        ) : null}
         <p>{room.description || "A Flux Rec room."}</p>
         <div className="frx-stats">
           <span title="Visits"><Users className="h-3.5 w-3.5" /> {formatCompact(room.visits)} visits</span>
@@ -107,6 +137,21 @@ function RoomDetail({ room, onClose }: { room: FluxRecRoom; onClose: () => void 
         <div className="frx-detail-body">
           <h2>{room.name}</h2>
           {room.isRRO ? <span className="frx-tag" style={{ marginBottom: 10, display: "inline-block" }}>Official RRO room</span> : null}
+          {room.creatorName ? (
+            <p style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+              {room.creatorAvatarUrl ? (
+                <SafeImg
+                  src={room.creatorAvatarUrl}
+                  alt=""
+                  fallbackSrc={null}
+                  hideOnError
+                  style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }}
+                />
+              ) : null}
+              <span>Created by {room.creatorName}</span>
+              {room.isPrivate ? <span className="frx-tag">Private</span> : null}
+            </p>
+          ) : null}
           <p>{room.description || "A Flux Rec room."}</p>
           <div className="frx-detail-stats">
             <div><strong>{formatCompact(room.visits)}</strong><span>Visits</span></div>
@@ -317,6 +362,7 @@ export default function FluxRecPage() {
   const { user, profile, refreshProfile } = useAuth();
   const [rooms, setRooms] = useState<FluxRecRoom[]>([]);
   const [roomsError, setRoomsError] = useState(false);
+  const [gameStats, setGameStats] = useState<FluxRecStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<FluxRecRoom | null>(null);
   const [pairOpen, setPairOpen] = useState(false);
@@ -337,6 +383,7 @@ export default function FluxRecPage() {
   const [postBusy, setPostBusy] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   const [photoView, setPhotoView] = useState<number | null>(null);
+  const [roomTab, setRoomTab] = useState<"public" | "mine" | "rro">("public");
 
   const handlePostPhoto = useCallback(async (photo: FluxRecPhoto) => {
     if (!user?.uid || postBusy) return;
@@ -380,6 +427,7 @@ export default function FluxRecPage() {
   useEffect(() => {
     let alive = true;
     void loadRooms();
+    void fetchFluxRecStats().then((st) => { if (alive && st) setGameStats(st); });
     const onFocus = () => { if (alive) void loadRooms(); };
     window.addEventListener("focus", onFocus);
     // Permanent connection: signed in = connected. Validate/re-issue the
@@ -548,6 +596,51 @@ export default function FluxRecPage() {
 
   const totalVisits = rooms.reduce((n, r) => n + r.visits, 0);
 
+  // Public Rooms = every public player-made room from EVERY creator, with
+  // real player rooms first. Seeded base templates are public too, so they
+  // stay listed after them instead of burying other players' rooms under
+  // 13 templates and 28 RRO rooms in one undifferentiated grid (which is
+  // why other players' rooms looked missing). RRO gets its own tab.
+  const isTemplate = (r: FluxRecRoom) => r.tags.includes("base");
+  const publicRooms = rooms
+    .filter((r) => !r.isRRO)
+    .sort(
+      (a, b) =>
+        Number(isTemplate(a)) - Number(isTemplate(b)) ||
+        b.cheers - a.cheers ||
+        b.visits - a.visits
+    );
+  const rroRooms = rooms.filter((r) => r.isRRO);
+  // My Rooms = the linked account's own rooms incl. private ones. Merge in
+  // the public-feed copy of each room so counts/creator survive even if one
+  // endpoint lags the other; the linked list wins on privacy flags.
+  const myRoomsMerged = (() => {
+    const byId = new Map<number, FluxRecRoom>();
+    for (const r of myRooms) byId.set(r.roomId, r);
+    for (const r of rooms) {
+      if (linked?.accountId && r.creatorAccountId === linked.accountId) {
+        const own = byId.get(r.roomId);
+        byId.set(
+          r.roomId,
+          own
+            ? {
+                ...r,
+                ...own,
+                visits: Math.max(own.visits, r.visits),
+                cheers: Math.max(own.cheers, r.cheers),
+                favorites: Math.max(own.favorites, r.favorites),
+                creatorName: own.creatorName ?? r.creatorName,
+                creatorAvatarUrl: own.creatorAvatarUrl ?? r.creatorAvatarUrl,
+              }
+            : r
+        );
+      }
+    }
+    return [...byId.values()].sort((a, b) => b.visits - a.visits);
+  })();
+  const tabRooms =
+    roomTab === "public" ? publicRooms : roomTab === "rro" ? rroRooms : myRoomsMerged;
+
   return (
     <XPage className="frx-page">
       <XHeader
@@ -588,32 +681,89 @@ export default function FluxRecPage() {
                 ? "…"
                 : roomsError
                   ? "Room stats unavailable right now"
-                  : `${formatCompact(totalVisits)} visits across ${rooms.length} rooms`}
+                  : `${formatCompact(totalVisits)} visits across ${rooms.length} rooms${gameStats ? ` · ${gameStats.playersOnline} online now · ${formatCompact(gameStats.accounts)} accounts` : ""}`}
             </span>
           </div>
         </div>
       </section>
 
-      {/* Linked account: my rooms */}
-      {linked ? (
-        <section className="frx-section">
-          <div className="frx-section-head">
-            <h2>Your rooms</h2>
-            <span>{mineLoading ? "Loading…" : `${myRooms.length} rooms`}</span>
+      {/* Rooms — Public (all players), My Rooms (own, incl. private), RRO */}
+      <section className="frx-section">
+        <div className="frx-section-head">
+          <h2>Rooms</h2>
+          <span>
+            {loading
+              ? "Loading…"
+              : roomsError
+                ? ""
+                : `${publicRooms.length} public · ${rroRooms.length} RRO`}
+          </span>
+        </div>
+        <div
+          role="tablist"
+          aria-label="Room lists"
+          style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "4px 0 14px" }}
+        >
+          {(
+            [
+              ["public", `Public Rooms (${publicRooms.length})`],
+              ["mine", `My Rooms (${myRoomsMerged.length})`],
+              ["rro", `RRO (${rroRooms.length})`],
+            ] as const
+          ).map(([tab, label]) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={roomTab === tab}
+              onClick={() => setRoomTab(tab)}
+              style={{
+                padding: "7px 14px",
+                borderRadius: 999,
+                border: "1px solid var(--xx-line, rgba(127,127,127,.35))",
+                background: roomTab === tab ? "var(--flux-rec-blue, #0ea5e9)" : "transparent",
+                color: roomTab === tab ? "#fff" : "inherit",
+                fontWeight: 600,
+                fontSize: 13.5,
+                cursor: "pointer",
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {roomTab === "mine" && !linked ? (
+          <p className="frx-empty">
+            Sign in to see your own rooms here — including your private ones.
+          </p>
+        ) : roomTab === "mine" && mineLoading && myRoomsMerged.length === 0 ? (
+          <SkeletonGrid />
+        ) : loading && tabRooms.length === 0 ? (
+          <SkeletonGrid />
+        ) : roomsError && tabRooms.length === 0 ? (
+          <p className="frx-empty">
+            Couldn&apos;t reach the game backend — stats would be wrong, so
+            nothing is shown.{" "}
+            <button type="button" className="frx-retry" onClick={() => void loadRooms()}>
+              Try again
+            </button>
+          </p>
+        ) : tabRooms.length === 0 ? (
+          <p className="frx-empty">
+            {roomTab === "mine"
+              ? "No rooms on your Flux Rec account yet."
+              : roomTab === "rro"
+                ? "No official RRO rooms right now."
+                : "No public rooms yet — be the first to build one in Flux Rec."}
+          </p>
+        ) : (
+          <div className="frx-grid">
+            {tabRooms.map((room) => (
+              <RoomCard key={room.id} room={room} onOpen={() => setSelected(room)} />
+            ))}
           </div>
-          {mineLoading ? (
-            <SkeletonGrid />
-          ) : myRooms.length === 0 ? (
-            <p className="frx-empty">No rooms on your Flux Rec account yet.</p>
-          ) : (
-            <div className="frx-grid">
-              {myRooms.map((room) => (
-                <RoomCard key={room.id} room={room} onOpen={() => setSelected(room)} />
-              ))}
-            </div>
-          )}
-        </section>
-      ) : null}
+        )}
+      </section>
 
       {/* Linked account: my photos */}
       {linked ? (
@@ -809,33 +959,6 @@ export default function FluxRecPage() {
           {buyDone ? <p className="frx-empty">{buyDone}</p> : null}
         </section>
       ) : null}
-
-      {/* All rooms — real data */}
-      <section className="frx-section">
-        <div className="frx-section-head">
-          <h2>Rooms</h2>
-          <span>{loading ? "Loading…" : roomsError ? "" : `${rooms.length} rooms`}</span>
-        </div>
-        {loading ? (
-          <SkeletonGrid />
-        ) : roomsError ? (
-          <p className="frx-empty">
-            Couldn&apos;t reach the game backend — stats would be wrong, so
-            nothing is shown.{" "}
-            <button type="button" className="frx-retry" onClick={() => void loadRooms()}>
-              Try again
-            </button>
-          </p>
-        ) : rooms.length === 0 ? (
-          <p className="frx-empty">No rooms yet — be the first to build one in Flux Rec.</p>
-        ) : (
-          <div className="frx-grid">
-            {rooms.map((room) => (
-              <RoomCard key={room.id} room={room} onOpen={() => setSelected(room)} />
-            ))}
-          </div>
-        )}
-      </section>
 
       {/* Sign-in strip for guests */}
       {!user && !linked ? (

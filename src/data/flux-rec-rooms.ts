@@ -31,6 +31,12 @@ export interface FluxRecRoom {
   visits: number;
   cheers: number;
   favorites: number;
+  /** Game account that created the room, when the backend sends it. */
+  creatorAccountId: number | null;
+  creatorName: string | null;
+  creatorAvatarUrl: string | null;
+  /** Private (Accessibility 0) — only ever true on the owner's own list. */
+  isPrivate: boolean;
 }
 
 export interface FluxRecPhoto {
@@ -50,24 +56,135 @@ const IMG_API = "https://img.ripo-ripoteam.workers.dev";
 function toRoom(r: Record<string, unknown>): FluxRecRoom {
   const roomId = Number(r.RoomId ?? r.roomId ?? r.id ?? 0);
   const imageName = String(r.ImageName ?? r.imageName ?? "");
+  const directImage = typeof r.imageUrl === "string" && r.imageUrl ? r.imageUrl : null;
   const rawTags = (r.Tags ?? r.tags ?? []) as Array<{ Tag?: string } | string>;
   const tags = rawTags
     .map((t) => (typeof t === "string" ? t : t.Tag ?? ""))
     .filter((t) => t && t.toLowerCase() !== "rro");
   const stats = (r.Stats ?? r.stats ?? {}) as Record<string, unknown>;
+  const creatorId = Number(r.CreatorAccountId ?? r.creatorAccountId ?? 0);
+  const accessibility = Number(r.Accessibility ?? r.accessibility ?? NaN);
   return {
     id: String(roomId || r.id || Math.random().toString(36).slice(2)),
     roomId,
     name: String(r.Name ?? r.name ?? "Untitled room"),
     description: String(r.Description ?? r.description ?? ""),
-    imageUrl: imageName ? `${IMG_API}/${imageName}` : null,
+    imageUrl: directImage ?? (imageName ? `${IMG_API}/${imageName}` : null),
     maxPlayers: Number(r.MaxPlayers ?? r.maxPlayers ?? 0),
     isRRO: Boolean(r.IsRRO ?? r.isRRO ?? false),
     tags,
-    visits: Number(stats.VisitCount ?? stats.visitCount ?? 0),
-    cheers: Number(stats.CheerCount ?? stats.cheerCount ?? 0),
-    favorites: Number(stats.FavoriteCount ?? stats.favoriteCount ?? 0),
+    // Two wire shapes: the rooms worker nests counters under Stats, the
+    // accounts worker's /fluxsocial/rooms sends them flat. Reading only the
+    // nested shape made every "Your rooms" card show 0 visits / 0 cheers.
+    visits: Number(stats.VisitCount ?? stats.visitCount ?? r.visits ?? r.Visits ?? 0),
+    cheers: Number(stats.CheerCount ?? stats.cheerCount ?? r.cheers ?? r.Cheers ?? 0),
+    favorites: Number(stats.FavoriteCount ?? stats.favoriteCount ?? r.favorites ?? r.Favorites ?? 0),
+    creatorAccountId: creatorId > 0 ? creatorId : null,
+    creatorName:
+      typeof r.creatorName === "string" && r.creatorName ? r.creatorName : null,
+    creatorAvatarUrl:
+      typeof r.creatorAvatarUrl === "string" && r.creatorAvatarUrl
+        ? r.creatorAvatarUrl
+        : null,
+    // RoomAccessibility: Private=0, Public=1, Unlisted=2.
+    isPrivate: r.isPrivate === true || accessibility === 0,
   };
+}
+
+interface CreatorCard {
+  name: string;
+  avatarUrl: string | null;
+}
+
+/** Creator cards are stable for a page session; never refetch on focus. */
+const creatorCache = new Map<number, CreatorCard | null>();
+
+/**
+ * Label rooms with their creator's name/avatar. One batched accounts call
+ * for every distinct creator in the list; if that endpoint is not deployed
+ * yet, fall back to the public profile aggregate per creator (heavier, but
+ * only for the handful of distinct creators a room list carries). Creators
+ * with no account row (seeded templates) stay unlabelled rather than
+ * getting an invented name.
+ */
+async function enrichCreators(rooms: FluxRecRoom[]): Promise<FluxRecRoom[]> {
+  const wanted = [
+    ...new Set(
+      rooms
+        .map((r) => r.creatorAccountId)
+        .filter((id): id is number => id !== null && !creatorCache.has(id))
+    ),
+  ];
+  if (wanted.length > 0) {
+    const base = getFluxRecApiBase();
+    let resolved = false;
+    if (base) {
+      try {
+        const res = await fetch(
+          `${base}/fluxsocial/creators/public?ids=${wanted.join(",")}`
+        );
+        if (res.ok) {
+          const data = (await res.json()) as {
+            creators?: Array<{
+              accountId?: number;
+              username?: string;
+              displayName?: string;
+              profileImage?: string;
+            }>;
+          };
+          const found = new Set<number>();
+          for (const c of data.creators ?? []) {
+            if (typeof c.accountId !== "number") continue;
+            found.add(c.accountId);
+            creatorCache.set(c.accountId, {
+              name: c.displayName || c.username || `Player ${c.accountId}`,
+              avatarUrl: c.profileImage ? `${IMG_API}/${c.profileImage}` : null,
+            });
+          }
+          for (const id of wanted) {
+            if (!found.has(id)) creatorCache.set(id, null);
+          }
+          resolved = true;
+        }
+      } catch {
+        /* fall through to per-creator profiles */
+      }
+      if (!resolved) {
+        await Promise.all(
+          wanted.map(async (id) => {
+            try {
+              const res = await fetch(`${base}/fluxsocial/profile/public/${id}`);
+              if (!res.ok) return;
+              const data = (await res.json()) as {
+                account?: {
+                  username?: string;
+                  displayName?: string;
+                  profileImage?: string;
+                };
+              };
+              const a = data.account;
+              if (a) {
+                creatorCache.set(id, {
+                  name: a.displayName || a.username || `Player ${id}`,
+                  avatarUrl: a.profileImage ? `${IMG_API}/${a.profileImage}` : null,
+                });
+              }
+            } catch {
+              /* unlabelled is better than blocking the room list */
+            }
+          })
+        );
+      }
+    }
+  }
+  return rooms.map((room) => {
+    const card =
+      room.creatorAccountId !== null
+        ? creatorCache.get(room.creatorAccountId)
+        : undefined;
+    if (!card) return room;
+    return { ...room, creatorName: card.name, creatorAvatarUrl: card.avatarUrl };
+  });
 }
 
 /** Public Flux Rec rooms — live from the game backend. */
@@ -75,12 +192,16 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
   try {
-    const res = await fetch(`${ROOMS_API}/rooms/hot?view=web`, { signal: ctrl.signal });
+    // take=100 explicitly: the public list must be ALL public rooms, not
+    // whatever page size the feed defaults to.
+    const res = await fetch(`${ROOMS_API}/rooms/hot?view=web&take=100`, {
+      signal: ctrl.signal,
+    });
     if (!res.ok) return null;
     const data: unknown = await res.json();
     const list = Array.isArray(data) ? data : isRecord(data) ? data.Results : null;
     if (!Array.isArray(list)) return null;
-    return list.filter(isRoomCard).map(toRoom);
+    return enrichCreators(list.filter(isRoomCard).map(toRoom));
   } catch {
     return null;
   } finally {
@@ -144,7 +265,9 @@ function pickList(data: unknown, keys: string[]): Array<Record<string, unknown>>
 /** The linked game account's own rooms. */
 export async function fetchLinkedRooms(token: string): Promise<FluxRecRoom[]> {
   const data = await authedGet<unknown>("/fluxsocial/rooms", token);
-  return pickList(data, ["rooms", "Rooms", "results", "Results"]).map(toRoom);
+  return enrichCreators(
+    pickList(data, ["rooms", "Rooms", "results", "Results"]).map(toRoom)
+  );
 }
 
 function toPhotos(data: unknown): FluxRecPhoto[] {
@@ -351,4 +474,44 @@ export async function purchaseShopItem(
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+export interface FluxRecStats { playersOnline: number; accounts: number; }
+
+/** Live players-online + total accounts from the accounts worker. Null when unavailable. */
+export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
+  const base = getFluxRecApiBase();
+  if (!base) return null;
+  try {
+    const res = await fetch(`${base}/fluxsocial/stats`);
+    if (!res.ok) return null;
+    const d = (await res.json()) as Record<string, unknown>;
+    const playersOnline = Number(d.playersOnline ?? d.online ?? NaN);
+    const accounts = Number(d.accounts ?? d.totalAccounts ?? NaN);
+    if (!Number.isFinite(playersOnline) && !Number.isFinite(accounts)) return null;
+    return {
+      playersOnline: Number.isFinite(playersOnline) ? playersOnline : 0,
+      accounts: Number.isFinite(accounts) ? accounts : 0,
+    };
+  } catch { return null; }
+}
+
+export interface PublicGameStats { level: number; xp: number; friendCount: number; roomCount: number; }
+
+/** Level/XP + friend/room counts from the public profile aggregate. */
+export async function fetchPublicGameStats(accountId: number): Promise<PublicGameStats | null> {
+  const base = getFluxRecApiBase();
+  if (!base) return null;
+  try {
+    const res = await fetch(`${base}/fluxsocial/profile/public/${accountId}`);
+    if (!res.ok) return null;
+    const d = (await res.json()) as Record<string, unknown>;
+    if (typeof d.level !== "number") return null;
+    return {
+      level: d.level,
+      xp: typeof d.xp === "number" ? d.xp : 0,
+      friendCount: typeof d.friendCount === "number" ? d.friendCount : 0,
+      roomCount: typeof d.roomCount === "number" ? d.roomCount : Array.isArray(d.rooms) ? d.rooms.length : 0,
+    };
+  } catch { return null; }
 }

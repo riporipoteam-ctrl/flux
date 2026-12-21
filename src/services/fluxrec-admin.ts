@@ -51,6 +51,9 @@ export interface NewGameAccount {
   createdAt: string | null;
   lastLoginTime: string | null;
   online: boolean;
+  level: number;
+  xp: number;
+  websiteLinked: boolean;
   source: "website" | "game";
   isDeveloper: boolean;
   isModerator: boolean;
@@ -286,8 +289,9 @@ export interface PlayerDetail {
     accountId: number; username: string; displayName: string; profileImage: string;
     bannerImage: string; bio: string | null; createdAt: string | null;
     lastLoginTime: string | null; online: boolean; everPlayed: boolean;
+    websiteLinked: boolean;
     source: "website" | "game"; isDeveloper: boolean; isModerator: boolean;
-    hasPlus: boolean; level: number | null;
+    hasPlus: boolean; level: number; xp: number;
     currentRoom: { roomId: number; name: string; imageName: string | null } | null;
   };
   rooms: Array<{ roomId: number | null; name: string; imageName: string | null; description: string | null; visits: number; accessibility: number | null }>;

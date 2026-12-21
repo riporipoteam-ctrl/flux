@@ -24,7 +24,7 @@ import {
 // those (it pointed at the iOS IPA, so the Windows button downloaded an
 // .ipa). Always pick the newest Windows launcher release explicitly.
 const RELEASES_API =
-  "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30";
+  "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=100";
 // Fallback if the GitHub API is unreachable / rate-limited: a known-good
 // Windows launcher installer, never another platform's file.
 const FALLBACK_DOWNLOAD = WINDOWS_DOWNLOAD;
@@ -35,13 +35,17 @@ type ReleaseInfo = { version: string; url: string; sizeMb: string | null };
 
 function useLatestRelease(): ReleaseInfo {
   const [info, setInfo] = useState<ReleaseInfo>({
-    version: "v1.1.27",
+    version: "",
     url: FALLBACK_DOWNLOAD,
     sizeMb: null,
   });
 
   useEffect(() => {
     let cancelled = false;
+    try {
+      const cached = sessionStorage.getItem("flux-launcher-release");
+      if (cached) setInfo(JSON.parse(cached) as ReleaseInfo);
+    } catch { /* ignore */ }
     fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((releases) => {
@@ -55,11 +59,13 @@ function useLatestRelease(): ReleaseInfo {
             Array.isArray(rel?.assets) ? rel.assets : [];
           const exe = assets.find((a) => /^FluxRec-Setup\.exe$/i.test(a.name));
           if (!exe || !/\.exe($|\?)/i.test(exe.browser_download_url)) continue;
-          setInfo({
+          const next = {
             version: tag.replace(/^.*?-v/, "v") || tag,
             url: exe.browser_download_url,
             sizeMb: exe.size ? `${(exe.size / 1024 / 1024).toFixed(1)} MB` : null,
-          });
+          };
+          setInfo(next);
+          try { sessionStorage.setItem("flux-launcher-release", JSON.stringify(next)); } catch { /* ignore */ }
           return;
         }
       })

@@ -22,6 +22,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { getUserByUsername } from "@/services/users";
 import {
   fetchGameTokens,
+  fetchPublicGameStats,
+  type PublicGameStats,
   fetchLinkedPhotos,
   fetchPublicPhotos,
   postPhotoToFeed,
@@ -95,6 +97,7 @@ export default function ProfilePage(
   const [listUsers, setListUsers] = useState<UserProfile[]>([]);
   const [bannerView, setBannerView] = useState(false);
   const [gameTokens, setGameTokens] = useState<number | null>(null);
+  const [gameStats, setGameStats] = useState<PublicGameStats | null>(null);
 
   useEffect(() => {
     const accountId = profile?.fluxRecAccountId;
@@ -105,6 +108,9 @@ export default function ProfilePage(
     let cancelled = false;
     void fetchGameTokens(accountId).then((tokens) => {
       if (!cancelled) setGameTokens(tokens);
+    });
+    void fetchPublicGameStats(accountId).then((st) => {
+      if (!cancelled) setGameStats(st);
     });
     return () => {
       cancelled = true;
@@ -435,6 +441,13 @@ export default function ProfilePage(
             <span>
               <b>{formatCount(gameTokens)}</b> <span className="lbl">Flux Rec tokens</span>
             </span>
+          ) : null}
+          {gameStats ? (
+            <>
+              <span><b>Level {gameStats.level}</b> <span className="lbl">Flux Rec</span></span>
+              <span><b>{formatCount(gameStats.roomCount)}</b> <span className="lbl">Rooms</span></span>
+              <span><b>{formatCount(gameStats.friendCount)}</b> <span className="lbl">Friends</span></span>
+            </>
           ) : null}
         </div>
 
