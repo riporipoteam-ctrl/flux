@@ -4,6 +4,7 @@ import { AuthProvider } from "@/contexts/auth-context";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { MobileBoot } from "@/components/providers/mobile-boot";
 import { RouteMotion } from "@/components/providers/route-motion";
+import { DownloadPopup } from "@/components/landing/download-popup";
 import "./globals.css";
 import "@/styles/editor-surfaces.css";
 import "@/styles/flux-engine.css";
@@ -115,6 +116,7 @@ export default function RootLayout({
           <AuthProvider>
             <MobileBoot />
             <RouteMotion>{children}</RouteMotion>
+            <DownloadPopup />
             <Toaster
               position="top-center"
               richColors
