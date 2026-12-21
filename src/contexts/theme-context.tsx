@@ -22,8 +22,8 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-// v2 resets the old release that forced every existing browser into dark mode.
-export const THEME_KEY = "flux-theme-v2";
+// v3: light by default, automatic follows device. Old key forced dark, so it is ignored.
+export const THEME_KEY = "flux-theme-v3";
 export const ACCENT_KEY = "flux-accent-v1";
 
 export const THEMES: ThemeMode[] = ["light", "dim", "dark", "system"];
@@ -45,7 +45,7 @@ function isAccent(value: unknown): value is AccentColor {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("light");
+  const [theme, setThemeState] = useState<ThemeMode>("system");
   const [accent, setAccentState] = useState<AccentColor>("blue");
   const [resolved, setResolved] = useState<"light" | "dim" | "dark">("light");
   const [mounted, setMounted] = useState(false);
@@ -53,7 +53,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMounted(true);
     const storedTheme = localStorage.getItem(THEME_KEY);
-    if (isTheme(storedTheme)) setThemeState(storedTheme);
+    setThemeState(isTheme(storedTheme) ? storedTheme : "system");
     const storedAccent = localStorage.getItem(ACCENT_KEY);
     if (isAccent(storedAccent)) setAccentState(storedAccent);
   }, []);

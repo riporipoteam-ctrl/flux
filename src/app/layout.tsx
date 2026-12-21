@@ -107,7 +107,7 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://rooms.ripo-ripoteam.workers.dev" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("flux-theme-v2");var a=localStorage.getItem("flux-accent-v1");var r=document.documentElement;if(!t){t="dark";try{localStorage.setItem("flux-theme-v2","dark")}catch(e){}}if(t==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="light"||t==="dim"||t==="dark"){r.classList.remove("light","dim","dark");r.classList.add(t);r.style.colorScheme=t==="light"?"light":"dark"}if(a){r.dataset.accent=a}}catch(e){}})()`,
+            __html: `(function(){try{var t=localStorage.getItem("flux-theme-v3");var a=localStorage.getItem("flux-accent-v1");var r=document.documentElement;if(!t){t="system"}if(t==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="light"||t==="dim"||t==="dark"){r.classList.remove("light","dim","dark");r.classList.add(t);r.style.colorScheme=t==="light"?"light":"dark"}if(a){r.dataset.accent=a}}catch(e){}})()`,
           }}
         />
       </head>

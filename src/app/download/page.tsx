@@ -1,8 +1,8 @@
 "use client";
 
-/* Download page ONLY — Rockstar VI-style layout in Flux colours.
-   Locked until launch 20.12.2026, live countdown, 10-minute radio
-   preview (3 stations) with draggable popup player.
+/* Download page ONLY — Windows download first, other platforms below,
+   10-minute radio preview (3 stations) with draggable popup player.
+   Light by default, automatic dark follows the device (html.dark).
    Styles: src/styles/flux-download-rockstar.css (.flux-dl-* only,
    posts/social pages are not restyled by this page).
    Audio: same-origin /radio-preview/*.mp3 (built by
@@ -12,10 +12,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, ITCH_DOWNLOAD, LAUNCH_UNLOCK_AT, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
+import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, ITCH_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
 import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART, FLUX_REC_LOGO } from "./radio-art";
+import { useTheme } from "@/contexts/theme-context";
 
-const UNLOCK_AT = LAUNCH_UNLOCK_AT;
 const PREVIEW_SECONDS = 10 * 60;
 const FADE_SECONDS = 8; /* volume fades to silence over the last 8s */
 const FADE_IN_SECONDS = 0.8;
@@ -37,42 +37,13 @@ const previewUrl = (file: string) => `/radio-preview/${file}`;
 const releaseUrl = (file: string) =>
   `https://github.com/riporipoteam-ctrl/rrflux/releases/download/radio-update50/${file}`;
 
-function useNow() {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    tick();
-    const t = setInterval(tick, 1000);
-    /* Exact unlock flip even if the 1s interval was throttled in a
-       background tab, plus instant re-check when the tab returns. */
-    const untilUnlock = UNLOCK_AT - Date.now();
-    const unlockTimer = untilUnlock > 0 ? setTimeout(tick, untilUnlock + 50) : null;
-    const onVisible = () => { if (!document.hidden) tick(); };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", tick);
-    window.addEventListener("pageshow", tick);
-    return () => {
-      clearInterval(t);
-      if (unlockTimer) clearTimeout(unlockTimer);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", tick);
-      window.removeEventListener("pageshow", tick);
-    };
-  }, []);
-  return now;
-}
 const pad = (n: number) => String(Math.max(0, n)).padStart(2, "0");
 const fmt = (v: number) => `${Math.floor(v / 60)}:${pad(Math.floor(v % 60))}`;
 
 export default function Page() {
   const [windowsHref, setWindowsHref] = useState(WINDOWS_DOWNLOAD);
-  const now = useNow();
-  const locked = now === null ? true : now < UNLOCK_AT;
-  const left = now === null ? 0 : Math.max(0, Math.floor((UNLOCK_AT - now) / 1000));
-  const days = Math.floor(left / 86400);
-  const hh = Math.floor((left % 86400) / 3600);
-  const mm = Math.floor((left % 3600) / 60);
-  const ss = left % 60;
+  const [windowsMeta, setWindowsMeta] = useState("");
+  const { theme, setTheme } = useTheme();
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const triedFallbackRef = useRef(false);
@@ -90,12 +61,12 @@ export default function Page() {
 
   useEffect(() => {
     let c = false;
-    resolveLatestWindowsDownload().then((r) => { if (!c) setWindowsHref(r.url); });
+    resolveLatestWindowsDownload().then((r) => { if (!c) { setWindowsHref(r.url); setWindowsMeta([r.version, r.sizeMb].filter(Boolean).join(" · ")); } });
     return () => { c = true; };
   }, []);
 
   /* One persistent Audio object, created once — never re-created by the
-     per-second countdown re-render. */
+     re-render. */
   useEffect(() => {
     const audio = new Audio();
     audio.preload = "auto";
@@ -197,48 +168,65 @@ export default function Page() {
   };
 
   return (
-    <main className={`flux-dl${locked ? "" : " is-open"}`}>
-      <div className="flux-dl-strip">{locked ? "FLUX REC · COMING 20.12.2026" : "FLUX REC · OUT NOW"}</div>
+    <main className="flux-dl is-open">
+      <div className="flux-dl-strip">FLUX REC · OUT NOW · FREE</div>
       <div className="flux-dl-wrap">
         <div className="flux-dl-top">
           <Link className="flux-dl-brand" href="/" aria-label="Flux home"><img src={FLUX_REC_LOGO} alt="Flux Rec" /></Link>
-          <Link className="flux-dl-home" href="/">Flux home</Link>
+          <div className="flux-dl-top-actions">
+            <div className="flux-dl-theme" role="group" aria-label="Theme">
+              {(["system", "light", "dark"] as const).map((m) => (
+                <button key={m} type="button" aria-pressed={theme === m} className={theme === m ? "is-on" : ""} onClick={() => setTheme(m)}>
+                  {m === "system" ? "Auto" : m === "light" ? "Light" : "Dark"}
+                </button>
+              ))}
+            </div>
+            <Link className="flux-dl-home" href="/">Flux home</Link>
+          </div>
         </div>
 
-        <section className="flux-dl-hero" aria-label="Flux Rec launch">
+        <section className="flux-dl-hero" aria-label="Download Flux Rec for Windows">
+          <div className="flux-dl-hero-copy">
+            <p className="flux-dl-kicker">Out now · Free</p>
+            <h1>Download Flux Rec</h1>
+            <p className="flux-dl-hero-sub">The public Rec Room revival. Install once — the launcher keeps the game updated automatically.</p>
+            <div className="flux-dl-hero-actions">
+              <a className="flux-dl-hero-btn is-windows" href={windowsHref}>⬇ Download for Windows</a>
+              <a className="flux-dl-hero-btn is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
+              <a className="flux-dl-hero-btn is-discord" href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer">Join our Discord</a>
+            </div>
+            <p className="flux-dl-hero-meta">Windows launcher (.exe){windowsMeta ? ` · ${windowsMeta}` : ""} · Recommended</p>
+          </div>
           <div className="flux-dl-collage" aria-hidden="true">
             <img src={FLUX_FM_ART} alt="" />
             <img src={NEON_FM_ART} alt="" />
             <img src={LOBBY_CLASSICS_ART} alt="" />
             <div className="flux-dl-collage-logo"><img src={FLUX_REC_LOGO} alt="Flux Rec" /></div>
           </div>
-          <div className="flux-dl-hero-row">
-            <div>
-              <strong>{locked ? "COMING 20.12.2026" : "OUT NOW"}</strong>
-              <span>WELCOME TO FLUX</span>
-            </div>
-            <a className="flux-dl-hero-btn" href="#platforms">{locked ? "Downloads locked" : "Download"}</a>
-            <a className="flux-dl-hero-btn" href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer" style={{background:"#5865F2",color:"#fff"}}>Join our Discord</a>
-            {locked ? (
-              <span className="flux-dl-hero-btn is-itch is-locked" aria-disabled="true">itch.io · Opens 20 Dec</span>
-            ) : (
-              <a className="flux-dl-hero-btn is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
-            )}
-            <div className="flux-dl-hero-platforms">WINDOWS<br />iOS · QUEST</div>
-          </div>
         </section>
 
-        <section className="flux-dl-count" aria-label="Launch countdown">
-          <div>
-            <strong>{locked ? "Downloads unlock in" : "Downloads are open"}</strong>
-            <span>{locked ? "20.12.2026" : "20.12.2026 · OUT NOW"}</span>
-          </div>
-          <div className="flux-dl-clock" role="timer" aria-live="off">
-            <span><b>{pad(days)}</b><small>days</small></span>
-            <span><b>{pad(hh)}</b><small>hrs</small></span>
-            <span><b>{pad(mm)}</b><small>min</small></span>
-            <span><b>{pad(ss)}</b><small>sec</small></span>
-          </div>
+        <h2 className="flux-dl-section-title" id="platforms">Other downloads</h2>
+        <p className="flux-dl-sub">Windows above is the supported route. iOS and Quest are beta.</p>
+        <div className="flux-dl-grid">
+          {PLATFORM_DOWNLOADS.filter((p) => p.id !== "windows").map((p) => (
+            <section key={p.id} aria-label={`Download Flux Rec for ${p.label}`} className="flux-dl-card">
+              <div className="flux-dl-icon" aria-hidden="true">{p.label[0]}</div>
+              <h3>{p.label}</h3>
+              <p className="flux-dl-detail">{p.detail}</p>
+              <span className="flux-dl-badge">{BADGES[p.id]}</span>
+              <p className="flux-dl-note">{NOTES[p.id]}</p>
+              <a className="flux-dl-btn" href={p.href}>Download for {p.label}</a>
+            </section>
+          ))}
+        </div>
+
+        <section className="flux-dl-warn" aria-label="Windows SmartScreen help">
+          <h3>Windows SmartScreen?</h3>
+          <p>
+            The launcher is unsigned, so Windows may warn. Only continue if
+            you downloaded it from flux.sitey.my — choose More info, then Run
+            anyway. Never disable Windows Security.
+          </p>
         </section>
 
         <section className="flux-dl-radio" aria-label="Flux Rec radio preview">
@@ -246,7 +234,7 @@ export default function Page() {
             <div>
               <p className="flux-dl-kicker">Music</p>
               <h2>Flux Radio</h2>
-              <p>10-minute preview before launch — one shared clock across all stations, fading out at the end. Drag the player anywhere.</p>
+              <p>10-minute preview — one shared clock across all stations, fading out at the end. Drag the player anywhere.</p>
             </div>
             <div className="flux-dl-preview-time" role="timer">
               {previewDone ? "Preview ended" : `${fmt(previewLeft)} preview left`}
@@ -272,43 +260,6 @@ export default function Page() {
               )}
             </article>
           ))}
-        </section>
-
-        <h2 className="flux-dl-section-title" id="platforms">Download Flux Rec</h2>
-        <p className="flux-dl-sub">
-          {locked
-            ? "Downloads are locked until launch — 20 December 2026. Windows is the supported route; iOS and Quest are beta."
-            : "Downloads are open. Pick your platform. Windows is the supported launch route; iOS and Quest are beta."}
-        </p>
-        <div className="flux-dl-grid">
-          {PLATFORM_DOWNLOADS.map((p) => (
-            <section key={p.id} aria-label={`Download Flux Rec for ${p.label}`} className={`flux-dl-card${p.id === "windows" ? " is-main" : ""}`}>
-              <div className="flux-dl-icon" aria-hidden="true">{p.label[0]}</div>
-              <h3>{p.label}</h3>
-              <p className="flux-dl-detail">{p.detail}</p>
-              <span className="flux-dl-badge">{locked ? "LOCKED" : BADGES[p.id]}</span>
-              <p className="flux-dl-note">{NOTES[p.id]}</p>
-              {locked ? (
-                <span className="flux-dl-btn is-locked" aria-disabled="true">🔒 Opens 20 Dec</span>
-              ) : (
-                <a className="flux-dl-btn" href={p.id === "windows" ? windowsHref : p.href}>Download for {p.label}</a>
-              )}
-              {p.id === "windows" && (locked ? (
-                <span className="flux-dl-btn is-itch is-locked" aria-disabled="true">🔒 itch.io · Opens 20 Dec</span>
-              ) : (
-                <a className="flux-dl-btn is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">Also on itch.io</a>
-              ))}
-            </section>
-          ))}
-        </div>
-
-        <section className="flux-dl-warn" aria-label="Windows SmartScreen help">
-          <h3>Windows SmartScreen?</h3>
-          <p>
-            The launcher is unsigned, so Windows may warn. Only continue if
-            you downloaded it from flux.sitey.my — choose More info, then Run
-            anyway. Never disable Windows Security.
-          </p>
         </section>
 
         {playerOpen && (
@@ -338,7 +289,7 @@ export default function Page() {
               <div className="flux-dl-player-fade">Preview fading out…</div>
             )}
             {previewDone && (
-              <div className="flux-dl-player-fade">Preview ended — full stations at launch.</div>
+              <div className="flux-dl-player-fade">Preview ended — full stations in game.</div>
             )}
           </div>
         )}

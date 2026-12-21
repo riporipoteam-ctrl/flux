@@ -183,3 +183,34 @@
 .flux-dl.is-open .flux-dl-hero-btn:not(.is-itch):not(.is-locked){animation:fluxDlOpenPulse 2.2s ease-out 3}
 .flux-dl.is-open .flux-dl-card.is-main{box-shadow:0 24px 70px rgba(29,155,240,.42)}
 @media (max-width:720px){.flux-dl-hero-btn{padding:14px 26px}.flux-dl-clock{width:100%;justify-content:space-between}.flux-dl-clock>span{flex:1;min-width:0}}
+
+/* v2 2026-12-21: Windows first, no countdown, light default + auto dark.
+   Light is the base; html.dark/.dim (theme context, system = device
+   prefers-color-scheme) switches variables. */
+.flux-dl{--blue:#1288d8;--panel:#ffffff;--line:rgba(18,90,160,.16);--text:#0b1c30;--muted:#4d6a88;background:radial-gradient(1100px 520px at 50% -120px,rgba(53,195,255,.28),transparent 65%),linear-gradient(180deg,#eaf5ff,#f7fbff 420px);color:var(--text)}
+html.dark .flux-dl,html.dim .flux-dl{--blue:#35c3ff;--panel:#0a1428;--line:rgba(120,180,255,.18);--text:#f2f7ff;--muted:#9db4d4;background:radial-gradient(1100px 520px at 50% -120px,rgba(29,155,240,.34),transparent 65%),linear-gradient(180deg,#071224,#050b18 420px)}
+.flux-dl-top-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.flux-dl-theme{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--panel)}
+.flux-dl-theme button{border:0;background:transparent;color:var(--muted);font-weight:800;padding:7px 13px;border-radius:999px;cursor:pointer;font-size:13px}
+.flux-dl-theme button.is-on{background:linear-gradient(180deg,#4cc3ff,#1288d8);color:#fff}
+.flux-dl-home{background:var(--panel)}
+.flux-dl-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:34px;align-items:center;animation:fluxDlUp .7s cubic-bezier(.2,.8,.2,1) both}
+.flux-dl-hero-copy h1{font-size:clamp(42px,6.4vw,76px);line-height:.98;margin:10px 0 14px;font-weight:950;letter-spacing:-.035em}
+.flux-dl-hero-sub{color:var(--muted);font-size:19px;line-height:1.55;margin:0 0 26px;max-width:540px}
+.flux-dl-hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.flux-dl-hero-btn.is-windows{font-size:19px;padding:18px 38px}
+.flux-dl-hero-btn.is-discord{background:#5865F2;color:#fff}
+.flux-dl-hero-meta{color:var(--muted);font-weight:700;margin:16px 0 0}
+.flux-dl-collage{border-color:rgba(18,90,160,.25);box-shadow:0 30px 70px rgba(11,60,110,.28)}
+html.dark .flux-dl-collage,html.dim .flux-dl-collage{border-color:#0a1a33;box-shadow:0 34px 90px rgba(0,0,0,.55)}
+.flux-dl-card,.flux-dl-warn{background:var(--panel);box-shadow:0 14px 40px rgba(11,60,110,.10)}
+html.dark .flux-dl-card,html.dim .flux-dl-card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));box-shadow:none}
+html.dark .flux-dl-warn,html.dim .flux-dl-warn{background:rgba(255,255,255,.03)}
+.flux-dl-detail{color:var(--blue)}
+.flux-dl-badge{color:var(--blue)}
+.flux-dl-preview-time{background:var(--panel)}
+.flux-dl-foot a{color:var(--blue)}
+.flux-dl-radio{margin-top:56px}
+.flux-dl-section-title{margin-top:44px}
+@media (max-width:860px){.flux-dl-hero{grid-template-columns:1fr;gap:24px}.flux-dl-hero-copy h1{font-size:clamp(40px,11vw,58px)}}
+@media (max-width:720px){.flux-dl-hero-actions{flex-direction:column;align-items:stretch}.flux-dl-hero-btn{text-align:center}.flux-dl-top{align-items:flex-start}.flux-dl-theme button{padding:6px 10px}}
