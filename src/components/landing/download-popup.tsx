@@ -77,8 +77,9 @@ export function DownloadPopup() {
         alignItems: "flex-end",
         justifyContent: "center",
         padding: "16px 16px calc(16px + env(safe-area-inset-bottom))",
-        background: "rgba(3, 12, 24, 0.55)",
-        backdropFilter: "blur(3px)",
+        background: "rgba(3, 12, 24, 0.14)",
+        backdropFilter: "blur(1px)",
+        WebkitBackdropFilter: "blur(1px)",
         animation: "fluxPopupFade .25s ease both",
       }}
     >
@@ -100,9 +101,12 @@ export function DownloadPopup() {
           textAlign: "center",
           color: "#eaf5ff",
           background:
-            "radial-gradient(420px 220px at 50% -60px, rgba(29,155,240,.45), transparent 65%), linear-gradient(165deg,#0d2c4f,#07182e 70%)",
-          border: "1px solid rgba(93,185,245,.55)",
-          boxShadow: "0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(29,155,240,.15)",
+            "radial-gradient(420px 220px at 50% -60px, rgba(29,155,240,.38), transparent 65%), linear-gradient(165deg,rgba(13,44,79,.62),rgba(7,24,46,.55) 70%)",
+          backdropFilter: "blur(16px) saturate(1.5)",
+          WebkitBackdropFilter: "blur(16px) saturate(1.5)",
+          border: "1px solid rgba(147,197,245,.65)",
+          boxShadow: "0 24px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(29,155,240,.15)",
+          textShadow: "0 1px 8px rgba(3,12,24,.45)",
           animation: "fluxPopupUp .35s cubic-bezier(.2,.9,.25,1.15) both",
         }}
       >
@@ -118,7 +122,7 @@ export function DownloadPopup() {
             height: 36,
             borderRadius: "50%",
             border: "1px solid rgba(147,197,245,.4)",
-            background: "rgba(10,30,54,.7)",
+            background: "rgba(10,30,54,.4)",
             color: "#cfeaff",
             fontSize: 17,
             lineHeight: 1,
