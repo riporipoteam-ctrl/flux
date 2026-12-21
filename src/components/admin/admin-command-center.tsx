@@ -69,6 +69,7 @@ import { VerifiedBadge } from "@/components/shared/verified-badge";
 import { cn, formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
 import FluxRecAdminPanel from "@/components/admin/fluxrec-admin-panel";
+import CloudPlayPanel from "@/components/admin/cloud-play-panel";
 import { getPlayerDetail, listGameReports, listNewGameAccounts, resolveGameReport, type GameReport, type NewGameAccount, type PlayerDetail } from "@/services/fluxrec-admin";
 import { gameAvatarUrl } from "@/services/fluxrec-pairing";
 
@@ -197,7 +198,7 @@ export default function AdminCommandCenter() {
           </section>
         ) : null}
 
-        {tab === "fluxrec" ? <FluxRecAdminPanel /> : null}
+        {tab === "fluxrec" ? (<><CloudPlayPanel /><FluxRecAdminPanel /></>) : null}
 
         {tab === "newaccounts" ? <NewAccountsPanel /> : null}
 

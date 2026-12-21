@@ -304,3 +304,20 @@ export interface PlayerDetail {
 
 export const getPlayerDetail = (accountId: number) =>
   adminCall<PlayerDetail>(`/api/admin/v1/players/detail?accountId=${accountId}`);
+
+// --- Play Flux Rec on cloud (owner-only remote session on Ripoyt's PC) ---
+export interface CloudPlayStatus {
+  status: "idle" | "starting" | "ready" | "ended" | "failed" | "expired";
+  sessionId?: string;
+  tunnelUrl?: string | null;
+  vncPassword?: string | null;
+  createdAt?: number;
+  expiresAt?: number;
+  reused?: boolean;
+}
+export const startCloudPlay = () =>
+  adminCall<CloudPlayStatus>("/api/admin/v1/cloud-play/start", {});
+export const getCloudPlayStatus = () =>
+  adminCall<CloudPlayStatus>("/api/admin/v1/cloud-play/status");
+export const stopCloudPlay = () =>
+  adminCall<{ status: string }>("/api/admin/v1/cloud-play/stop", {});
