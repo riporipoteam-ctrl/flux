@@ -105,10 +105,38 @@ function mapUser(id: string, data: DocumentData): UserProfile {
   };
 }
 
+
+const gameIdentityCache = new Map<number, Promise<{username:string;displayName:string;profileImage?:string|null}|null>>();
+function fetchGameIdentity(accountId:number){
+  let hit=gameIdentityCache.get(accountId);
+  if(!hit){ hit=fetch(`https://accounts.ripo-ripoteam.workers.dev/account/${accountId}`,{signal:AbortSignal.timeout(5000)})
+    .then(async r=>r.ok?await r.json():null).catch(()=>null); gameIdentityCache.set(accountId,hit); }
+  return hit;
+}
+export function gameAccountIdFromEmail(email?:string|null):number|null{
+  const m=/^fluxrec-(\d+)@flux\.sitey\.my$/i.exec(email||""); return m?Number(m[1]):null;
+}
+function identityLooksBroken(p:UserProfile):boolean{
+  const id=gameAccountIdFromEmail(p.email); if(!id) return false;
+  return !String(p.username||"").trim() || p.displayName===`fluxrec-${id}` || !p.avatarUrl || p.avatarUrl.startsWith("/avatars/");
+}
+/** Game account is identity source of truth: overlay real username/display/avatar
+ * whenever a game-linked profile doc still carries placeholder identity
+ * (empty username, "fluxrec-{id}" display, default preset avatar). This runs
+ * on every profile read — posts, header, profile — not just the Flux Rec page. */
+export async function healGameIdentity(profile:UserProfile):Promise<UserProfile>{
+  const id=gameAccountIdFromEmail(profile.email) ?? profile.fluxRecAccountId ?? null;
+  if(!id || !identityLooksBroken(profile)) return profile;
+  const acct=await fetchGameIdentity(id); if(!acct?.username) return profile;
+  return {...profile, username:acct.username, displayName:acct.displayName||acct.username,
+    avatarUrl: acct.profileImage?`https://img.ripo-ripoteam.workers.dev/${acct.profileImage.replace(/^\//,"")}`:profile.avatarUrl,
+    fluxRecAccountId:id, onboardingComplete:true};
+}
+
 export async function getUser(uid: string): Promise<UserProfile | null> {
   const snap = await getDoc(doc(db, "users", uid));
   if (!snap.exists()) return null;
-  return mapUser(snap.id, snap.data());
+  return healGameIdentity(mapUser(snap.id, snap.data()));
 }
 
 export async function getUserByUsername(username: string): Promise<UserProfile | null> {
@@ -187,17 +215,18 @@ export async function ensureUserDocument(
     // the UI fell back to "@flux" until the next logout/login. Recover the
     // real game username from the public accounts endpoint and repair.
     const gameMatch = /^fluxrec-(\d+)@flux\.sitey\.my$/i.exec(email || String(data.email || ""));
-    if (gameMatch && !hasUsername) {
+    if (gameMatch && (!hasUsername || data.displayName === `fluxrec-${gameMatch[1]}` || !data.avatarUrl || String(data.avatarUrl).startsWith("/avatars/"))) {
       try {
         const res = await fetch(
           `https://accounts.ripo-ripoteam.workers.dev/account/${gameMatch[1]}`,
           { signal: AbortSignal.timeout(5000) }
         );
         if (res.ok) {
-          const acct = (await res.json()) as { username?: string; displayName?: string };
+          const acct = (await res.json()) as { username?: string; displayName?: string; profileImage?: string | null };
           if (acct.username) {
             repair.username = acct.username;
             repair.displayName = acct.displayName || acct.username;
+            if (acct.profileImage) repair.avatarUrl = `https://img.ripo-ripoteam.workers.dev/${acct.profileImage.replace(/^\//, "")}`;
             repair.fluxRecAccountId = Number(gameMatch[1]);
             repair.onboardingComplete = true;
             try {

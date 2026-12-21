@@ -25,7 +25,7 @@ import {
   markOnboardingPending,
   markStickyOnboardingComplete,
 } from "@/lib/onboarding-state";
-import { ensureUserDocument, getUserByUsername, touchUserPresence } from "@/services/users";
+import { ensureUserDocument, getUserByUsername, healGameIdentity, touchUserPresence } from "@/services/users";
 import type { UserProfile } from "@/types";
 
 interface AuthContextValue {
@@ -116,7 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const existing = loadInflight.get(u.uid);
     if (existing) return existing;
     const promise = withTimeout(
-      ensureUserDocument(u.uid, u.email || "", u.displayName, u.photoURL),
+      ensureUserDocument(u.uid, u.email || "", u.displayName, u.photoURL).then(healGameIdentity),
       8_000,
       "Profile loading timed out"
     ).finally(() => loadInflight.delete(u.uid));
@@ -144,7 +144,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // below confirms/replaces it (and clears it if actually signed out).
     try {
       const snap = JSON.parse(localStorage.getItem(LAST_PROFILE_KEY) || "null") as UserProfile | null;
-      if (snap?.uid && snap.username) setProfile((cur) => cur ?? snap);
+      if (snap?.uid) {
+        // Overlay linked game identity instantly: a cached placeholder
+        // profile (fluxrec-{id} / @user / default avatar) must never paint
+        // on refresh. Stored game snapshot is the real account.
+        void import("@/services/fluxrec-pairing").then(({ readStoredFluxAccount, gameAvatarUrl }) => {
+          const linked = readStoredFluxAccount();
+          const healed = linked?.username ? { ...snap, username: linked.username,
+            displayName: linked.displayName || linked.username,
+            avatarUrl: gameAvatarUrl(linked.profileImage) || snap.avatarUrl,
+            fluxRecAccountId: linked.accountId, onboardingComplete: true } : snap;
+          if (healed.username) { setProfile((cur) => cur ?? healed); writeCachedProfile(healed); }
+        }).catch(() => { if (snap.username) setProfile((cur) => cur ?? snap); });
+      }
     } catch { /* ignore */ }
     if (!isFirebaseConfigured) {
       setLoading(false);
@@ -169,9 +181,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // One shared ensure via refreshFluxLink (it validates/re-issues
         // and publishes). Calling ensureFluxConnection first as well used
         // to burn a second /me on every refresh.
-        void import("@/hooks/use-flux-link")
-          .then(({ refreshFluxLink }) => refreshFluxLink())
-          .catch(() => undefined);
+        void (async () => {
+          try {
+            const [{ refreshFluxLink }, pairing] = await Promise.all([
+              import("@/hooks/use-flux-link"), import("@/services/fluxrec-pairing"),
+            ]);
+            refreshFluxLink();
+            const linked = await pairing.ensureFluxConnection();
+            if (!linked?.username) return;
+            const avatarUrl = pairing.gameAvatarUrl(linked.profileImage);
+            // Identity sync runs HERE on login/refresh, on every page —
+            // previously only the Flux Rec page synced avatar + refreshed
+            // profile, so home showed fluxrec-{id}/@user until visiting it.
+            setProfile((cur) => {
+              if (!cur || cur.uid !== u.uid) return cur;
+              const next = { ...cur, username: linked.username,
+                displayName: linked.displayName || linked.username,
+                avatarUrl: avatarUrl || cur.avatarUrl,
+                fluxRecAccountId: linked.accountId, onboardingComplete: true };
+              writeCachedProfile(next); return next;
+            });
+            const { doc, setDoc } = await import("firebase/firestore");
+            const { db } = await import("@/lib/firebase");
+            await setDoc(doc(db, "users", u.uid), {
+              username: linked.username,
+              displayName: linked.displayName || linked.username,
+              ...(avatarUrl ? { avatarUrl } : {}),
+              fluxRecAccountId: linked.accountId, onboardingComplete: true,
+            }, { merge: true }).catch(() => undefined);
+            await setDoc(doc(db, "usernames", linked.username.toLowerCase()),
+              { uid: u.uid }, { merge: true }).catch(() => undefined);
+          } catch { /* transient: cached identity already paints */ }
+        })();
       }
       if (!u) {
         try { localStorage.removeItem(LAST_PROFILE_KEY); } catch { /* ignore */ }
@@ -255,10 +296,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (auth.currentUser) {
           const cached = readCachedProfile(auth.currentUser.uid);
           if (cached) {
+            const { gameAvatarUrl } = await import("@/services/fluxrec-pairing");
             applyProfile({
               ...cached,
               username: result.account.username,
               displayName: result.account.displayName || cached.displayName,
+              avatarUrl: gameAvatarUrl(result.account.profileImage) || cached.avatarUrl,
+              fluxRecAccountId: result.account.accountId,
               onboardingComplete: true,
             });
           }
