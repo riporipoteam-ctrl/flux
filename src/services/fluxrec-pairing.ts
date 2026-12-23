@@ -14,6 +14,15 @@
  * session (unlink kills it instantly), so no cookies/CSRF dance needed.
  */
 
+import {
+  clearFluxFallbackState,
+  enqueueOutbox,
+  flushOutbox,
+  isBackendUnavailableStatus,
+  markBackendDegraded,
+  markBackendHealthy,
+} from "@/services/flux-fallback";
+
 export interface FluxSocialPrivacy {
   showProfile: boolean;
   showRooms: boolean;
@@ -75,12 +84,14 @@ export async function signUpFluxRecAccount(input: {
       body: JSON.stringify(input),
     });
   } catch {
+    markBackendDegraded();
     throw new FluxPairingError("network", "Couldn't reach the Flux Rec backend. Check your connection and try again.");
   }
   const body = (await res.json().catch(() => null)) as
     | (FluxSocialExchangeResult & { success?: boolean; error?: string })
     | null;
   if (!res.ok || !body?.token) {
+    if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
     throw new FluxPairingError(
       res.status === 429 ? "throttled" : "server",
       body?.error || "Signup failed. Try again in a bit.",
@@ -249,12 +260,17 @@ async function request<T>(
       signal: timeoutSignal(),
     });
   } catch {
+    markBackendDegraded();
     throw new FluxPairingError(
       "network",
       "Couldn't reach the Flux Rec backend. Check your connection and try again."
     );
   }
-  if (!res.ok) throw mapHttpError(res.status, opts.context);
+  if (!res.ok) {
+    if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
+    throw mapHttpError(res.status, opts.context);
+  }
+  markBackendHealthy();
   return (await res.json()) as T;
 }
 
@@ -467,11 +483,49 @@ export async function updateFluxSocialPrivacy(
   token: string,
   patch: Partial<FluxSocialPrivacy>
 ): Promise<FluxSocialPrivacy> {
-  return request<FluxSocialPrivacy>("/fluxsocial/privacy", {
-    method: "POST",
-    token,
-    body: patch,
-    context: "session",
+  try {
+    return await request<FluxSocialPrivacy>("/fluxsocial/privacy", {
+      method: "POST",
+      token,
+      body: patch,
+      context: "session",
+    });
+  } catch (error) {
+    const status = error instanceof FluxPairingError ? error.status : null;
+    const unavailable =
+      (error instanceof FluxPairingError && error.code === "network") ||
+      (status !== null && isBackendUnavailableStatus(status));
+    if (!unavailable) throw error;
+    // Idempotent toggle write: queue for replay to Cloudflare (source of
+    // truth) and reflect the chosen state locally. The degraded banner
+    // tells the user it will sync; /me corrects it if replay is rejected.
+    const current: FluxSocialPrivacy = readStoredFluxAccount()?.privacy ?? {
+      showProfile: true, showRooms: true, showPhotos: true, showInventions: true,
+    };
+    const merged = { ...current, ...patch };
+    enqueueOutbox({ key: "privacy", method: "POST", path: "/fluxsocial/privacy", body: merged });
+    const account = readStoredFluxAccount();
+    if (account) storeFluxAccount({ ...account, privacy: merged });
+    return merged;
+  }
+}
+
+/** Replay queued idempotent writes to Cloudflare with the current token. */
+export async function flushFluxOutbox(): Promise<void> {
+  const token = readStoredFluxToken();
+  const base = getFluxRecApiBase();
+  if (!token || !base) return;
+  await flushOutbox(async (entry) => {
+    const res = await fetch(`${base}${entry.path}`, {
+      method: entry.method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(entry.body),
+      signal: timeoutSignal(),
+    });
+    return res.status;
   });
 }
 
@@ -539,6 +593,8 @@ export function storeFluxAccount(account: FluxSocialLinkedAccount): void {
 export function clearStoredFluxAccount(): void {
   if (!storageAvailable()) return;
   try { window.localStorage.removeItem(FLUX_ACCOUNT_STORAGE_KEY); } catch { /* ignore */ }
+  // Cached game data + queued writes belong to the signed-out account.
+  clearFluxFallbackState();
 }
 
 /**
@@ -566,6 +622,7 @@ export function ensureFluxConnection(): Promise<FluxSocialLinkedAccount | null> 
       try {
         const me = await getFluxSocialMe(stored);
         storeFluxAccount(me);
+        void flushFluxOutbox(); // backend answered: replay any queued writes
         ensureCache = { token: stored, account: me, at: Date.now() };
         return me;
       } catch (error) {

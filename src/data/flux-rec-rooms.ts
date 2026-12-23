@@ -18,6 +18,26 @@
  */
 
 import { getFluxRecApiBase } from "@/services/fluxrec-pairing";
+import {
+  enqueueOutbox,
+  fetchCmoReadIfReplicated,
+  isBackendUnavailableStatus,
+  markBackendDegraded,
+  markBackendHealthy,
+  readReadCache,
+  tokenCacheTag,
+  writeReadCache,
+} from "@/services/flux-fallback";
+
+/**
+ * Cloudflare is the source of truth. When its Workers quota is exhausted
+ * (429/1027) or it 5xxs, these reads serve the last good response from the
+ * local cache (banner labels it as saved data) instead of empty lists that
+ * look like deleted rooms/photos. CMO only ever serves a read once its
+ * /health proves verified replication — see flux-fallback.ts.
+ */
+const PUBLIC_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+const AUTHED_CACHE_MS = 24 * 60 * 60 * 1000;
 
 export interface FluxRecRoom {
   id: string;
@@ -197,13 +217,20 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
     const res = await fetch(`${ROOMS_API}/rooms/hot?view=web&take=100`, {
       signal: ctrl.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
+      return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
+    }
     const data: unknown = await res.json();
     const list = Array.isArray(data) ? data : isRecord(data) ? data.Results : null;
-    if (!Array.isArray(list)) return null;
-    return enrichCreators(list.filter(isRoomCard).map(toRoom));
+    if (!Array.isArray(list)) return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
+    markBackendHealthy();
+    const rooms = await enrichCreators(list.filter(isRoomCard).map(toRoom));
+    writeReadCache("rooms:hot", rooms);
+    return rooms;
   } catch {
-    return null;
+    markBackendDegraded();
+    return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
   } finally {
     window.clearTimeout(timer);
   }
@@ -234,7 +261,8 @@ function isRoomCard(value: unknown): value is Record<string, unknown> {
 
 async function authedGet<T>(path: string, token: string): Promise<T | null> {
   const base = getFluxRecApiBase();
-  if (!base) return null;
+  const cacheKey = `authed:${tokenCacheTag(token)}:${path}`;
+  if (!base) return readReadCache<T>(cacheKey, AUTHED_CACHE_MS);
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
   try {
@@ -242,10 +270,19 @@ async function authedGet<T>(path: string, token: string): Promise<T | null> {
       headers: { Authorization: `Bearer ${token}` },
       signal: ctrl.signal,
     });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    if (!res.ok) {
+      // 401 is a real answer (dead session): never mask it with cache.
+      if (res.status === 401) return null;
+      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
+      return readReadCache<T>(cacheKey, AUTHED_CACHE_MS);
+    }
+    const data = (await res.json()) as T;
+    markBackendHealthy();
+    writeReadCache(cacheKey, data);
+    return data;
   } catch {
-    return null;
+    markBackendDegraded();
+    return readReadCache<T>(cacheKey, AUTHED_CACHE_MS);
   } finally {
     window.clearTimeout(timer);
   }
@@ -307,10 +344,16 @@ export async function fetchPublicPhotos(accountId: number): Promise<FluxRecPhoto
   if (!base) return [];
   try {
     const res = await fetch(`${base}/fluxsocial/photos/public/${accountId}`);
-    if (!res.ok) return [];
-    return toPhotos(await res.json());
+    if (!res.ok) {
+      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
+      return readReadCache<FluxRecPhoto[]>(`photos:public:${accountId}`, PUBLIC_CACHE_MS) ?? [];
+    }
+    const photos = toPhotos(await res.json());
+    writeReadCache(`photos:public:${accountId}`, photos);
+    return photos;
   } catch {
-    return [];
+    markBackendDegraded();
+    return readReadCache<FluxRecPhoto[]>(`photos:public:${accountId}`, PUBLIC_CACHE_MS) ?? [];
   }
 }
 
@@ -320,11 +363,16 @@ export async function fetchGameTokens(accountId: number): Promise<number | null>
   if (!base) return null;
   try {
     const res = await fetch(`${base}/fluxsocial/tokens/public/${accountId}`);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
+      return readReadCache<number>(`tokens:${accountId}`, 60 * 60 * 1000);
+    }
     const data = (await res.json()) as { tokens?: number };
+    if (typeof data.tokens === "number") writeReadCache(`tokens:${accountId}`, data.tokens);
     return typeof data.tokens === "number" ? data.tokens : null;
   } catch {
-    return null;
+    markBackendDegraded();
+    return readReadCache<number>(`tokens:${accountId}`, 60 * 60 * 1000);
   }
 }
 
@@ -354,8 +402,30 @@ export async function setPhotoVisibility(
         signal: ctrl.signal,
       }
     );
-    return res.ok;
+    if (res.ok) {
+      markBackendHealthy();
+      return true;
+    }
+    if (isBackendUnavailableStatus(res.status)) {
+      // Idempotent write: queue it for replay to Cloudflare (source of
+      // truth) instead of losing the user's visibility choice.
+      markBackendDegraded();
+      enqueueOutbox({
+        key: `photo-visibility:${photoId}`,
+        method: "PATCH",
+        path: `/fluxsocial/photos/${encodeURIComponent(photoId)}`,
+        body: { visibility },
+      });
+    }
+    return false;
   } catch {
+    markBackendDegraded();
+    enqueueOutbox({
+      key: `photo-visibility:${photoId}`,
+      method: "PATCH",
+      path: `/fluxsocial/photos/${encodeURIComponent(photoId)}`,
+      body: { visibility },
+    });
     return false;
   } finally {
     window.clearTimeout(timer);
@@ -484,16 +554,40 @@ export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
   if (!base) return null;
   try {
     const res = await fetch(`${base}/fluxsocial/stats`);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isBackendUnavailableStatus(res.status)) {
+        markBackendDegraded();
+        // CMO serves this only after verified replication (gate inside);
+        // until then this returns null and the cached stats show instead
+        // of CMO's empty-database zeros.
+        const cmo = await fetchCmoReadIfReplicated<Record<string, unknown>>("/fluxsocial/stats");
+        if (cmo) {
+          const online = Number(cmo.playersOnline ?? cmo.online ?? NaN);
+          const total = Number(cmo.accounts ?? cmo.totalAccounts ?? NaN);
+          if (Number.isFinite(online) || Number.isFinite(total)) {
+            return {
+              playersOnline: Number.isFinite(online) ? online : 0,
+              accounts: Number.isFinite(total) ? total : 0,
+            };
+          }
+        }
+      }
+      return readReadCache<FluxRecStats>("stats", PUBLIC_CACHE_MS);
+    }
     const d = (await res.json()) as Record<string, unknown>;
     const playersOnline = Number(d.playersOnline ?? d.online ?? NaN);
     const accounts = Number(d.accounts ?? d.totalAccounts ?? NaN);
     if (!Number.isFinite(playersOnline) && !Number.isFinite(accounts)) return null;
-    return {
+    const stats = {
       playersOnline: Number.isFinite(playersOnline) ? playersOnline : 0,
       accounts: Number.isFinite(accounts) ? accounts : 0,
     };
-  } catch { return null; }
+    writeReadCache("stats", stats);
+    return stats;
+  } catch {
+    markBackendDegraded();
+    return readReadCache<FluxRecStats>("stats", PUBLIC_CACHE_MS);
+  }
 }
 
 export interface PublicGameStats { level: number; xp: number; friendCount: number; roomCount: number; }
@@ -504,14 +598,22 @@ export async function fetchPublicGameStats(accountId: number): Promise<PublicGam
   if (!base) return null;
   try {
     const res = await fetch(`${base}/fluxsocial/profile/public/${accountId}`);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
+      return readReadCache<PublicGameStats>(`gamestats:${accountId}`, PUBLIC_CACHE_MS);
+    }
     const d = (await res.json()) as Record<string, unknown>;
     if (typeof d.level !== "number") return null;
-    return {
+    const stats = {
       level: d.level,
       xp: typeof d.xp === "number" ? d.xp : 0,
       friendCount: typeof d.friendCount === "number" ? d.friendCount : 0,
       roomCount: typeof d.roomCount === "number" ? d.roomCount : Array.isArray(d.rooms) ? d.rooms.length : 0,
     };
-  } catch { return null; }
+    writeReadCache(`gamestats:${accountId}`, stats);
+    return stats;
+  } catch {
+    markBackendDegraded();
+    return readReadCache<PublicGameStats>(`gamestats:${accountId}`, PUBLIC_CACHE_MS);
+  }
 }

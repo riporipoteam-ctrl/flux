@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/contexts/theme-context";
 import { MobileBoot } from "@/components/providers/mobile-boot";
 import { RouteMotion } from "@/components/providers/route-motion";
 import { DownloadPopup } from "@/components/landing/download-popup";
+import { FluxDegradedBanner } from "@/components/shared/flux-degraded-banner";
 import "./globals.css";
 import "@/styles/editor-surfaces.css";
 import "@/styles/flux-engine.css";
@@ -117,6 +118,7 @@ export default function RootLayout({
             <MobileBoot />
             <RouteMotion>{children}</RouteMotion>
             <DownloadPopup />
+            <FluxDegradedBanner />
             <Toaster
               position="top-center"
               richColors
