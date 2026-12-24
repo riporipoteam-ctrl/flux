@@ -20,7 +20,8 @@
 import { getFluxRecApiBase } from "@/services/fluxrec-pairing";
 import {
   enqueueOutbox,
-  fetchCmoReadIfReplicated,
+  fetchCmoRead,
+  fetchCmoReadResult,
   isBackendUnavailableStatus,
   markBackendDegraded,
   markBackendHealthy,
@@ -30,11 +31,12 @@ import {
 } from "@/services/flux-fallback";
 
 /**
- * Cloudflare is the source of truth. When its Workers quota is exhausted
- * (429/1027) or it 5xxs, these reads serve the last good response from the
- * local cache (banner labels it as saved data) instead of empty lists that
- * look like deleted rooms/photos. CMO only ever serves a read once its
- * /health proves verified replication — see flux-fallback.ts.
+ * Cloudflare is the source of truth for writes and economy. Game-data
+ * reads are CMO-first (backup server, seeded + replicated copy), then
+ * Cloudflare, then the last good response from the local cache — the
+ * banner labels which source served, instead of empty lists that look
+ * like deleted rooms/photos. Tokens/shop/purchase stay Cloudflare-only.
+ * See flux-fallback.ts for the CMO gate and allowlist.
  */
 const PUBLIC_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 const AUTHED_CACHE_MS = 24 * 60 * 60 * 1000;
@@ -119,13 +121,46 @@ interface CreatorCard {
 /** Creator cards are stable for a page session; never refetch on focus. */
 const creatorCache = new Map<number, CreatorCard | null>();
 
+interface CreatorPayload {
+  creators?: Array<{
+    accountId?: number;
+    username?: string;
+    displayName?: string;
+    profileImage?: string;
+  }>;
+}
+
+function creatorAvatarUrl(profileImage?: string | null): string | null {
+  if (!profileImage) return null;
+  return profileImage.startsWith("http")
+    ? profileImage
+    : `${IMG_API}/${profileImage.replace(/^\//, "")}`;
+}
+
+/** Apply a batched creators payload; ids the batch omitted have no account. */
+function applyCreatorBatch(data: CreatorPayload, wanted: number[]): boolean {
+  if (!Array.isArray(data.creators) || data.creators.length === 0) return false;
+  const found = new Set<number>();
+  for (const c of data.creators) {
+    if (typeof c.accountId !== "number") continue;
+    found.add(c.accountId);
+    creatorCache.set(c.accountId, {
+      name: c.displayName || c.username || `Player ${c.accountId}`,
+      avatarUrl: creatorAvatarUrl(c.profileImage),
+    });
+  }
+  for (const id of wanted) {
+    if (!found.has(id)) creatorCache.set(id, null);
+  }
+  return true;
+}
+
 /**
- * Label rooms with their creator's name/avatar. One batched accounts call
- * for every distinct creator in the list; if that endpoint is not deployed
- * yet, fall back to the public profile aggregate per creator (heavier, but
- * only for the handful of distinct creators a room list carries). Creators
- * with no account row (seeded templates) stay unlabelled rather than
- * getting an invented name.
+ * Label rooms with their creator's name/avatar. CMO's batched creators
+ * read first, then Cloudflare's (not deployed there yet — it 404s), then
+ * the public profile aggregate per creator, CMO before Cloudflare.
+ * Creators with no account row (seeded templates) stay unlabelled rather
+ * than getting an invented name.
  */
 async function enrichCreators(rooms: FluxRecRoom[]): Promise<FluxRecRoom[]> {
   const wanted = [
@@ -136,65 +171,58 @@ async function enrichCreators(rooms: FluxRecRoom[]): Promise<FluxRecRoom[]> {
     ),
   ];
   if (wanted.length > 0) {
+    const ids = wanted.join(",");
+    const cmo = await fetchCmoRead<CreatorPayload>(
+      `/fluxsocial/creators/public?ids=${ids}`,
+      { validate: (d) => Array.isArray(d.creators) && d.creators.length > 0 }
+    );
+    let resolved = cmo !== null && applyCreatorBatch(cmo, wanted);
     const base = getFluxRecApiBase();
-    let resolved = false;
-    if (base) {
+    if (!resolved && base) {
       try {
-        const res = await fetch(
-          `${base}/fluxsocial/creators/public?ids=${wanted.join(",")}`
-        );
+        const res = await fetch(`${base}/fluxsocial/creators/public?ids=${ids}`);
         if (res.ok) {
-          const data = (await res.json()) as {
-            creators?: Array<{
-              accountId?: number;
-              username?: string;
-              displayName?: string;
-              profileImage?: string;
-            }>;
-          };
-          const found = new Set<number>();
-          for (const c of data.creators ?? []) {
-            if (typeof c.accountId !== "number") continue;
-            found.add(c.accountId);
-            creatorCache.set(c.accountId, {
-              name: c.displayName || c.username || `Player ${c.accountId}`,
-              avatarUrl: c.profileImage ? `${IMG_API}/${c.profileImage}` : null,
-            });
-          }
-          for (const id of wanted) {
-            if (!found.has(id)) creatorCache.set(id, null);
-          }
-          resolved = true;
+          resolved = applyCreatorBatch(
+            (await res.json()) as CreatorPayload,
+            wanted
+          );
+          if (resolved) markBackendHealthy();
         }
       } catch {
         /* fall through to per-creator profiles */
       }
-      if (!resolved) {
-        await Promise.all(
-          wanted.map(async (id) => {
+    }
+    if (!resolved) {
+      await Promise.all(
+        wanted.map(async (id) => {
+          type ProfilePayload = {
+            account?: {
+              username?: string;
+              displayName?: string;
+              profileImage?: string;
+            };
+          };
+          let data = await fetchCmoRead<ProfilePayload>(
+            `/fluxsocial/profile/public/${id}`,
+            { validate: (d) => Boolean(d.account) }
+          );
+          if (!data && base) {
             try {
               const res = await fetch(`${base}/fluxsocial/profile/public/${id}`);
-              if (!res.ok) return;
-              const data = (await res.json()) as {
-                account?: {
-                  username?: string;
-                  displayName?: string;
-                  profileImage?: string;
-                };
-              };
-              const a = data.account;
-              if (a) {
-                creatorCache.set(id, {
-                  name: a.displayName || a.username || `Player ${id}`,
-                  avatarUrl: a.profileImage ? `${IMG_API}/${a.profileImage}` : null,
-                });
-              }
+              if (res.ok) data = (await res.json()) as ProfilePayload;
             } catch {
               /* unlabelled is better than blocking the room list */
             }
-          })
-        );
-      }
+          }
+          const a = data?.account;
+          if (a) {
+            creatorCache.set(id, {
+              name: a.displayName || a.username || `Player ${id}`,
+              avatarUrl: creatorAvatarUrl(a.profileImage),
+            });
+          }
+        })
+      );
     }
   }
   return rooms.map((room) => {
@@ -207,8 +235,25 @@ async function enrichCreators(rooms: FluxRecRoom[]): Promise<FluxRecRoom[]> {
   });
 }
 
-/** Public Flux Rec rooms — live from the game backend. */
+/**
+ * Public Flux Rec rooms — CMO backup first (validated non-empty, so an
+ * unseeded database cannot blank the list), then the Cloudflare rooms
+ * worker, then the last saved copy.
+ */
 export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
+  const cmo = await fetchCmoRead<unknown>("/fluxsocial/rooms/public?take=100", {
+    validate: (d) => pickList(d, ["rooms", "Rooms", "results", "Results"]).length > 0,
+  });
+  if (cmo !== null) {
+    const list = pickList(cmo, ["rooms", "Rooms", "results", "Results"]).filter(
+      isRoomLike
+    );
+    if (list.length > 0) {
+      const rooms = await enrichCreators(list.map(toRoom));
+      writeReadCache("rooms:hot", rooms);
+      return rooms;
+    }
+  }
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
   try {
@@ -236,6 +281,18 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
   }
 }
 
+/**
+ * Loose room check for CMO DTOs, which may use either the rooms-worker
+ * shape (RoomId/Name) or the accounts-worker shape (roomId/name). The
+ * strict isRoomCard below still guards the Cloudflare feed.
+ */
+function isRoomLike(value: unknown): value is Record<string, unknown> {
+  if (!isRecord(value)) return false;
+  const id = Number(value.RoomId ?? value.roomId ?? value.id ?? NaN);
+  const name = value.Name ?? value.name;
+  return Number.isFinite(id) && id > 0 && typeof name === "string" && name.length > 0;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -259,9 +316,32 @@ function isRoomCard(value: unknown): value is Record<string, unknown> {
   );
 }
 
-async function authedGet<T>(path: string, token: string): Promise<T | null> {
+/**
+ * Signed-in GET. With `cmoFirst` (linked rooms/photos) the backup server
+ * answers first with the same website session token, Cloudflare second,
+ * cache last. Without it (shop — economy authority) Cloudflare only.
+ * A 401 from both is a dead session: return null, never cache-mask it.
+ * A CMO 401 with Cloudflare healthy serves Cloudflare and clears the
+ * degraded flag; a CMO success marks source "cmo" and never clears it.
+ */
+async function authedGet<T>(
+  path: string,
+  token: string,
+  opts: { cmoFirst?: boolean; validate?: (data: T) => boolean } = {}
+): Promise<T | null> {
   const base = getFluxRecApiBase();
   const cacheKey = `authed:${tokenCacheTag(token)}:${path}`;
+  if (opts.cmoFirst) {
+    const cmo = await fetchCmoReadResult<T>(path, {
+      token,
+      validate: opts.validate,
+    });
+    if (cmo.data !== null) {
+      writeReadCache(cacheKey, cmo.data);
+      return cmo.data;
+    }
+    // Any CMO miss (including 401) falls through: Cloudflare decides.
+  }
   if (!base) return readReadCache<T>(cacheKey, AUTHED_CACHE_MS);
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
@@ -288,6 +368,13 @@ async function authedGet<T>(path: string, token: string): Promise<T | null> {
   }
 }
 
+/** Payload carries a list under one of `keys` (empty list is a real answer). */
+function hasList(data: unknown, keys: string[]): boolean {
+  if (Array.isArray(data)) return true;
+  if (!isRecord(data)) return false;
+  return keys.some((k) => Array.isArray(data[k]));
+}
+
 function pickList(data: unknown, keys: string[]): Array<Record<string, unknown>> {
   if (Array.isArray(data)) return data;
   if (data && typeof data === "object") {
@@ -301,7 +388,10 @@ function pickList(data: unknown, keys: string[]): Array<Record<string, unknown>>
 
 /** The linked game account's own rooms. */
 export async function fetchLinkedRooms(token: string): Promise<FluxRecRoom[]> {
-  const data = await authedGet<unknown>("/fluxsocial/rooms", token);
+  const data = await authedGet<unknown>("/fluxsocial/rooms", token, {
+    cmoFirst: true,
+    validate: (d) => hasList(d, ["rooms", "Rooms", "results", "Results"]),
+  });
   return enrichCreators(
     pickList(data, ["rooms", "Rooms", "results", "Results"]).map(toRoom)
   );
@@ -335,25 +425,41 @@ function toPhotos(data: unknown): FluxRecPhoto[] {
 
 /** Photos the linked game account took in game. Private until posted. */
 export async function fetchLinkedPhotos(token: string): Promise<FluxRecPhoto[]> {
-  return toPhotos(await authedGet<unknown>("/fluxsocial/photos", token));
+  return toPhotos(
+    await authedGet<unknown>("/fluxsocial/photos", token, {
+      cmoFirst: true,
+      validate: (d) => hasList(d, ["photos", "Photos", "results", "Results"]),
+    })
+  );
 }
 
 /** A game account's public in-game photos (profile Photos tab). */
 export async function fetchPublicPhotos(accountId: number): Promise<FluxRecPhoto[]> {
+  const cacheKey = `photos:public:${accountId}`;
+  const cmo = await fetchCmoRead<unknown>(
+    `/fluxsocial/photos/public/${accountId}`,
+    { validate: (d) => hasList(d, ["photos", "Photos", "results", "Results"]) }
+  );
+  if (cmo !== null) {
+    const photos = toPhotos(cmo);
+    writeReadCache(cacheKey, photos);
+    return photos;
+  }
   const base = getFluxRecApiBase();
-  if (!base) return [];
+  if (!base) return readReadCache<FluxRecPhoto[]>(cacheKey, PUBLIC_CACHE_MS) ?? [];
   try {
     const res = await fetch(`${base}/fluxsocial/photos/public/${accountId}`);
     if (!res.ok) {
       if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
-      return readReadCache<FluxRecPhoto[]>(`photos:public:${accountId}`, PUBLIC_CACHE_MS) ?? [];
+      return readReadCache<FluxRecPhoto[]>(cacheKey, PUBLIC_CACHE_MS) ?? [];
     }
     const photos = toPhotos(await res.json());
-    writeReadCache(`photos:public:${accountId}`, photos);
+    markBackendHealthy();
+    writeReadCache(cacheKey, photos);
     return photos;
   } catch {
     markBackendDegraded();
-    return readReadCache<FluxRecPhoto[]>(`photos:public:${accountId}`, PUBLIC_CACHE_MS) ?? [];
+    return readReadCache<FluxRecPhoto[]>(cacheKey, PUBLIC_CACHE_MS) ?? [];
   }
 }
 
@@ -368,6 +474,7 @@ export async function fetchGameTokens(accountId: number): Promise<number | null>
       return readReadCache<number>(`tokens:${accountId}`, 60 * 60 * 1000);
     }
     const data = (await res.json()) as { tokens?: number };
+    markBackendHealthy();
     if (typeof data.tokens === "number") writeReadCache(`tokens:${accountId}`, data.tokens);
     return typeof data.tokens === "number" ? data.tokens : null;
   } catch {
@@ -548,40 +655,47 @@ export async function purchaseShopItem(
 
 export interface FluxRecStats { playersOnline: number; accounts: number; }
 
-/** Live players-online + total accounts from the accounts worker. Null when unavailable. */
+function parseStats(d: Record<string, unknown>): FluxRecStats | null {
+  const playersOnline = Number(d.playersOnline ?? d.online ?? NaN);
+  const accounts = Number(d.accounts ?? d.totalAccounts ?? NaN);
+  if (!Number.isFinite(playersOnline) && !Number.isFinite(accounts)) return null;
+  return {
+    playersOnline: Number.isFinite(playersOnline) ? playersOnline : 0,
+    accounts: Number.isFinite(accounts) ? accounts : 0,
+  };
+}
+
+/**
+ * Players-online + total accounts. CMO-first since the 2026-12-24 seed
+ * import (210 accounts) to spare Cloudflare D1 quota; Cloudflare, then
+ * the last-good cache, remain the fallback. A CMO answer with 0 accounts
+ * is rejected — that means an empty/unseeded database, never real stats.
+ */
 export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
+  const cmo = await fetchCmoRead<Record<string, unknown>>("/fluxsocial/stats", {
+    validate: (d) => {
+      const stats = parseStats(d);
+      return stats !== null && stats.accounts > 0;
+    },
+  });
+  if (cmo) {
+    const stats = parseStats(cmo);
+    if (stats) {
+      writeReadCache("stats", stats);
+      return stats;
+    }
+  }
   const base = getFluxRecApiBase();
-  if (!base) return null;
+  if (!base) return readReadCache<FluxRecStats>("stats", PUBLIC_CACHE_MS);
   try {
     const res = await fetch(`${base}/fluxsocial/stats`);
     if (!res.ok) {
-      if (isBackendUnavailableStatus(res.status)) {
-        markBackendDegraded();
-        // CMO serves this only after verified replication (gate inside);
-        // until then this returns null and the cached stats show instead
-        // of CMO's empty-database zeros.
-        const cmo = await fetchCmoReadIfReplicated<Record<string, unknown>>("/fluxsocial/stats");
-        if (cmo) {
-          const online = Number(cmo.playersOnline ?? cmo.online ?? NaN);
-          const total = Number(cmo.accounts ?? cmo.totalAccounts ?? NaN);
-          if (Number.isFinite(online) || Number.isFinite(total)) {
-            return {
-              playersOnline: Number.isFinite(online) ? online : 0,
-              accounts: Number.isFinite(total) ? total : 0,
-            };
-          }
-        }
-      }
+      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
       return readReadCache<FluxRecStats>("stats", PUBLIC_CACHE_MS);
     }
-    const d = (await res.json()) as Record<string, unknown>;
-    const playersOnline = Number(d.playersOnline ?? d.online ?? NaN);
-    const accounts = Number(d.accounts ?? d.totalAccounts ?? NaN);
-    if (!Number.isFinite(playersOnline) && !Number.isFinite(accounts)) return null;
-    const stats = {
-      playersOnline: Number.isFinite(playersOnline) ? playersOnline : 0,
-      accounts: Number.isFinite(accounts) ? accounts : 0,
-    };
+    const stats = parseStats((await res.json()) as Record<string, unknown>);
+    if (!stats) return null;
+    markBackendHealthy();
     writeReadCache("stats", stats);
     return stats;
   } catch {
@@ -592,28 +706,48 @@ export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
 
 export interface PublicGameStats { level: number; xp: number; friendCount: number; roomCount: number; }
 
-/** Level/XP + friend/room counts from the public profile aggregate. */
+function parseGameStats(d: Record<string, unknown>): PublicGameStats | null {
+  if (typeof d.level !== "number") return null;
+  return {
+    level: d.level,
+    xp: typeof d.xp === "number" ? d.xp : 0,
+    friendCount: typeof d.friendCount === "number" ? d.friendCount : 0,
+    roomCount: typeof d.roomCount === "number" ? d.roomCount : Array.isArray(d.rooms) ? d.rooms.length : 0,
+  };
+}
+
+/**
+ * Level/XP + friend/room counts from the public profile aggregate —
+ * CMO backup first, then Cloudflare, then the last saved copy.
+ */
 export async function fetchPublicGameStats(accountId: number): Promise<PublicGameStats | null> {
+  const cacheKey = `gamestats:${accountId}`;
+  const cmo = await fetchCmoRead<Record<string, unknown>>(
+    `/fluxsocial/profile/public/${accountId}`,
+    { validate: (d) => parseGameStats(d) !== null }
+  );
+  if (cmo) {
+    const stats = parseGameStats(cmo);
+    if (stats) {
+      writeReadCache(cacheKey, stats);
+      return stats;
+    }
+  }
   const base = getFluxRecApiBase();
-  if (!base) return null;
+  if (!base) return readReadCache<PublicGameStats>(cacheKey, PUBLIC_CACHE_MS);
   try {
     const res = await fetch(`${base}/fluxsocial/profile/public/${accountId}`);
     if (!res.ok) {
       if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
-      return readReadCache<PublicGameStats>(`gamestats:${accountId}`, PUBLIC_CACHE_MS);
+      return readReadCache<PublicGameStats>(cacheKey, PUBLIC_CACHE_MS);
     }
-    const d = (await res.json()) as Record<string, unknown>;
-    if (typeof d.level !== "number") return null;
-    const stats = {
-      level: d.level,
-      xp: typeof d.xp === "number" ? d.xp : 0,
-      friendCount: typeof d.friendCount === "number" ? d.friendCount : 0,
-      roomCount: typeof d.roomCount === "number" ? d.roomCount : Array.isArray(d.rooms) ? d.rooms.length : 0,
-    };
-    writeReadCache(`gamestats:${accountId}`, stats);
+    const stats = parseGameStats((await res.json()) as Record<string, unknown>);
+    if (!stats) return null;
+    markBackendHealthy();
+    writeReadCache(cacheKey, stats);
     return stats;
   } catch {
     markBackendDegraded();
-    return readReadCache<PublicGameStats>(`gamestats:${accountId}`, PUBLIC_CACHE_MS);
+    return readReadCache<PublicGameStats>(cacheKey, PUBLIC_CACHE_MS);
   }
 }

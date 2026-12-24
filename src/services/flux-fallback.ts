@@ -18,12 +18,19 @@
  *     unlink) are NEVER queued: they must succeed live or fail visibly.
  *     No session token is stored in the outbox; the current token is
  *     supplied at replay time.
- *  4. CMO read replica — the CMO vm-server may serve reads ONLY once its
- *     /health proves verified two-way replication with Cloudflare
- *     (`replication.healthy === true`). Until then it holds no production
- *     accounts, so serving from it would split the data. The gate below
- *     keeps it inert today and makes the flip a server-side signal, not a
- *     client release. CMO never receives writes from this client.
+ *  4. CMO backup reads — since the 2026-12-24 seed import CMO holds the
+ *     production accounts (210) and replication has applied events since,
+ *     so a strict allowlist of game-data reads (public rooms/creators/
+ *     profile/photos/stats, plus the signed-in rooms/photos/me/status/
+ *     privacy/presence GETs) is CMO-first, then Cloudflare, then cache.
+ *     The gate is CMO /health `ok && dbWritable` only: the replication
+ *     relay can report upstream_error while Cloudflare D1 is capped, and
+ *     that must not block reads CMO can already serve from seeded data.
+ *     CMO never receives writes from this client; economy reads/writes
+ *     (tokens, shop, purchases) stay Cloudflare-only. When CMO serves a
+ *     read the degraded flag is marked with source "cmo" so the banner
+ *     can say the backup server is serving; only a healthy Cloudflare
+ *     response clears it.
  */
 
 const CACHE_PREFIX = "fluxrec.cache.v1:";
@@ -39,7 +46,7 @@ export function getCmoApiBase(): string {
     typeof process !== "undefined"
       ? process.env?.NEXT_PUBLIC_FLUXREC_CMO_API?.trim()
       : "";
-  return (raw || "https://vm-server-studio.azurewebsites.net").replace(/\/+$/, "");
+  return (raw || "https://vm-server.madebycmo.com").replace(/\/+$/, "");
 }
 
 /** 429 (incl. Cloudflare quota error 1027) and 5xx mean "backend busy/down",
@@ -130,24 +137,79 @@ export function clearFluxFallbackState(): void {
 
 // ---- degraded flag ----------------------------------------------------------
 
+/** Where the game data on screen is coming from while degraded. */
+export type DegradedSource = "cache" | "cmo";
+
 export interface DegradedState {
   degraded: boolean;
   /** Epoch ms until which we consider the backend degraded without probing. */
   until: number;
   queuedWrites: number;
+  /**
+   * "cmo" when the backup server served the latest read, "cache" when the
+   * last saved copy is showing, null when not degraded.
+   */
+  source?: DegradedSource | null;
 }
 
-export function markBackendDegraded(backoffMs = 120_000): void {
+interface StoredDegraded {
+  until: number;
+  source: DegradedSource;
+}
+
+function readStoredDegraded(): StoredDegraded | null {
+  const store = storage();
+  try {
+    const raw = store?.getItem(DEGRADED_KEY);
+    if (!raw) return null;
+    // Legacy format was the bare `until` epoch; treat it as cache-served.
+    const legacyUntil = Number(raw);
+    if (Number.isFinite(legacyUntil) && legacyUntil > 0) {
+      return { until: legacyUntil, source: "cache" };
+    }
+    const parsed = JSON.parse(raw) as Partial<StoredDegraded> | null;
+    if (!parsed || typeof parsed.until !== "number") return null;
+    return {
+      until: parsed.until,
+      source: parsed.source === "cmo" ? "cmo" : "cache",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function markBackendDegraded(
+  backoffMs = 120_000,
+  source: DegradedSource = "cache"
+): void {
   const store = storage();
   if (!store) return;
   try {
     const until = Date.now() + backoffMs;
-    const prev = Number(store.getItem(DEGRADED_KEY) || 0);
-    if (until > prev) store.setItem(DEGRADED_KEY, String(until));
+    const prev = readStoredDegraded();
+    // A backup-server read stays labelled as such until Cloudflare answers
+    // healthy or the window lapses; a later cache mark (e.g. a failed
+    // Cloudflare probe in the same outage) must not relabel it.
+    const nextSource: DegradedSource =
+      source === "cmo" || (prev && prev.until > Date.now() && prev.source === "cmo")
+        ? "cmo"
+        : "cache";
+    const nextUntil = Math.max(until, prev?.until ?? 0);
+    if (!prev || nextUntil !== prev.until || nextSource !== prev.source) {
+      store.setItem(
+        DEGRADED_KEY,
+        JSON.stringify({ until: nextUntil, source: nextSource })
+      );
+    }
   } catch {
     /* ignore */
   }
   notify();
+}
+
+/** CMO just served a read: degraded, with the backup server as the source. */
+export function markCmoServing(backoffMs = 120_000): void {
+  markBackendDegraded(backoffMs, "cmo");
 }
 
 export function markBackendHealthy(): void {
@@ -164,17 +226,14 @@ export function markBackendHealthy(): void {
 }
 
 export function getDegradedState(): DegradedState {
-  const store = storage();
-  let until = 0;
-  try {
-    until = Number(store?.getItem(DEGRADED_KEY) || 0);
-  } catch {
-    until = 0;
-  }
+  const stored = readStoredDegraded();
+  const until = stored?.until ?? 0;
+  const degraded = until > Date.now();
   return {
-    degraded: until > Date.now(),
+    degraded,
     until,
     queuedWrites: readOutbox().length,
+    source: degraded ? stored?.source ?? "cache" : null,
   };
 }
 
@@ -263,7 +322,7 @@ export async function flushOutbox(
   return { applied, dropped, remaining: entries.length };
 }
 
-// ---- CMO read-replica gate --------------------------------------------------
+// ---- CMO backup-read gate ---------------------------------------------------
 
 export interface CmoHealth {
   ok?: boolean;
@@ -276,19 +335,29 @@ export interface CmoHealth {
 }
 
 /**
- * CMO may serve reads only when it proves verified replication from
- * Cloudflare. Today's live /health ({ok, dbWritable, online:0}) has no
- * replication field and 0 accounts, so this is false and CMO serves
- * nothing — no split-brain reads from an empty database.
+ * CMO may serve allowlisted reads when it is up and its database is
+ * writable. Replication health is deliberately NOT part of the gate: the
+ * relay reports upstream_error while Cloudflare D1 is capped, which is
+ * exactly when the seeded CMO copy needs to serve. Callers validate each
+ * payload (e.g. stats accounts > 0, public rooms non-empty) so an
+ * empty/unseeded database still cannot masquerade as real data.
  */
 export function cmoMayServeReads(health: CmoHealth | null): boolean {
-  if (!health?.ok || !health.dbWritable) return false;
-  if (health.replication?.healthy !== true) return false;
-  const lag = health.replication.lagSeconds;
-  return lag === undefined || (Number.isFinite(lag) && lag <= 300);
+  return Boolean(health?.ok && health.dbWritable);
 }
 
-/** Probe CMO health at most once per 5 minutes; only call when degraded. */
+/** 8s timeout so a hung backup server never leaves the UI "waiting". */
+function cmoTimeoutSignal(): AbortSignal | undefined {
+  try {
+    return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+      ? AbortSignal.timeout(8000)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Probe CMO health at most once per 5 minutes. */
 export async function probeCmoHealth(
   fetchImpl: typeof fetch = fetch
 ): Promise<CmoHealth | null> {
@@ -303,7 +372,9 @@ export async function probeCmoHealth(
     /* probe fresh */
   }
   try {
-    const res = await fetchImpl(`${getCmoApiBase()}/health`);
+    const res = await fetchImpl(`${getCmoApiBase()}/health`, {
+      signal: cmoTimeoutSignal(),
+    });
     if (!res.ok) return null;
     const health = (await res.json()) as CmoHealth;
     try {
@@ -318,21 +389,149 @@ export async function probeCmoHealth(
 }
 
 /**
- * Read-through to CMO for a public GET path, gated on verified replication.
- * Returns null (caller serves cache) whenever the gate is closed — which is
- * the case until two-way sync is proven in production.
+ * The only GET paths CMO may serve, in the same shapes as Cloudflare.
+ * Public reads plus the signed-in reads the website session token unlocks
+ * on CMO. Economy (tokens/shop/purchase), account writes (exchange, link,
+ * unlink, signup, privacy POST) and everything else stay Cloudflare-only:
+ * this client never sends CMO a write.
+ */
+const CMO_READ_EXACT_PATHS: ReadonlySet<string> = new Set([
+  "/fluxsocial/stats",
+  "/fluxsocial/rooms/public",
+  "/fluxsocial/creators/public",
+  "/fluxsocial/rooms",
+  "/fluxsocial/photos",
+  "/fluxsocial/me",
+  "/fluxsocial/status",
+  "/fluxsocial/privacy",
+  "/fluxsocial/presence",
+]);
+
+const CMO_READ_ID_PATTERNS: readonly RegExp[] = [
+  /^\/fluxsocial\/profile\/public\/[^/?#]+$/,
+  /^\/fluxsocial\/photos\/public\/[^/?#]+$/,
+  /^\/fluxsocial\/photo\/[^/?#]+$/,
+];
+
+/** True when `path` (query string ignored) is an allowlisted CMO read. */
+export function isCmoReadPath(path: string): boolean {
+  const clean = path.split(/[?#]/)[0];
+  if (CMO_READ_EXACT_PATHS.has(clean)) return true;
+  return CMO_READ_ID_PATTERNS.some((pattern) => pattern.test(clean));
+}
+
+/**
+ * Back-compat name for the seeded public reads; the allowlist above is
+ * the full set now, so membership is pattern-based — use isCmoReadPath.
+ */
+export const CMO_SEEDED_PUBLIC_READS: ReadonlySet<string> = new Set([
+  "/fluxsocial/stats",
+  "/fluxsocial/rooms/public",
+  "/fluxsocial/creators/public",
+]);
+
+export function cmoMayServeRead(
+  health: CmoHealth | null,
+  path: string
+): boolean {
+  return isCmoReadPath(path) && cmoMayServeReads(health);
+}
+
+/** Back-compat alias; seeded reads use the same gate as every CMO read. */
+export function cmoMayServeSeededRead(
+  health: CmoHealth | null,
+  path: string
+): boolean {
+  return cmoMayServeRead(health, path);
+}
+
+export interface CmoReadOptions<T> {
+  /** Website session token for the signed-in reads. */
+  token?: string;
+  /**
+   * Payload check (e.g. non-empty rooms, stats accounts > 0). A payload
+   * that fails validation is a miss: the caller falls through to
+   * Cloudflare/cache and the backup-server banner is not marked.
+   */
+  validate?: (data: T) => boolean;
+  fetchImpl?: typeof fetch;
+}
+
+export interface CmoReadResult<T> {
+  /** HTTP status from CMO, or null when CMO was never reached/gated out. */
+  status: number | null;
+  data: T | null;
+}
+
+/**
+ * CMO read with the status preserved, for callers that must tell a CMO
+ * 401 (dead session there, maybe alive on Cloudflare) from other misses.
+ * A validated success marks the degraded flag with source "cmo".
+ */
+export async function fetchCmoReadResult<T>(
+  path: string,
+  opts: CmoReadOptions<T> = {}
+): Promise<CmoReadResult<T>> {
+  if (!isCmoReadPath(path)) return { status: null, data: null };
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const health = await probeCmoHealth(fetchImpl);
+  if (!cmoMayServeReads(health)) return { status: null, data: null };
+  try {
+    const res = await fetchImpl(`${getCmoApiBase()}${path}`, {
+      headers: opts.token
+        ? { Authorization: `Bearer ${opts.token}` }
+        : undefined,
+      signal: cmoTimeoutSignal(),
+    });
+    if (!res.ok) return { status: res.status, data: null };
+    const data = (await res.json()) as T;
+    if (data === null || data === undefined) {
+      return { status: res.status, data: null };
+    }
+    if (opts.validate && !opts.validate(data)) {
+      return { status: res.status, data: null };
+    }
+    // Fresh replica (relay proven healthy) is not degraded service — no
+    // banner. Stale/upstream-error replica still serves, labelled.
+    if (health?.replication?.healthy === true) {
+      if (getDegradedState().source === "cmo") markBackendHealthy();
+    } else {
+      markCmoServing();
+    }
+    return { status: res.status, data };
+  } catch {
+    return { status: null, data: null };
+  }
+}
+
+/**
+ * CMO-first read for an allowlisted path; null on any miss (gate closed,
+ * non-allowlisted path, HTTP error, network, failed validation) so the
+ * caller falls through to Cloudflare, then cache.
+ */
+export async function fetchCmoRead<T>(
+  path: string,
+  opts: CmoReadOptions<T> = {}
+): Promise<T | null> {
+  return (await fetchCmoReadResult<T>(path, opts)).data;
+}
+
+/** Back-compat: seeded public read, same gate and allowlist as fetchCmoRead. */
+export async function fetchCmoSeededRead<T>(
+  path: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<T | null> {
+  return fetchCmoRead<T>(path, { fetchImpl });
+}
+
+/**
+ * Back-compat name from when CMO reads were gated on verified
+ * replication. The gate is now /health ok + dbWritable (see
+ * cmoMayServeReads); the allowlist still applies.
  */
 export async function fetchCmoReadIfReplicated<T>(
   path: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<T | null> {
-  const health = await probeCmoHealth(fetchImpl);
-  if (!cmoMayServeReads(health)) return null;
-  try {
-    const res = await fetchImpl(`${getCmoApiBase()}${path}`);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
+  return fetchCmoRead<T>(path, { fetchImpl });
 }

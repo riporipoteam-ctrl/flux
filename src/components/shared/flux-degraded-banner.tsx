@@ -9,15 +9,17 @@ import {
 
 /**
  * Honest outage banner: when the Flux Rec game backend (Cloudflare) is
- * quota-limited/down, game-linked data on screen is the last saved copy.
- * Posts, feed and chat run on Firestore and keep working — say so, and say
- * queued changes will sync, instead of silently showing stale data as live.
+ * quota-limited/down, game-linked data comes from the backup server
+ * (source "cmo") or the last saved copy (source "cache"). Posts, feed
+ * and chat run on Firestore and keep working — say so, and say queued
+ * changes will sync, instead of silently showing stale data as live.
  */
 export function FluxDegradedBanner() {
   const [state, setState] = useState<DegradedState>({
     degraded: false,
     until: 0,
     queuedWrites: 0,
+    source: null,
   });
 
   useEffect(() => {
@@ -55,8 +57,9 @@ export function FluxDegradedBanner() {
         textAlign: "center",
       }}
     >
-      Flux Rec game servers are busy right now — rooms and profile below are
-      your last saved copy. Posts and chat still work.
+      {state.source === "cmo"
+        ? "Flux Rec game data is loading from the backup server right now — posts and chat still work."
+        : "Flux Rec game servers are busy right now — rooms and profile below are your last saved copy. Posts and chat still work."}
       {state.queuedWrites > 0
         ? ` ${state.queuedWrites} change${state.queuedWrites === 1 ? "" : "s"} will sync automatically.`
         : ""}

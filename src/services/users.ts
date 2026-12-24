@@ -25,6 +25,7 @@ import { formatUsername } from "@/lib/utils";
 import { cleanSocialLinks, stripUndefined } from "@/lib/firestore-safe";
 import { COIN_REWARDS } from "@/lib/constants";
 import { DEFAULT_AVATARS } from "@/lib/default-avatars";
+import { fetchCmoRead } from "@/services/flux-fallback";
 
 const OWNER_EMAILS = ["ripo.ripoteam@gmail.com"];
 const DEFAULT_AI_LIMIT = 20;
@@ -106,12 +107,33 @@ function mapUser(id: string, data: DocumentData): UserProfile {
 }
 
 
-const gameIdentityCache = new Map<number, Promise<{username:string;displayName:string;profileImage?:string|null}|null>>();
+type GameIdentity = {username:string;displayName:string;profileImage?:string|null};
+const gameIdentityCache = new Map<number, Promise<GameIdentity|null>>();
 function fetchGameIdentity(accountId:number){
   let hit=gameIdentityCache.get(accountId);
-  if(!hit){ hit=fetch(`https://accounts.ripo-ripoteam.workers.dev/account/${accountId}`,{signal:AbortSignal.timeout(5000)})
-    .then(async r=>r.ok?await r.json():null).catch(()=>null); gameIdentityCache.set(accountId,hit); }
+  if(!hit){
+    hit=(async():Promise<GameIdentity|null>=>{
+      // Cloudflare first (identity source of truth); when it is capped or
+      // unreachable, the CMO backup's public profile carries the same
+      // username/display name/avatar so identity repair still works.
+      try{
+        const r=await fetch(`https://accounts.ripo-ripoteam.workers.dev/account/${accountId}`,{signal:AbortSignal.timeout(5000)});
+        if(r.ok){ const acct=await r.json() as GameIdentity; if(acct?.username) return acct; }
+      }catch{ /* fall through to the backup server */ }
+      const cmo=await fetchCmoRead<{account?:GameIdentity}>(
+        `/fluxsocial/profile/public/${accountId}`,
+        { validate:(d)=>Boolean(d.account?.username) }
+      );
+      return cmo?.account?.username ? cmo.account : null;
+    })();
+    gameIdentityCache.set(accountId,hit);
+  }
   return hit;
+}
+function gameAvatarUrl(profileImage?:string|null):string|null{
+  if(!profileImage) return null;
+  return profileImage.startsWith("http") ? profileImage
+    : `https://img.ripo-ripoteam.workers.dev/${profileImage.replace(/^\//,"")}`;
 }
 export function gameAccountIdFromEmail(email?:string|null):number|null{
   const m=/^fluxrec-(\d+)@flux\.sitey\.my$/i.exec(email||""); return m?Number(m[1]):null;
@@ -129,7 +151,7 @@ export async function healGameIdentity(profile:UserProfile):Promise<UserProfile>
   if(!id || !identityLooksBroken(profile)) return profile;
   const acct=await fetchGameIdentity(id); if(!acct?.username) return profile;
   return {...profile, username:acct.username, displayName:acct.displayName||acct.username,
-    avatarUrl: acct.profileImage?`https://img.ripo-ripoteam.workers.dev/${acct.profileImage.replace(/^\//,"")}`:profile.avatarUrl,
+    avatarUrl: gameAvatarUrl(acct.profileImage) ?? profile.avatarUrl,
     fluxRecAccountId:id, onboardingComplete:true};
 }
 
@@ -217,26 +239,21 @@ export async function ensureUserDocument(
     const gameMatch = /^fluxrec-(\d+)@flux\.sitey\.my$/i.exec(email || String(data.email || ""));
     if (gameMatch && (!hasUsername || data.displayName === `fluxrec-${gameMatch[1]}` || !data.avatarUrl || String(data.avatarUrl).startsWith("/avatars/"))) {
       try {
-        const res = await fetch(
-          `https://accounts.ripo-ripoteam.workers.dev/account/${gameMatch[1]}`,
-          { signal: AbortSignal.timeout(5000) }
-        );
-        if (res.ok) {
-          const acct = (await res.json()) as { username?: string; displayName?: string; profileImage?: string | null };
-          if (acct.username) {
-            repair.username = acct.username;
-            repair.displayName = acct.displayName || acct.username;
-            if (acct.profileImage) repair.avatarUrl = `https://img.ripo-ripoteam.workers.dev/${acct.profileImage.replace(/^\//, "")}`;
-            repair.fluxRecAccountId = Number(gameMatch[1]);
-            repair.onboardingComplete = true;
-            try {
-              await setDoc(
-                doc(db, "usernames", acct.username.toLowerCase()),
-                { uid },
-                { merge: true }
-              );
-            } catch { /* best effort */ }
-          }
+        const acct = await fetchGameIdentity(Number(gameMatch[1]));
+        if (acct?.username) {
+          repair.username = acct.username;
+          repair.displayName = acct.displayName || acct.username;
+          const avatarUrl = gameAvatarUrl(acct.profileImage);
+          if (avatarUrl) repair.avatarUrl = avatarUrl;
+          repair.fluxRecAccountId = Number(gameMatch[1]);
+          repair.onboardingComplete = true;
+          try {
+            await setDoc(
+              doc(db, "usernames", acct.username.toLowerCase()),
+              { uid },
+              { merge: true }
+            );
+          } catch { /* best effort */ }
         }
       } catch { /* offline: cache merge in auth-context covers the paint */ }
     }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LoadingScreen } from "@/components/shared/loading-screen";
 import { getFluxRecApiBase, FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
+import { fetchCmoRead, markBackendHealthy } from "@/services/flux-fallback";
 import { profilePath } from "@/lib/routes";
 
 interface SharedPhoto {
@@ -26,15 +27,32 @@ export default function PhotoPage() {
       return;
     }
     const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
-    fetch(`${getFluxRecApiBase()}/fluxsocial/photo/${encodeURIComponent(id)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("not found");
-        const data = await res.json();
-        setPhoto(data.photo as SharedPhoto);
-      })
-      .catch(() => setError("This photo is private or no longer exists."));
+    // CMO backup first (same shape, token passed through for private
+    // photos), Cloudflare second.
+    void (async () => {
+      const cmo = await fetchCmoRead<{ photo?: SharedPhoto }>(
+        `/fluxsocial/photo/${encodeURIComponent(id)}`,
+        {
+          token: token ?? undefined,
+          validate: (d) => Boolean(d.photo),
+        }
+      );
+      if (cmo?.photo) {
+        setPhoto(cmo.photo);
+        return;
+      }
+      const res = await fetch(
+        `${getFluxRecApiBase()}/fluxsocial/photo/${encodeURIComponent(id)}`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+      );
+      if (!res.ok) throw new Error("not found");
+      const data = await res.json();
+      if (!data.photo) throw new Error("not found");
+      markBackendHealthy();
+      setPhoto(data.photo as SharedPhoto);
+    })().catch(() =>
+      setError("This photo is private or no longer exists.")
+    );
   }, []);
 
   if (error) {
