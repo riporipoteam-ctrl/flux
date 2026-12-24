@@ -88,28 +88,160 @@ test("flush keeps everything when network throws", async () => {
   assert.equal(result.remaining, 1);
 });
 
-test("CMO gate: today's live health shape (no replication) must NOT serve", () => {
+test("CMO gate: ok + dbWritable only, replication health does not gate", () => {
   const { api } = load();
-  // Exact shape returned by https://vm-server-studio.azurewebsites.net/health
-  // on 2026-12-23 (0 accounts, replication not verified).
-  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: true, online: 0 }), false);
+  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: true, online: 0 }), true);
+  // Relay upstream_error while Cloudflare D1 is capped must not block reads.
+  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: true, replication: { healthy: false } }), true);
+  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: true, replication: { healthy: true, lagSeconds: 9999 } }), true);
   assert.equal(api.cmoMayServeReads(null), false);
-  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: true, replication: { healthy: false } }), false);
-  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: true, replication: { healthy: true, lagSeconds: 9999 } }), false);
-  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: true, replication: { healthy: true, lagSeconds: 12 } }), true);
+  assert.equal(api.cmoMayServeReads({ ok: false, dbWritable: true }), false);
+  assert.equal(api.cmoMayServeReads({ ok: true, dbWritable: false }), false);
+  assert.equal(api.cmoMayServeReads({ ok: true }), false);
 });
 
-test("CMO read-through returns null while gate is closed (no split reads)", async () => {
+test("CMO allowlist: backup reads only, economy and writes stay Cloudflare", () => {
+  const { api } = load();
+  for (const path of [
+    "/fluxsocial/stats",
+    "/fluxsocial/rooms/public?take=100",
+    "/fluxsocial/creators/public?ids=1,2",
+    "/fluxsocial/profile/public/42",
+    "/fluxsocial/photos/public/42",
+    "/fluxsocial/photo/abc-123",
+    "/fluxsocial/rooms",
+    "/fluxsocial/photos",
+    "/fluxsocial/me",
+    "/fluxsocial/status",
+    "/fluxsocial/privacy",
+    "/fluxsocial/presence",
+  ]) {
+    assert.equal(api.isCmoReadPath(path), true, path);
+  }
+  for (const path of [
+    "/rooms",
+    "/fluxsocial/shop",
+    "/fluxsocial/shop/purchase",
+    "/fluxsocial/tokens/public/42",
+    "/fluxsocial/exchange",
+    "/fluxsocial/link-credentials",
+    "/fluxsocial/unlink",
+    "/fluxsocial/signup",
+    "/fluxsocial/photos/42",
+    "/fluxsocial/profile/public",
+    "/fluxsocial/profile/public/42/extra",
+    "/api/presence/online",
+  ]) {
+    assert.equal(api.isCmoReadPath(path), false, path);
+  }
+});
+
+test("CMO read: health gate closed or path blocked means no data call", async () => {
   const { api } = load();
   let calls = [];
   const fetchImpl = async (url) => {
     calls.push(url);
-    return { ok: true, json: async () => ({ ok: true, dbWritable: true, online: 0 }) };
+    return { ok: true, json: async () => ({ ok: true, dbWritable: false }) };
   };
-  const data = await api.fetchCmoReadIfReplicated("/fluxsocial/stats", fetchImpl);
-  assert.equal(data, null);
-  assert.equal(calls.length, 1); // health probe only, never the data path
+  assert.equal(await api.fetchCmoRead("/fluxsocial/stats", { fetchImpl }), null);
+  assert.equal(calls.length, 1); // health probe only
   assert.match(calls[0], /\/health$/);
+  calls = [];
+  assert.equal(await api.fetchCmoRead("/fluxsocial/shop", { fetchImpl }), null);
+  assert.equal(calls.length, 0); // allowlist rejects before any network
+});
+
+test("CMO read serves with token, marks degraded source cmo, CF health clears", async () => {
+  const { api, map } = load();
+  const health = { ok: true, dbWritable: true, replication: { healthy: false } };
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push([url, init]);
+    return url.endsWith("/health")
+      ? { ok: true, status: 200, json: async () => health }
+      : { ok: true, status: 200, json: async () => ({ rooms: [{ roomId: 2 }] }) };
+  };
+  const data = await api.fetchCmoRead("/fluxsocial/rooms", {
+    token: "session-token",
+    fetchImpl,
+  });
+  assert.equal(data.rooms[0].roomId, 2);
+  assert.equal(seen[1][0], "https://vm-server.madebycmo.com/fluxsocial/rooms");
+  assert.equal(seen[1][1].headers.Authorization, "Bearer session-token");
+  const state = api.getDegradedState();
+  assert.equal(state.degraded, true);
+  assert.equal(state.source, "cmo");
+  // Persisted, not just in memory.
+  assert.equal(JSON.parse(map.get("fluxrec.degraded.v1")).source, "cmo");
+  // A later cache mark in the same outage must not relabel the source.
+  api.markBackendDegraded();
+  assert.equal(api.getDegradedState().source, "cmo");
+  // Only a healthy Cloudflare answer clears it.
+  api.markBackendHealthy();
+  assert.equal(api.getDegradedState().degraded, false);
+  assert.equal(api.getDegradedState().source, null);
+});
+
+test("CMO 401 and failed validation are misses that do not mark degraded", async () => {
+  const { api } = load();
+  const health = { ok: true, dbWritable: true };
+  const unauthorized = async (url) =>
+    url.endsWith("/health")
+      ? { ok: true, status: 200, json: async () => health }
+      : { ok: false, status: 401, json: async () => ({}) };
+  const result = await api.fetchCmoReadResult("/fluxsocial/me", {
+    token: "dead",
+    fetchImpl: unauthorized,
+  });
+  assert.equal(result.status, 401);
+  assert.equal(result.data, null);
+  assert.equal(api.getDegradedState().degraded, false);
+
+  const empty = async (url) =>
+    url.endsWith("/health")
+      ? { ok: true, status: 200, json: async () => health }
+      : { ok: true, status: 200, json: async () => ({ rooms: [] }) };
+  const rejected = await api.fetchCmoRead("/fluxsocial/rooms/public?take=100", {
+    validate: (d) => d.rooms.length > 0,
+    fetchImpl: empty,
+  });
+  assert.equal(rejected, null);
+  assert.equal(api.getDegradedState().degraded, false);
+});
+
+test("degraded source: cache default and legacy numeric format", () => {
+  const { api, map } = load();
+  api.markBackendDegraded();
+  assert.equal(api.getDegradedState().source, "cache");
+  api.markBackendHealthy();
+  map.set("fluxrec.degraded.v1", String(Date.now() + 60_000));
+  assert.equal(api.getDegradedState().degraded, true);
+  assert.equal(api.getDegradedState().source, "cache");
+});
+
+test("CMO seeded read compat: stats on madebycmo, everything else gated", async () => {
+  const { api } = load();
+  assert.equal(api.getCmoApiBase(), "https://vm-server.madebycmo.com");
+  const health = { ok: true, dbWritable: true, replication: { origin: "vm", appliedEvents: 0 } };
+  assert.equal(api.cmoMayServeSeededRead(health, "/fluxsocial/stats"), true);
+  assert.equal(api.cmoMayServeSeededRead(health, "/fluxsocial/rooms/public?take=100"), true);
+  assert.equal(api.cmoMayServeSeededRead(health, "/rooms"), false);
+  assert.equal(api.cmoMayServeSeededRead(health, "/api/presence/online"), false);
+  assert.equal(api.cmoMayServeSeededRead(null, "/fluxsocial/stats"), false);
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    return url.endsWith("/health")
+      ? { ok: true, status: 200, json: async () => health }
+      : { ok: true, status: 200, json: async () => ({ playersOnline: 0, accounts: 210 }) };
+  };
+  const stats = await api.fetchCmoSeededRead("/fluxsocial/stats", fetchImpl);
+  assert.equal(stats.accounts, 210);
+  assert.match(calls[1], /^https:\/\/vm-server\.madebycmo\.com\/fluxsocial\/stats$/);
+  assert.equal(await api.fetchCmoSeededRead("/rooms", fetchImpl), null);
+  // Legacy name still works and uses the new gate.
+  const again = await api.fetchCmoReadIfReplicated("/fluxsocial/stats", fetchImpl);
+  assert.equal(again.accounts, 210);
 });
 
 test("clear state drops caches and queued writes (sign-out)", () => {

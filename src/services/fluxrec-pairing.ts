@@ -17,6 +17,7 @@
 import {
   clearFluxFallbackState,
   enqueueOutbox,
+  fetchCmoReadResult,
   flushOutbox,
   isBackendUnavailableStatus,
   markBackendDegraded,
@@ -275,6 +276,29 @@ async function request<T>(
 }
 
 /**
+ * Signed-in GET (me/status/privacy): CMO backup first with the same
+ * website session token, Cloudflare second. A CMO success marks the
+ * degraded flag source "cmo" (inside fetchCmoReadResult) and must not
+ * clear it; a Cloudflare success clears it. 401 from both surfaces as
+ * the usual unauthorized error from the Cloudflare attempt; a CMO 401
+ * with Cloudflare healthy serves Cloudflare. Writes never use this —
+ * exchange/link/unlink/privacy POST stay Cloudflare-only via request().
+ */
+async function requestRead<T>(
+  path: string,
+  token: string,
+  validate: (data: T) => boolean
+): Promise<T> {
+  const cmo = await fetchCmoReadResult<T>(path, { token, validate });
+  if (cmo.data !== null) return cmo.data;
+  return request<T>(path, { token, context: "session" });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
  * Exchange the 6-digit in-game pairing code for a website session token.
  * The code is single-use — it burns whether it succeeds or was expired.
  */
@@ -425,10 +449,15 @@ export async function signInWithFluxRecAccount(
 
 /** Validate the stored session token — call on page load. */
 export async function getFluxSocialMe(token: string): Promise<FluxSocialLinkedAccount> {
-  return request<FluxSocialLinkedAccount>("/fluxsocial/me", {
+  return requestRead<FluxSocialLinkedAccount>(
+    "/fluxsocial/me",
     token,
-    context: "session",
-  });
+    (d) =>
+      isRecord(d) &&
+      typeof d.accountId === "number" &&
+      typeof d.username === "string" &&
+      d.username.length > 0
+  );
 }
 
 const IMG_API = "https://img.ripo-ripoteam.workers.dev";
@@ -463,7 +492,9 @@ export async function syncGameAvatarToProfile(
 
 /** Lightweight link status (accepts either game JWT or website token). */
 export async function getFluxSocialStatus(token: string): Promise<{ linked: boolean; privacy: FluxSocialPrivacy }> {
-  return request("/fluxsocial/status", { token, context: "session" });
+  return requestRead("/fluxsocial/status", token, (d) =>
+    isRecord(d) && typeof d.linked === "boolean"
+  );
 }
 
 /** Revoke the website session — instant, idempotent. */
@@ -476,7 +507,15 @@ export async function unlinkFluxSocial(token: string): Promise<void> {
 }
 
 export async function getFluxSocialPrivacy(token: string): Promise<FluxSocialPrivacy> {
-  return request<FluxSocialPrivacy>("/fluxsocial/privacy", { token, context: "session" });
+  return requestRead<FluxSocialPrivacy>(
+    "/fluxsocial/privacy",
+    token,
+    (d) =>
+      isRecord(d) &&
+      ["showProfile", "showRooms", "showPhotos", "showInventions"].some(
+        (k) => typeof d[k] === "boolean"
+      )
+  );
 }
 
 export async function updateFluxSocialPrivacy(
