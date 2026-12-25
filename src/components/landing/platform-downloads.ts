@@ -26,12 +26,6 @@ export const PLATFORM_DOWNLOADS = [
     href: "https://github.com/riporipoteam-ctrl/rrflux/releases/download/fluxrec-ios-v1/FluxRec-iOS-2026032301.ipa",
   },
   {
-    id: "android",
-    label: "Android",
-    detail: "APK (.apk)",
-    href: "https://github.com/riporipoteam-ctrl/rrflux/releases/download/flux-rec-android-v1.1.90/FluxRec-Android.apk",
-  },
-  {
     id: "quest",
     label: "Quest",
     detail: "Beta APK + OBB",
