@@ -28,7 +28,19 @@ function load(fetch, cache = new Map(), opts = {}) {
     require: (id) =>
       id.includes("flux-fallback")
         ? fallback
-        : { getFluxRecApiBase: () => opts.base ?? "" },
+        : {
+            getFluxRecApiBase: () => opts.base ?? "",
+            // Mirrors fluxrec-pairing.gameAvatarUrl: exact game picture,
+            // placeholder default resolves to null.
+            gameAvatarUrl: (profileImage) => {
+              const value = profileImage?.trim();
+              if (!value || /^defaultprofileimage\./i.test(value) || /^rec[a-z]+$/i.test(value))
+                return null;
+              return value.startsWith("http")
+                ? value
+                : `https://img.ripo-ripoteam.workers.dev/${value.replace(/^\/+/, "")}`;
+            },
+          },
   });
   return exports;
 }

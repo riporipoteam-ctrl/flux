@@ -71,7 +71,8 @@ import { profilePath } from "@/lib/routes";
 import FluxRecAdminPanel from "@/components/admin/fluxrec-admin-panel";
 import CloudPlayPanel from "@/components/admin/cloud-play-panel";
 import { getPlayerDetail, listGameReports, listNewGameAccounts, resolveGameReport, type GameReport, type NewGameAccount, type PlayerDetail } from "@/services/fluxrec-admin";
-import { gameAvatarUrl } from "@/services/fluxrec-pairing";
+import { gameAvatarUrl, gameImageFallbackUrl, isDefaultGameProfileImage } from "@/services/fluxrec-pairing";
+import { GameAvatar } from "@/components/admin/game-avatar";
 
 type AdminTab = "overview" | "fluxrec" | "newaccounts" | "users" | "reports" | "content" | "logs";
 
@@ -105,23 +106,32 @@ export default function AdminCommandCenter() {
 
   const load = async () => {
     setLoading(true);
-    try {
-      const [nextUsers, nextReports, nextContent, nextLogs] = await Promise.all([
+    // Each source settles on its own: one backend being down (e.g.
+    // Cloudflare capped) must not blank every admin tab — the tabs that
+    // can load still load, and only the failed slice is reported.
+    const [usersResult, reportsResult, contentResult, logsResult] =
+      await Promise.allSettled([
         listUsers(180),
         getReports(100),
         listAdminActiveContent(),
         getAdminLogs(100),
       ]);
-      setUsersList(nextUsers);
-      setReports(nextReports);
-      setContent(nextContent);
-      setLogs(nextLogs as Array<Record<string, unknown>>);
-      if (selected) setSelected(nextUsers.find((item) => item.uid === selected.uid) || null);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load admin data");
-    } finally {
-      setLoading(false);
-    }
+    const failures: string[] = [];
+    if (usersResult.status === "fulfilled") {
+      setUsersList(usersResult.value);
+      if (selected)
+        setSelected(usersResult.value.find((item) => item.uid === selected.uid) || null);
+    } else failures.push("users");
+    if (reportsResult.status === "fulfilled") setReports(reportsResult.value);
+    else failures.push("reports");
+    if (contentResult.status === "fulfilled") setContent(contentResult.value);
+    else failures.push("content");
+    if (logsResult.status === "fulfilled")
+      setLogs(logsResult.value as Array<Record<string, unknown>>);
+    else failures.push("audit logs");
+    if (failures.length)
+      toast.error(`Could not load ${failures.join(", ")} — the rest of admin still works. Refresh to retry.`);
+    setLoading(false);
   };
 
   useEffect(() => { void load(); }, []);
@@ -328,27 +338,10 @@ function NewAccountsPanel() {
   );
 }
 
-const AVATAR_COLORS = ["#0284c7", "#7c3aed", "#db2777", "#ea580c", "#059669", "#d97706", "#4f46e5", "#0d9488", "#dc2626", "#65a30d"];
-// Default in-game picture names (e.g. "recblue") resolve to a 1x1 blank
-// placeholder on the image CDN, so they must never render as an <img>.
-const DEFAULT_PICTURE = /^rec[a-z]+$/i;
-
-function GameAvatar({ profileImage, name, size = 44 }: { profileImage?: string | null; name: string; size?: number }) {
-  const raw = profileImage?.trim() || "";
-  const url = raw && !DEFAULT_PICTURE.test(raw) ? gameAvatarUrl(raw) : null;
-  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
-  if (url && brokenUrl !== url) return <img src={url} alt={name} width={size} height={size} loading="lazy" onError={() => setBrokenUrl(url)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) setBrokenUrl(url); }} className="shrink-0 rounded-full bg-muted object-cover" style={{ width: size, height: size }} />;
-  const clean = (name || "?").trim();
-  const initials = clean.split(/\s+/).slice(0, 2).map((w) => w.slice(0, 1)).join("").toUpperCase() || "?";
-  let hash = 0;
-  for (const ch of clean.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return <span aria-label={name} className="grid shrink-0 place-items-center rounded-full font-black text-white" style={{ width: size, height: size, fontSize: Math.max(10, size * 0.36), backgroundColor: AVATAR_COLORS[hash % AVATAR_COLORS.length] }}>{initials}</span>;
-}
-
 function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: PlayerDetail; loading: boolean; onClose: () => void; onOpen: (id: number) => void }) {
   const pl = detail.player;
   const bannerRaw = pl.bannerImage?.trim() || "";
-  const banner = bannerRaw && !DEFAULT_PICTURE.test(bannerRaw) ? gameAvatarUrl(bannerRaw) : null;
+  const banner = bannerRaw && !isDefaultGameProfileImage(bannerRaw) ? gameAvatarUrl(bannerRaw) : null;
   const [brokenBanner, setBrokenBanner] = useState<string | null>(null);
   const bannerBroken = banner !== null && brokenBanner === banner;
   const fmt = (v: string | null) => v ? new Date(v).toLocaleString() : "—";
@@ -395,7 +388,7 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
 
           <h4 className="mt-7 text-base font-black">Pictures ({detail.photoCount})</h4>
           {detail.photos.length ? <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{detail.photos.map((ph, i) => (
-            <a key={ph.id ?? i} href={ph.imageUrl} target="_blank" rel="noreferrer"><img src={ph.imageUrl} alt="" loading="lazy" className="aspect-square w-full rounded-2xl object-cover" /></a>))}</div>
+            <a key={ph.id ?? i} href={ph.imageUrl} target="_blank" rel="noreferrer"><img src={ph.imageUrl} alt="" loading="lazy" onError={(e) => { const fb = gameImageFallbackUrl(ph.imageUrl); if (fb && e.currentTarget.src !== fb) e.currentTarget.src = fb; }} className="aspect-square w-full rounded-2xl object-cover" /></a>))}</div>
           : <p className="mt-2 text-sm text-muted-foreground">No pictures yet.</p>}
 
           <h4 className="mt-7 text-base font-black">Friends ({detail.friendCount})</h4>
@@ -412,10 +405,16 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
 
 function RoomThumb({ imageName, name }: { imageName?: string | null; name: string }) {
   const raw = imageName?.trim() || "";
-  const url = raw && !DEFAULT_PICTURE.test(raw) ? gameAvatarUrl(raw) : null;
-  const [broken, setBroken] = useState(false);
-  if (!url || broken) return <div className="grid aspect-video place-items-center bg-muted"><Gamepad2 className="h-6 w-6 text-muted-foreground" /></div>;
-  return <img src={url} alt={name} loading="lazy" onError={() => setBroken(true)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) setBroken(true); }} className="aspect-video w-full object-cover" />;
+  const primary = raw && !isDefaultGameProfileImage(raw) ? gameAvatarUrl(raw) : null;
+  const fallback = gameImageFallbackUrl(raw);
+  const [failed, setFailed] = useState<string[]>([]);
+  const url =
+    primary && !failed.includes(primary) ? primary
+    : fallback && fallback !== primary && !failed.includes(fallback) ? fallback
+    : null;
+  if (!url) return <div className="grid aspect-video place-items-center bg-muted"><Gamepad2 className="h-6 w-6 text-muted-foreground" /></div>;
+  const fail = () => setFailed((prev) => (prev.includes(url) ? prev : [...prev, url]));
+  return <img src={url} alt={name} loading="lazy" onError={fail} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) fail(); }} className="aspect-video w-full object-cover" />;
 }
 
 function Metric({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) { return <div className="rounded-[22px] border border-black/7 bg-white p-4 dark:border-white/10 dark:bg-[#101114]"><Icon className="h-5 w-5 text-violet-500" /><p className="mt-4 text-2xl font-black">{value}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p></div>; }

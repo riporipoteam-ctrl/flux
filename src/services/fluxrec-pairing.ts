@@ -19,6 +19,7 @@ import {
   enqueueOutbox,
   fetchCmoReadResult,
   flushOutbox,
+  getCmoApiBase,
   isBackendUnavailableStatus,
   markBackendDegraded,
   markBackendHealthy,
@@ -462,11 +463,74 @@ export async function getFluxSocialMe(token: string): Promise<FluxSocialLinkedAc
 
 const IMG_API = "https://img.ripo-ripoteam.workers.dev";
 
-/** Full URL for a game profile image value (object key or already a URL). */
+/**
+ * Placeholder profile pictures the game stores before a player sets an
+ * avatar/camera picture: every new account starts as
+ * "DefaultProfileImage.jpg" (accounts-db defaultAccount), and the client
+ * preset names ("recblue", …) resolve to the same 1x1 blank on the img
+ * worker. They are NOT a picture — rendering them shows a white/blank
+ * circle, which is exactly the "profile pictures don't show" bug in
+ * admin. A real in-game picture is an object key the game uploaded:
+ * "profile/<date>/<uuid>.jpg" (avatar render, ProfileThumbnail) or
+ * "sharecamera/<date>/<uuid>.jpg" (camera picture).
+ */
+export function isDefaultGameProfileImage(
+  profileImage?: string | null
+): boolean {
+  const value = profileImage?.trim().replace(/^\/+/, "") || "";
+  if (!value) return true;
+  if (/^defaultprofileimage\.(jpe?g|png)$/i.test(value)) return true;
+  if (/^rec[a-z]+$/i.test(value)) return true;
+  // Already-expanded placeholder URL (synced to a Flux profile earlier).
+  return /\/defaultprofileimage\.(jpe?g|png)(\?|#|$)/i.test(value);
+}
+
+/** Encode an img-worker object key segment by segment (slashes stay). */
+function encodeImageKey(key: string): string {
+  return key
+    .replace(/^\/+/, "")
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
+/**
+ * Full URL for a game profile image value (object key or already a URL),
+ * exactly the picture the game shows. Null for the placeholder values
+ * above so callers render their initials/portrait fallback instead of a
+ * blank 1x1.
+ */
 export function gameAvatarUrl(profileImage?: string | null): string | null {
   const value = profileImage?.trim();
-  if (!value) return null;
-  return value.startsWith("http") ? value : `${IMG_API}/${value}`;
+  if (!value || isDefaultGameProfileImage(value)) return null;
+  return /^https?:\/\//i.test(value)
+    ? value
+    : `${IMG_API}/${encodeImageKey(value)}`;
+}
+
+/**
+ * Backup URL for a game image when the Cloudflare img worker is capped /
+ * unreachable: the CMO server's /img/<key> route. Accepts an object key
+ * or a full img-worker URL (detail/spectate photo URLs). Null when the
+ * value is a placeholder or not a game image at all.
+ */
+export function gameImageFallbackUrl(
+  image?: string | null
+): string | null {
+  const value = image?.trim();
+  if (!value || isDefaultGameProfileImage(value)) return null;
+  let key = value;
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      if (!url.hostname.endsWith("workers.dev")) return null;
+      key = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+    } catch {
+      return null;
+    }
+  }
+  if (!key || isDefaultGameProfileImage(key)) return null;
+  return `${getCmoApiBase()}/img/${encodeImageKey(key)}`;
 }
 
 /**

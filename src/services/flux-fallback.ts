@@ -392,8 +392,15 @@ export async function probeCmoHealth(
  * The only GET paths CMO may serve, in the same shapes as Cloudflare.
  * Public reads plus the signed-in reads the website session token unlocks
  * on CMO. Economy (tokens/shop/purchase), account writes (exchange, link,
- * unlink, signup, privacy POST) and everything else stay Cloudflare-only:
- * this client never sends CMO a write.
+ * unlink, signup, privacy POST) and everything else stay Cloudflare-only
+ * on the social surfaces: this client never sends CMO a social write.
+ * The admin/mod GETs below are owner/mod-only reads (new accounts, player
+ * search/detail, reports, bans, loading screens, announcements, appeals,
+ * proposals, spectate) — without them every admin page died whenever
+ * Cloudflare was capped, even though CMO holds the same accounts. Admin
+ * calls go Cloudflare-first and only fall back to CMO on quota/network
+ * failure (see fluxrec-admin.ts); this allowlist is the read set that
+ * fallback may use.
  */
 const CMO_READ_EXACT_PATHS: ReadonlySet<string> = new Set([
   "/fluxsocial/stats",
@@ -405,6 +412,19 @@ const CMO_READ_EXACT_PATHS: ReadonlySet<string> = new Set([
   "/fluxsocial/status",
   "/fluxsocial/privacy",
   "/fluxsocial/presence",
+  "/api/admin/v1/players/new",
+  "/api/admin/v1/players/search",
+  "/api/admin/v1/players/detail",
+  "/api/admin/v1/players/online",
+  "/api/admin/v1/bans/list",
+  "/api/admin/v1/loading-screens/list",
+  "/api/admin/v1/ban-appeals/list",
+  "/api/admin/v1/announcements/list",
+  "/api/admin/v1/reports/list",
+  "/api/admin/v1/ban-proposals/list",
+  "/api/admin/v1/troll/spectate",
+  "/api/mod/v1/me",
+  "/api/mod/v1/reports/list",
 ]);
 
 const CMO_READ_ID_PATTERNS: readonly RegExp[] = [

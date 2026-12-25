@@ -34,6 +34,14 @@ import {
   type SpectatePreview,
   type TrollAction,
 } from "@/services/fluxrec-admin";
+import { GameAvatar } from "@/components/admin/game-avatar";
+import { gameImageFallbackUrl } from "@/services/fluxrec-pairing";
+
+/** Retry a game image through the CMO backup /img route once. */
+function retryViaCmo(e: { currentTarget: HTMLImageElement }, url?: string | null) {
+  const fb = gameImageFallbackUrl(url);
+  if (fb && e.currentTarget.src !== fb) e.currentTarget.src = fb;
+}
 
 const SCREEN_DURATIONS: Array<{ label: string; value: LoadingScreenDuration }> = [
   { label: "1 hour", value: "1h" },
@@ -138,8 +146,13 @@ export default function FluxRecAdminPanel() {
               onClick={() => setSelected(p)}
               className={selected?.accountId === p.accountId ? "is-selected" : ""}
             >
-              <strong>{p.displayName || p.username}</strong>
-              <span>@{p.username} · #{p.accountId}{p.isDeveloper ? " · developer" : ""}{p.isModerator ? " · moderator" : ""}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <GameAvatar profileImage={p.profileImage} name={p.displayName || p.username} size={40} />
+                <span>
+                  <strong>{p.displayName || p.username}</strong>
+                  <span style={{ display: "block" }}>@{p.username} · #{p.accountId}{p.isDeveloper ? " · developer" : ""}{p.isModerator ? " · moderator" : ""}</span>
+                </span>
+              </span>
             </button>
           ))}
         </div>
@@ -369,7 +382,7 @@ function LoadingScreensManager() {
         {screens.map((s) => (
           <article key={s.id}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={s.imageUrl} alt={s.title} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
+            <img src={s.imageUrl} alt={s.title} onError={(e) => retryViaCmo(e, s.imageUrl)} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
             <h3>{s.title}</h3>
             <p>{s.description || "—"} · {s.active ? "Active (rotating)" : "Paused"} · {expiryLabel(s)}</p>
             <div className="fluxrec-admin-row">
@@ -518,7 +531,7 @@ function AnnouncementsManager() {
                 {results.map((pl) => (
                   <Button key={pl.accountId} type="button" variant="outline" className="rounded-full"
                     onClick={() => { setTargets([...targets, pl]); setResults(results.filter((r) => r.accountId !== pl.accountId)); }}>
-                    + @{pl.username} (#{pl.accountId})
+                    <GameAvatar profileImage={pl.profileImage} name={pl.displayName || pl.username} size={24} /> + @{pl.username} (#{pl.accountId})
                   </Button>
                 ))}
                 {targets.length > 0 ? (
@@ -526,7 +539,7 @@ function AnnouncementsManager() {
                     {targets.map((t) => (
                       <Button key={t.accountId} type="button" variant="secondary" className="rounded-full"
                         onClick={() => setTargets(targets.filter((x) => x.accountId !== t.accountId))}>
-                        @{t.username} ✕
+                        <GameAvatar profileImage={t.profileImage} name={t.displayName || t.username} size={24} /> @{t.username} ✕
                       </Button>
                     ))}
                   </div>
@@ -550,7 +563,7 @@ function AnnouncementsManager() {
           <article key={a.announcementId}>
             {a.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={a.imageUrl} alt={a.title} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
+              <img src={a.imageUrl} alt={a.title} onError={(e) => retryViaCmo(e, a.imageUrl)} style={{ width: "100%", borderRadius: 16, marginBottom: 12 }} />
             ) : null}
             <h3>{a.title}</h3>
             <p>{a.body} · {new Date(a.createdAt).toLocaleString()}
@@ -672,7 +685,7 @@ function TrollManager({
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
                 {preview.photos.map((ph, i) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={ph.id ?? i} src={ph.imageUrl} alt={`@${name} photo`} style={{ width: "100%", borderRadius: 12 }} />
+                  <img key={ph.id ?? i} src={ph.imageUrl} alt={`@${name} photo`} onError={(e) => retryViaCmo(e, ph.imageUrl)} style={{ width: "100%", borderRadius: 12 }} />
                 ))}
               </div>
             ) : (

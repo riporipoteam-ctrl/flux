@@ -17,7 +17,7 @@
  *   POST {base}/fluxsocial/shop/purchase
  */
 
-import { getFluxRecApiBase } from "@/services/fluxrec-pairing";
+import { gameAvatarUrl, getFluxRecApiBase } from "@/services/fluxrec-pairing";
 import {
   enqueueOutbox,
   fetchCmoRead,
@@ -130,12 +130,10 @@ interface CreatorPayload {
   }>;
 }
 
-function creatorAvatarUrl(profileImage?: string | null): string | null {
-  if (!profileImage) return null;
-  return profileImage.startsWith("http")
-    ? profileImage
-    : `${IMG_API}/${profileImage.replace(/^\//, "")}`;
-}
+// Exact in-game picture (avatar render or camera photo); the placeholder
+// default resolves to null so creator cards show their fallback, not a
+// blank 1x1. Shared with admin/profile so every surface matches the game.
+const creatorAvatarUrl = gameAvatarUrl;
 
 /** Apply a batched creators payload; ids the batch omitted have no account. */
 function applyCreatorBatch(data: CreatorPayload, wanted: number[]): boolean {

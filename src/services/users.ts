@@ -26,6 +26,7 @@ import { cleanSocialLinks, stripUndefined } from "@/lib/firestore-safe";
 import { COIN_REWARDS } from "@/lib/constants";
 import { DEFAULT_AVATARS } from "@/lib/default-avatars";
 import { fetchCmoRead } from "@/services/flux-fallback";
+import { gameAvatarUrl, isDefaultGameProfileImage } from "@/services/fluxrec-pairing";
 
 const OWNER_EMAILS = ["ripo.ripoteam@gmail.com"];
 const DEFAULT_AI_LIMIT = 20;
@@ -130,17 +131,12 @@ function fetchGameIdentity(accountId:number){
   }
   return hit;
 }
-function gameAvatarUrl(profileImage?:string|null):string|null{
-  if(!profileImage) return null;
-  return profileImage.startsWith("http") ? profileImage
-    : `https://img.ripo-ripoteam.workers.dev/${profileImage.replace(/^\//,"")}`;
-}
 export function gameAccountIdFromEmail(email?:string|null):number|null{
   const m=/^fluxrec-(\d+)@flux\.sitey\.my$/i.exec(email||""); return m?Number(m[1]):null;
 }
 function identityLooksBroken(p:UserProfile):boolean{
   const id=gameAccountIdFromEmail(p.email); if(!id) return false;
-  return !String(p.username||"").trim() || p.displayName===`fluxrec-${id}` || !p.avatarUrl || p.avatarUrl.startsWith("/avatars/");
+  return !String(p.username||"").trim() || p.displayName===`fluxrec-${id}` || !p.avatarUrl || p.avatarUrl.startsWith("/avatars/") || isDefaultGameProfileImage(p.avatarUrl);
 }
 /** Game account is identity source of truth: overlay real username/display/avatar
  * whenever a game-linked profile doc still carries placeholder identity

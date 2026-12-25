@@ -1,18 +1,97 @@
 import { FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
+import {
+  getCmoApiBase,
+  isBackendUnavailableStatus,
+  isCmoReadPath,
+  markBackendDegraded,
+  markBackendHealthy,
+  markCmoServing,
+  readReadCache,
+  tokenCacheTag,
+  writeReadCache,
+} from "@/services/flux-fallback";
 
+/**
+ * Flux Rec game admin client (new accounts, player search/detail, bans,
+ * tokens, reports, loading screens, announcements, troll, mod queue).
+ *
+ * Cloudflare (api worker) is the source of truth and is tried first —
+ * admin is owner-only, low volume, and several actions move tokens/bans,
+ * so it does not go CMO-first like the social reads. When Cloudflare is
+ * capped/unreachable (429 quota, 5xx, network, timeout) the SAME request
+ * — same path, same website session token, same body — goes to the CMO
+ * backup server, which holds the replicated accounts. Before this, every
+ * admin page was hard-wired to the Cloudflare worker and died outright
+ * whenever Cloudflare was off, while the rest of Flux Social kept
+ * working from CMO. GETs also keep a last-good copy so the pages still
+ * render (labelled degraded) if both backends are unreachable.
+ *
+ * Admin writes are never queued/replayed locally: a ban or token grant
+ * either lands on Cloudflare or CMO live, or fails visibly. Cloud-play
+ * is excluded from the CMO fallback — it drives a session on the owner's
+ * PC through Cloudflare and must never start twice.
+ */
 const API_BASE = "https://api.ripo-ripoteam.workers.dev";
 
+/** 8s timeout so a hung worker never leaves an admin page spinning. */
+function adminTimeoutSignal(): AbortSignal | undefined {
+  try {
+    return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+      ? AbortSignal.timeout(8000)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function mayUseCmoFallback(path: string, method: string): boolean {
+  if (path.startsWith("/api/admin/v1/cloud-play/")) return false;
+  if (method === "GET") return isCmoReadPath(path);
+  // Writes only ever reach CMO after Cloudflare proved unavailable, and
+  // only for the admin/mod surfaces (never economy/social writes).
+  return (
+    path.startsWith("/api/admin/v1/") || path.startsWith("/api/mod/v1/")
+  );
+}
+
 async function adminFetch(path: string, init: RequestInit): Promise<Response> {
-  const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
-  const doFetch = (t: string | null) =>
-    fetch(`${API_BASE}${path}`, {
+  const method = (init.method ?? "GET").toUpperCase();
+  const doFetch = (base: string, t: string | null) =>
+    fetch(`${base}${path}`, {
       ...init,
       headers: {
         ...(init.headers as Record<string, string> | undefined),
         ...(t ? { Authorization: `Bearer ${t}` } : {}),
       },
+      signal: adminTimeoutSignal(),
     });
-  let res = await doFetch(token);
+  const tryCmo = async (t: string | null): Promise<Response | null> => {
+    if (!mayUseCmoFallback(path, method)) return null;
+    try {
+      const res = await doFetch(getCmoApiBase(), t);
+      if (res.ok) {
+        markCmoServing();
+        return res;
+      }
+      // CMO answered but cannot serve this (route/auth not there yet):
+      // fall through so the caller surfaces the Cloudflare failure, not
+      // a confusing backup-server error.
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  let token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+  let res: Response;
+  try {
+    res = await doFetch(API_BASE, token);
+  } catch (networkError) {
+    markBackendDegraded();
+    const cmo = await tryCmo(token);
+    if (cmo) return cmo;
+    throw networkError;
+  }
   if (res.status === 401) {
     // One website session per account: signing in on another device/browser
     // rotates it and this tab's token dies silently. Re-issue from the
@@ -21,25 +100,65 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
       const { ensureFluxConnection } = await import("@/services/fluxrec-pairing");
       await ensureFluxConnection();
       const fresh = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
-      if (fresh && fresh !== token) res = await doFetch(fresh);
+      if (fresh && fresh !== token) {
+        token = fresh;
+        res = await doFetch(API_BASE, fresh);
+      }
     } catch { /* fall through to the 401 below */ }
   }
+  if (isBackendUnavailableStatus(res.status)) {
+    markBackendDegraded();
+    const cmo = await tryCmo(token);
+    if (cmo) return cmo;
+    return res;
+  }
+  if (res.ok) markBackendHealthy();
   return res;
 }
 
+/** Last-good GET copy, keyed by path + session (never the raw token). */
+function adminCacheKey(path: string): string {
+  const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY) || "";
+  return `admin:${tokenCacheTag(token)}:${path}`;
+}
+const ADMIN_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 async function adminCall<T>(path: string, body?: Record<string, unknown>): Promise<T> {
-  const res = await adminFetch(path, {
-    method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const isGet = !body;
+  let res: Response;
+  try {
+    res = await adminFetch(path, {
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    if (isGet) {
+      const cached = readReadCache<T>(adminCacheKey(path), ADMIN_CACHE_MAX_AGE_MS);
+      if (cached !== null) {
+        markBackendDegraded();
+        return cached;
+      }
+    }
+    throw new Error(
+      "Admin backend unreachable — Cloudflare and the backup server both failed to answer. Try again in a bit."
+    );
+  }
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok)
+  if (!res.ok) {
+    if (isGet && isBackendUnavailableStatus(res.status)) {
+      const cached = readReadCache<T>(adminCacheKey(path), ADMIN_CACHE_MAX_AGE_MS);
+      if (cached !== null) return cached;
+    }
     throw new Error(
       res.status === 401
         ? "Admin session expired — sign out and back in, then try again"
-        : data.error || `Admin request failed (${res.status})`
+        : isBackendUnavailableStatus(res.status)
+          ? "Admin backend is busy/down (Cloudflare quota) and the backup server could not serve this yet — try again in a bit."
+          : data.error || `Admin request failed (${res.status})`
     );
+  }
+  if (isGet) writeReadCache(adminCacheKey(path), data);
   return data;
 }
 
