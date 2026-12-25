@@ -38,3 +38,44 @@ export const PLATFORM_DOWNLOADS = [
     href: "https://github.com/riporipoteam-ctrl/rrflux/releases/tag/fluxrec-quest-v1",
   },
 ] as const;
+
+type ReleaseAsset = {
+  name?: string;
+  browser_download_url?: string;
+};
+
+type Release = {
+  assets?: ReleaseAsset[];
+};
+
+/**
+ * The launcher installer from the newest GitHub release that ships one.
+ * Older releases only carry the game client zip, so releases are scanned
+ * newest-first for a FluxRec-Setup.exe asset. Returns null on any failure
+ * so callers can keep the pinned fallback above.
+ */
+export async function resolveLatestWindowsDownload(): Promise<string | null> {
+  try {
+    const response = await fetch(
+      "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=20",
+      { headers: { Accept: "application/vnd.github+json" } },
+    );
+    if (!response.ok) {
+      return null;
+    }
+    const releases = (await response.json()) as Release[];
+    for (const release of releases) {
+      for (const asset of release.assets ?? []) {
+        if (
+          asset.name?.toLowerCase() === "fluxrec-setup.exe" &&
+          asset.browser_download_url
+        ) {
+          return asset.browser_download_url;
+        }
+      }
+    }
+  } catch {
+    /* offline or rate-limited - the pinned fallback stays */
+  }
+  return null;
+}
