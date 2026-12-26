@@ -5,7 +5,7 @@
  * IPA, so the Windows button downloaded an .ipa).
  */
 export const WINDOWS_DOWNLOAD =
-  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.33/FluxRec-Setup.exe";
+  "https://github.com/riporipoteam-ctrl/rrflux/releases/download/ripo-team-launcher-v1.1.92/FluxRec-Setup.exe";
 
 export const ITCH_DOWNLOAD = "https://ripoteamdev.itch.io/flux-rec-launcher";
 /* Launch unlock: 20 Dec 2026 12:00 Europe/Sarajevo (CET, UTC+1).
