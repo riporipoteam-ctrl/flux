@@ -176,12 +176,32 @@ export interface NewGameAccount {
   source: "website" | "game";
   isDeveloper: boolean;
   isModerator: boolean;
+  /** Admin-granted verification badge (blue check) on the game account. */
+  isVerified: boolean;
+  /** Device/platform recorded at signup; null for accounts made before tracking. */
+  signupDevice: string | null;
+  signupPlatform: string | null;
+  /** Most recent device/platform seen at login/presence, when recorded. */
+  lastDevice: string | null;
+  lastPlatform: string | null;
+  /** Room the player is in right now; null when offline or in lobby/dorm. */
+  currentRoom: { roomId: number; name: string } | null;
 }
 
-export const listNewGameAccounts = (limit = 25, offset = 0, q = "") =>
-  adminCall<{ total: number; limit: number; offset: number; accounts: NewGameAccount[] }>(
-    `/api/admin/v1/players/new?limit=${limit}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ""}`
+export const listNewGameAccounts = (limit = 25, offset = 0, q = "", onlineOnly = false) =>
+  adminCall<{ total: number; limit: number; offset: number; onlineCount?: number; accounts: NewGameAccount[] }>(
+    `/api/admin/v1/players/new?limit=${limit}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ""}${onlineOnly ? "&online=1" : ""}`
   );
+
+export interface OnlinePlayer {
+  username: string;
+  accountId: number;
+  room: string | null;
+  roomId: number | null;
+  device?: string | null;
+  platform?: string | null;
+  isVerified?: boolean;
+}
 
 export interface GamePlayer {
   accountId: number;
@@ -190,6 +210,7 @@ export interface GamePlayer {
   profileImage?: string;
   isDeveloper?: boolean;
   isModerator?: boolean;
+  isVerified?: boolean;
 }
 
 export const searchGamePlayers = (q: string) =>
@@ -226,7 +247,7 @@ export const liftGameBan = (username: string) =>
 export const listGameBans = () => adminCall<{ bans: unknown[] }>("/api/admin/v1/bans/list");
 
 export const listOnlinePlayers = () =>
-  adminCall<{ players: unknown[] }>("/api/admin/v1/players/online");
+  adminCall<{ count: number; players: OnlinePlayer[] }>("/api/admin/v1/players/online");
 
 export interface LoadingScreen {
   id: string;
@@ -358,6 +379,27 @@ export const resolveGameReport = (id: number) =>
 export const setPlayerRank = (username: string, rank: "volunteer_mod" | "community_mod" | "developer" | "none") =>
   adminCall("/api/admin/v1/ranks/set", { username, rank });
 
+export interface SetPlayerVerifiedResult {
+  ok?: boolean;
+  username?: string;
+  accountId?: number;
+  isVerified?: boolean;
+}
+
+/**
+ * Add/remove the admin verification badge on a Flux Rec game account.
+ * Sends username + accountId and both isVerified/verified spellings so
+ * Cloudflare and the CMO backup accept the same body (same convention
+ * as ranks/set and membership/set).
+ */
+export const setPlayerVerified = (username: string, isVerified: boolean, accountId?: number) =>
+  adminCall<SetPlayerVerifiedResult>("/api/admin/v1/verification/set", {
+    username,
+    ...(accountId !== undefined ? { accountId } : {}),
+    isVerified,
+    verified: isVerified,
+  });
+
 export interface BanProposal {
   id: number; proposer_id: number; target_username: string; reason: string;
   duration_minutes: number; voice_ban: number; status: string; created_at: string;
@@ -410,14 +452,17 @@ export interface PlayerDetail {
     lastLoginTime: string | null; online: boolean; everPlayed: boolean;
     websiteLinked: boolean;
     source: "website" | "game"; isDeveloper: boolean; isModerator: boolean;
+    isVerified: boolean;
     hasPlus: boolean; level: number; xp: number;
+    signupDevice: string | null; signupPlatform: string | null;
+    lastDevice: string | null; lastPlatform: string | null;
     currentRoom: { roomId: number; name: string; imageName: string | null } | null;
   };
   rooms: Array<{ roomId: number | null; name: string; imageName: string | null; description: string | null; visits: number; accessibility: number | null }>;
   roomCount: number;
   photos: Array<{ id: number | null; imageUrl: string; roomId: number | null; createdAt: string | null }>;
   photoCount: number;
-  friends: Array<{ accountId: number; username: string; displayName: string; profileImage: string }>;
+  friends: Array<{ accountId: number; username: string; displayName: string; profileImage: string; isVerified?: boolean }>;
   friendCount: number;
 }
 
