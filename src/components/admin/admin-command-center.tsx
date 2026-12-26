@@ -70,7 +70,7 @@ import { cn, formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
 import FluxRecAdminPanel from "@/components/admin/fluxrec-admin-panel";
 import CloudPlayPanel from "@/components/admin/cloud-play-panel";
-import { getPlayerDetail, listGameReports, listNewGameAccounts, resolveGameReport, type GameReport, type NewGameAccount, type PlayerDetail } from "@/services/fluxrec-admin";
+import { getPlayerDetail, listGameReports, listNewGameAccounts, listOnlinePlayers, resolveGameReport, setPlayerVerified, type GameReport, type NewGameAccount, type OnlinePlayer, type PlayerDetail } from "@/services/fluxrec-admin";
 import { gameAvatarUrl, gameImageFallbackUrl, isDefaultGameProfileImage } from "@/services/fluxrec-pairing";
 import { GameAvatar } from "@/components/admin/game-avatar";
 
@@ -267,39 +267,116 @@ function NewAccountsPanel() {
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [query, setQuery] = useState("");
+  const [onlineOnly, setOnlineOnly] = useState(false);
+  const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayer[]>([]);
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<PlayerDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const openDetail = async (accountId: number) => {
     setDetailLoading(true);
-    try { setDetail(await getPlayerDetail(accountId)); }
+    try {
+      const data = await getPlayerDetail(accountId);
+      // Older backend copies may omit isVerified in detail: fall back to
+      // the row/chip state we already have instead of showing no badge.
+      const known = accounts.find((a) => a.accountId === accountId) ?? onlinePlayers.find((p) => p.accountId === accountId);
+      if (data.player.isVerified === undefined && known?.isVerified !== undefined) {
+        data.player.isVerified = Boolean(known.isVerified);
+      } else {
+        data.player.isVerified = Boolean(data.player.isVerified);
+      }
+      setDetail(data);
+    }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not load player"); }
     finally { setDetailLoading(false); }
   };
   const PAGE = 25;
-  const load = async (nextOffset: number, q: string) => {
-    setLoading(true);
+  const load = async (nextOffset: number, q: string, online = onlineOnly, silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const data = await listNewGameAccounts(PAGE, nextOffset, q.trim());
-      setAccounts(data.accounts ?? []);
+      const [data, onlineData] = await Promise.all([
+        listNewGameAccounts(PAGE, nextOffset, q.trim(), online),
+        listOnlinePlayers().catch(() => ({ count: 0, players: [] as OnlinePlayer[] })),
+      ]);
+      // Client-side guard too: older backend may ignore ?online=1.
+      const nextAccounts = online ? (data.accounts ?? []).filter((a) => a.online) : (data.accounts ?? []);
+      // Preserve a just-toggled badge if a backend copy omits isVerified.
+      setAccounts((prev) => {
+        const known = new Map(prev.map((a) => [a.accountId, a.isVerified]));
+        return nextAccounts.map((a) =>
+          a.isVerified === undefined && known.has(a.accountId)
+            ? { ...a, isVerified: Boolean(known.get(a.accountId)) }
+            : { ...a, isVerified: Boolean(a.isVerified) }
+        );
+      });
       setTotal(data.total ?? 0);
       setOffset(nextOffset);
+      setOnlinePlayers(onlineData.players ?? []);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load new accounts");
-    } finally { setLoading(false); }
+      if (!silent) toast.error(error instanceof Error ? error.message : "Could not load new accounts");
+    } finally { if (!silent) setLoading(false); }
   };
-  useEffect(() => { void load(0, ""); }, []);
+  const toggleVerified = async (target: { accountId: number; username: string; isVerified?: boolean }) => {
+    if (verifyingId !== null) return;
+    const nextVerified = !target.isVerified;
+    setVerifyingId(target.accountId);
+    try {
+      const result = await setPlayerVerified(target.username, nextVerified, target.accountId);
+      const applied = typeof result?.isVerified === "boolean" ? result.isVerified : nextVerified;
+      // Refresh every surface showing this player without a page reload:
+      // the New Accounts row, the online-now chips, and the open modal.
+      setAccounts((prev) => prev.map((a) => (a.accountId === target.accountId ? { ...a, isVerified: applied } : a)));
+      setOnlinePlayers((prev) => prev.map((p) => (p.accountId === target.accountId ? { ...p, isVerified: applied } : p)));
+      setDetail((prev) =>
+        prev && prev.player.accountId === target.accountId
+          ? { ...prev, player: { ...prev.player, isVerified: applied } }
+          : prev
+      );
+      toast.success(applied ? `Verification badge added to @${target.username}` : `Verification badge removed from @${target.username}`);
+      // Reconcile with the backend in the background (badge state above
+      // is preserved by load() if a copy omits isVerified).
+      void load(offset, query, onlineOnly, true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update verification badge");
+    } finally { setVerifyingId(null); }
+  };
+  useEffect(() => { void load(0, "", false); }, []);
+  // Live presence refresh while the panel is open.
+  useEffect(() => {
+    const t = setInterval(() => { void load(offset, query); }, 30000);
+    return () => clearInterval(t);
+  }, [offset, query, onlineOnly]);
   return (
     <section className="rounded-[28px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114] sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-black">New Flux Rec accounts</h2>
-          <p className="text-xs text-muted-foreground">Newest first · {total} total accounts</p>
+          <p className="text-xs text-muted-foreground">Newest first · {total} total accounts · <span className="font-black text-emerald-600">{onlinePlayers.length} online now</span></p>
         </div>
-        <Button variant="outline" className="rounded-full font-black" disabled={loading} onClick={() => void load(offset, query)}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Refresh
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant={onlineOnly ? "default" : "outline"} aria-pressed={onlineOnly} className="rounded-full font-black" disabled={loading}
+            onClick={() => { const next = !onlineOnly; setOnlineOnly(next); void load(0, query, next); }}>
+            <span className={`h-2.5 w-2.5 rounded-full ${onlineOnly ? "bg-white" : "bg-emerald-500"}`} /> Online only{onlinePlayers.length ? ` (${onlinePlayers.length})` : ""}
+          </Button>
+          <Button variant="outline" className="rounded-full font-black" disabled={loading} onClick={() => void load(offset, query)}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Refresh
+          </Button>
+        </div>
       </div>
+      {onlinePlayers.length ? (
+        <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[.06] p-3">
+          <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Online now ({onlinePlayers.length})</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {onlinePlayers.map((p) => (
+              <button key={p.accountId} type="button" onClick={() => void openDetail(p.accountId)}
+                className="flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-black hover:bg-muted dark:bg-[#101114]">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />@{p.username}{p.isVerified ? <VerifiedBadge /> : null}
+                <span className="font-bold text-muted-foreground">{p.room ? `in ${p.room}` : "lobby/dorm"}{p.platform || p.device ? ` · ${p.platform || p.device}` : ""}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="mt-4 flex gap-2">
         <Input value={query} onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void load(0, query)}
@@ -316,16 +393,29 @@ function NewAccountsPanel() {
               <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#101114] ${a.online ? "bg-emerald-500" : "bg-zinc-400"}`} title={a.online ? "Online now" : "Offline"} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-black">{a.displayName || a.username} <span className="font-bold text-muted-foreground">@{a.username} · #{a.accountId}</span></p>
+              <p className="flex items-center gap-1 truncate text-sm font-black"><span className="truncate">{a.displayName || a.username}</span>{a.isVerified ? <VerifiedBadge /> : null} <span className="truncate font-bold text-muted-foreground">@{a.username} · #{a.accountId}</span></p>
               <p className="text-[11px] leading-5 text-muted-foreground">
-                Level {a.level ?? 1} · Created {a.createdAt ? new Date(a.createdAt).toLocaleString() : "unknown"} · Last login {a.lastLoginTime ? new Date(a.lastLoginTime).toLocaleString() : "never recorded"} · {(a.websiteLinked ?? a.source === "website") ? "Website linked" : "Game only"} · {a.online ? "Online now" : "Offline"}
+                Level {a.level ?? 1} · Created {a.createdAt ? new Date(a.createdAt).toLocaleString() : "unknown"} · Last login {a.lastLoginTime ? new Date(a.lastLoginTime).toLocaleString() : "never recorded"} · {(a.websiteLinked ?? a.source === "website") ? "Website linked" : "Game only"} · {a.online ? `Online now${a.currentRoom ? ` in ${a.currentRoom.name}` : ""}` : "Offline"}
                 {a.isDeveloper ? " · developer" : ""}{a.isModerator ? " · moderator" : ""}
+                <br />Signup device: {a.signupPlatform || a.signupDevice || "not recorded (older account)"}
+                {a.lastPlatform || a.lastDevice ? ` · Last device: ${a.lastPlatform || a.lastDevice}` : ""}
               </p>
             </div>
+            <Button
+              type="button"
+              variant={a.isVerified ? "outline" : "default"}
+              aria-pressed={Boolean(a.isVerified)}
+              disabled={verifyingId !== null}
+              className="shrink-0 rounded-full text-xs font-black"
+              onClick={(e) => { e.stopPropagation(); void toggleVerified(a); }}
+            >
+              {verifyingId === a.accountId ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+              {a.isVerified ? "Remove verification badge" : "Add verification badge"}
+            </Button>
             <span className="rounded-full border border-border px-3 py-1.5 text-xs font-black">View</span>
           </article>
         ))}
-        {!loading && accounts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No accounts found.</p> : null}
+        {!loading && accounts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{onlineOnly ? "Nobody is online right now." : "No accounts found."}</p> : null}
       </div>
       <div className="mt-4 flex items-center justify-between">
         <Button variant="outline" className="rounded-full" disabled={loading || offset === 0} onClick={() => void load(Math.max(0, offset - PAGE), query)}>Newer</Button>
@@ -333,12 +423,12 @@ function NewAccountsPanel() {
         <Button variant="outline" className="rounded-full" disabled={loading || offset + PAGE >= total} onClick={() => void load(offset + PAGE, query)}>Older</Button>
       </div>
       {detailLoading && !detail ? createPortal(<div className="fixed inset-0 z-[200] grid place-items-center bg-black/50"><Loader2 className="h-8 w-8 animate-spin text-white" /></div>, document.body) : null}
-      {detail ? <PlayerDetailModal detail={detail} loading={detailLoading} onClose={() => setDetail(null)} onOpen={(id) => void openDetail(id)} /> : null}
+      {detail ? <PlayerDetailModal detail={detail} loading={detailLoading} verifying={verifyingId === detail.player.accountId} verifyDisabled={verifyingId !== null} onToggleVerified={() => void toggleVerified(detail.player)} onClose={() => setDetail(null)} onOpen={(id) => void openDetail(id)} /> : null}
     </section>
   );
 }
 
-function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: PlayerDetail; loading: boolean; onClose: () => void; onOpen: (id: number) => void }) {
+function PlayerDetailModal({ detail, loading, verifying, verifyDisabled, onToggleVerified, onClose, onOpen }: { detail: PlayerDetail; loading: boolean; verifying: boolean; verifyDisabled: boolean; onToggleVerified: () => void; onClose: () => void; onOpen: (id: number) => void }) {
   const pl = detail.player;
   const bannerRaw = pl.bannerImage?.trim() || "";
   const banner = bannerRaw && !isDefaultGameProfileImage(bannerRaw) ? gameAvatarUrl(bannerRaw) : null;
@@ -359,10 +449,23 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
           </div>
           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <h3 className="break-words text-2xl font-black leading-tight">{pl.displayName || pl.username}</h3>
-              <p className="mt-1 break-words text-sm font-bold text-muted-foreground">@{pl.username} · #{pl.accountId}{pl.isDeveloper ? " · developer" : ""}{pl.isModerator ? " · moderator" : ""}{pl.hasPlus ? " · Plus" : ""}</p>
+              <h3 className="flex items-center gap-1.5 break-words text-2xl font-black leading-tight">{pl.displayName || pl.username}{pl.isVerified ? <VerifiedBadge className="h-6 w-6" /> : null}</h3>
+              <p className="mt-1 break-words text-sm font-bold text-muted-foreground">@{pl.username} · #{pl.accountId}{pl.isVerified ? " · verified" : ""}{pl.isDeveloper ? " · developer" : ""}{pl.isModerator ? " · moderator" : ""}{pl.hasPlus ? " · Plus" : ""}</p>
             </div>
-            <Link href={profilePath(pl.username)} className="shrink-0 self-start rounded-full border border-border bg-white px-4 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">Flux profile</Link>
+            <div className="flex shrink-0 flex-wrap gap-2 self-start">
+              <Button
+                type="button"
+                variant={pl.isVerified ? "outline" : "default"}
+                aria-pressed={Boolean(pl.isVerified)}
+                disabled={verifyDisabled}
+                className="rounded-full text-xs font-black"
+                onClick={onToggleVerified}
+              >
+                {verifying ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+                {pl.isVerified ? "Remove verification badge" : "Add verification badge"}
+              </Button>
+              <Link href={profilePath(pl.username)} className="rounded-full border border-border bg-white px-4 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">Flux profile</Link>
+            </div>
           </div>
           {loading ? <p className="mt-3 flex items-center gap-2 text-xs font-bold text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p> : null}
           {pl.bio ? <p className="mt-4 text-sm leading-6">{pl.bio}</p> : null}
@@ -375,8 +478,13 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
             <MiniStat label="Rooms created" value={detail.roomCount} />
             <MiniStat label="Photos" value={detail.photoCount} />
             <MiniStat label="Website linked" value={(pl.websiteLinked ?? pl.source === "website") ? "Yes" : "No"} />
+            <MiniStat label="Verified" value={pl.isVerified ? "Yes" : "No"} />
+            <MiniStat label="Signup device" value={pl.signupPlatform || pl.signupDevice || "Not recorded"} />
+            <MiniStat label="Last device" value={pl.lastPlatform || pl.lastDevice || "Not recorded"} />
+            <MiniStat label="Signed up" value={pl.createdAt ? new Date(pl.createdAt).toLocaleDateString() : "—"} />
+            <MiniStat label="Last login" value={pl.lastLoginTime ? new Date(pl.lastLoginTime).toLocaleDateString() : "Never"} />
           </div>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">Account created {fmt(pl.createdAt)} · {pl.lastLoginTime ? `Last login ${fmt(pl.lastLoginTime)}` : pl.everPlayed ? "Last login not recorded" : "Never logged in to the game"}{pl.currentRoom ? ` · In room now: ${pl.currentRoom.name}` : ""}</p>
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">Account created {fmt(pl.createdAt)} · {pl.lastLoginTime ? `Last login ${fmt(pl.lastLoginTime)}` : pl.everPlayed ? "Last login not recorded" : "Never logged in to the game"}{pl.online ? (pl.currentRoom ? ` · Online now in room: ${pl.currentRoom.name}` : " · Online now (lobby/dorm)") : " · Offline"} · Signup device: {pl.signupPlatform || pl.signupDevice || "not recorded (older account)"}{pl.lastPlatform || pl.lastDevice ? ` · Last device: ${pl.lastPlatform || pl.lastDevice}` : ""}</p>
 
           <h4 className="mt-7 text-base font-black">Rooms ({detail.roomCount})</h4>
           {detail.rooms.length ? <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{detail.rooms.map((r) => (
@@ -394,7 +502,7 @@ function PlayerDetailModal({ detail, loading, onClose, onOpen }: { detail: Playe
           <h4 className="mt-7 text-base font-black">Friends ({detail.friendCount})</h4>
           {detail.friends.length ? <div className="mt-3 flex flex-wrap gap-2">{detail.friends.map((f) => (
             <button key={f.accountId} type="button" onClick={() => onOpen(f.accountId)} className="flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 text-xs font-black hover:bg-muted">
-              <GameAvatar profileImage={f.profileImage} name={f.displayName || f.username} size={26} />@{f.username}</button>))}</div>
+              <GameAvatar profileImage={f.profileImage} name={f.displayName || f.username} size={26} />@{f.username}{f.isVerified ? <VerifiedBadge /> : null}</button>))}</div>
           : <p className="mt-2 text-sm text-muted-foreground">No friends yet.</p>}
         </div>
       </div>
