@@ -1,0 +1,264 @@
+diff --git a/src/components/admin/admin-command-center.tsx b/src/components/admin/admin-command-center.tsx
+index 56b2518..6bfcb1a 100644
+--- a/src/components/admin/admin-command-center.tsx
++++ b/src/components/admin/admin-command-center.tsx
+@@ -370,13 +370,13 @@ function NewAccountsPanel() {
+     return () => clearInterval(t);
+   }, [offset, query, onlineOnly]);
+   return (
+-    <section className="rounded-[28px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114] sm:p-7">
+-      <div className="flex flex-wrap items-center justify-between gap-3">
++    <section className="overflow-hidden rounded-[28px] border border-black/7 bg-white p-3 dark:border-white/10 dark:bg-[#101114] sm:p-7">
++      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+         <div>
+           <h2 className="text-xl font-black">New Flux Rec accounts</h2>
+           <p className="text-xs text-muted-foreground">Newest first · {total} total accounts · <span className="font-black text-emerald-600">{onlinePlayers.length} online now</span></p>
+         </div>
+-        <div className="flex flex-wrap gap-2">
++        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+           <Button variant={onlineOnly ? "default" : "outline"} aria-pressed={onlineOnly} className="rounded-full font-black" disabled={loading}
+             onClick={() => { const next = !onlineOnly; setOnlineOnly(next); void load(0, query, next); }}>
+             <span className={`h-2.5 w-2.5 rounded-full ${onlineOnly ? "bg-white" : "bg-emerald-500"}`} /> Online only{onlinePlayers.length ? ` (${onlinePlayers.length})` : ""}
+@@ -392,32 +392,32 @@ function NewAccountsPanel() {
+           <div className="mt-2 flex flex-wrap gap-2">
+             {onlinePlayers.map((p) => (
+               <button key={p.accountId} type="button" onClick={() => void openDetail(p.accountId)}
+-                className="flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-black hover:bg-muted dark:bg-[#101114]">
++                className="flex max-w-full items-center gap-1.5 rounded-full border border-border bg-white px-3 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">
+                 <span className="h-2 w-2 rounded-full bg-emerald-500" />@{p.username}{p.isVerified ? <VerifiedBadge /> : null}
+-                <span className="font-bold text-muted-foreground">{p.room ? `in ${p.room}` : "lobby/dorm"}{p.platform || p.device ? ` · ${p.platform || p.device}` : ""}</span>
++                <span className="truncate font-bold text-muted-foreground">{p.room ? `in ${p.room}` : "lobby/dorm"}{p.platform || p.device ? ` · ${p.platform || p.device}` : ""}</span>
+               </button>
+             ))}
+           </div>
+         </div>
+       ) : null}
+-      <div className="mt-4 flex gap-2">
++      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+         <Input value={query} onChange={(e) => setQuery(e.target.value)}
+           onKeyDown={(e) => e.key === "Enter" && void load(0, query)}
+-          placeholder="Search username or display name…" className="h-11 rounded-2xl" />
++          placeholder="Search username or display name…" className="h-11 min-w-0 flex-1 rounded-2xl text-base sm:text-sm" />
+         <Button className="h-11 rounded-2xl font-black" disabled={loading} onClick={() => void load(0, query)}>
+           <Search className="h-4 w-4" /> Search
+         </Button>
+       </div>
+       <div className="mt-4 grid gap-2">
+         {accounts.map((a) => (
+-          <article key={a.accountId} onClick={() => void openDetail(a.accountId)} className="flex cursor-pointer flex-wrap items-center gap-3 rounded-2xl border border-border p-3 transition hover:bg-muted/60">
++          <article key={a.accountId} onClick={() => void openDetail(a.accountId)} className="flex cursor-pointer flex-wrap items-start gap-3 rounded-2xl border border-border p-3 transition hover:bg-muted/60 sm:items-center">
+             <span className="relative shrink-0">
+               <GameAvatar profileImage={a.profileImage} name={a.displayName || a.username} size={44} />
+               <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#101114] ${a.online ? "bg-emerald-500" : "bg-zinc-400"}`} title={a.online ? "Online now" : "Offline"} />
+             </span>
+             <div className="min-w-0 flex-1">
+               <p className="flex items-center gap-1 truncate text-sm font-black"><span className="truncate">{a.displayName || a.username}</span>{a.isVerified ? <VerifiedBadge /> : null} <span className="truncate font-bold text-muted-foreground">@{a.username} · #{a.accountId}</span></p>
+-              <p className="text-[11px] leading-5 text-muted-foreground">
++              <p className="break-words text-[11px] leading-5 text-muted-foreground">
+                 Level {a.level ?? 1} · Created {a.createdAt ? new Date(a.createdAt).toLocaleString() : "unknown"} · Last login {a.lastLoginTime ? new Date(a.lastLoginTime).toLocaleString() : "never recorded"} · {(a.websiteLinked ?? a.source === "website") ? "Website linked" : "Game only"} · {a.online ? `Online now${a.currentRoom ? ` in ${a.currentRoom.name}` : ""}` : "Offline"}
+                 {a.isDeveloper ? " · developer" : ""}{a.isModerator ? " · moderator" : ""}
+                 <br />Signup device: {a.signupPlatform || a.signupDevice || "not recorded (older account)"}
+@@ -429,18 +429,18 @@ function NewAccountsPanel() {
+               variant={a.isVerified ? "outline" : "default"}
+               aria-pressed={Boolean(a.isVerified)}
+               disabled={verifyingId !== null}
+-              className="shrink-0 rounded-full text-xs font-black"
++              className="order-3 h-11 w-full shrink-0 rounded-full text-xs font-black sm:order-none sm:h-9 sm:w-auto"
+               onClick={(e) => { e.stopPropagation(); void toggleVerified(a); }}
+             >
+               {verifyingId === a.accountId ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+               {a.isVerified ? "Remove verification badge" : "Add verification badge"}
+             </Button>
+-            <span className="rounded-full border border-border px-3 py-1.5 text-xs font-black">View</span>
++            <span className="hidden rounded-full border border-border px-3 py-1.5 text-xs font-black sm:inline">View</span>
+           </article>
+         ))}
+         {!loading && accounts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{onlineOnly ? "Nobody is online right now." : "No accounts found."}</p> : null}
+       </div>
+-      <div className="mt-4 flex items-center justify-between">
++      <div className="mt-4 flex items-center justify-between gap-2">
+         <Button variant="outline" className="rounded-full" disabled={loading || offset === 0} onClick={() => void load(Math.max(0, offset - PAGE), query)}>Newer</Button>
+         <span className="text-xs font-bold text-muted-foreground">{total ? `${offset + 1}–${Math.min(total, offset + accounts.length)} of ${total}` : ""}</span>
+         <Button variant="outline" className="rounded-full" disabled={loading || offset + PAGE >= total} onClick={() => void load(offset + PAGE, query)}>Older</Button>
+@@ -465,7 +465,7 @@ function PlayerDetailModal({ detail, loading, verifying, verifyDisabled, onToggl
+           {banner && !bannerBroken ? <img src={banner} alt="" onError={() => setBrokenBanner(banner)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) setBrokenBanner(banner); }} className="h-full w-full object-cover" /> : null}
+           <button type="button" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/50 text-lg font-black text-white">×</button>
+         </div>
+-        <div className="p-5 sm:p-7">
++        <div className="p-4 sm:p-7">
+           <div className="-mt-14">
+             <span className="relative inline-block shrink-0 rounded-full border-4 border-white dark:border-[#101114]"><GameAvatar profileImage={pl.profileImage} name={pl.displayName || pl.username} size={88} />
+               <span className={`absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-white ${pl.online ? "bg-emerald-500" : "bg-zinc-400"}`} /></span>
+diff --git a/src/components/shared/flux-degraded-banner.tsx b/src/components/shared/flux-degraded-banner.tsx
+index 08e9e6c..5c946d8 100644
+--- a/src/components/shared/flux-degraded-banner.tsx
++++ b/src/components/shared/flux-degraded-banner.tsx
+@@ -35,6 +35,9 @@ export function FluxDegradedBanner() {
+     };
+   }, []);
+ 
++  // Backup-server (CMO) service is live data — no popup. Banner only
++  // when showing the last saved copy or writes are queued to sync.
++  if (state.source === "cmo" && state.queuedWrites === 0) return null;
+   if (!state.degraded && state.queuedWrites === 0) return null;
+ 
+   return (
+@@ -57,9 +60,7 @@ export function FluxDegradedBanner() {
+         textAlign: "center",
+       }}
+     >
+-      {state.source === "cmo"
+-        ? "Flux Rec game data is loading from the backup server right now — posts and chat still work."
+-        : "Flux Rec game servers are busy right now — rooms and profile below are your last saved copy. Posts and chat still work."}
++      {"Flux Rec game servers are busy right now — rooms and profile below are your last saved copy. Posts and chat still work."}
+       {state.queuedWrites > 0
+         ? ` ${state.queuedWrites} change${state.queuedWrites === 1 ? "" : "s"} will sync automatically.`
+         : ""}
+diff --git a/src/data/flux-rec-rooms.ts b/src/data/flux-rec-rooms.ts
+index 6ce73f5..5756d2c 100644
+--- a/src/data/flux-rec-rooms.ts
++++ b/src/data/flux-rec-rooms.ts
+@@ -254,11 +254,9 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
+         writeReadCache("rooms:hot", rooms);
+         return rooms;
+       }
+-    } else if (isBackendUnavailableStatus(res.status)) {
+-      markBackendDegraded();
+     }
+   } catch {
+-    markBackendDegraded();
++    /* CMO, then cache, below decide — no popup before fallback runs */
+   } finally {
+     window.clearTimeout(timer);
+   }
+@@ -269,7 +267,9 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
+     const list = pickList(cmo, ["rooms", "Rooms", "results", "Results"]).filter(isRoomLike);
+     if (list.length > 0) return enrichCreators(list.map(toRoom));
+   }
+-  return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
++  const cachedRooms = readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
++  if (cachedRooms) markBackendDegraded();
++  return cachedRooms;
+ }
+ 
+ /**
+diff --git a/src/services/flux-fallback.ts b/src/services/flux-fallback.ts
+index a28fccb..7cf3d0b 100644
+--- a/src/services/flux-fallback.ts
++++ b/src/services/flux-fallback.ts
+@@ -55,6 +55,28 @@ export function isBackendUnavailableStatus(status: number): boolean {
+   return status === 429 || status >= 500;
+ }
+ 
++/**
++ * Statuses that must trigger the CMO fallback even though they are 4xx.
++ * Cloudflare "down" in practice is often not a clean 5xx: the quota cap
++ * and bot/WAF layer answer 403 ("Your request was blocked" — proven live
++ * on api.recflare.net 2026-12-26), a missing/dead worker route answers
++ * 404, and a hung edge answers 408. The old 429/5xx-only check returned
++ * those straight to the page, so admin / New Accounts / player search
++ * died while CMO was healthy. Safe because fallback only runs for
++ * allowlisted reads / admin surfaces, and if CMO also fails the original
++ * Cloudflare response is surfaced unchanged. NOT used for the outbox:
++ * a queued write replayed into a 403/404 is dropped there as before.
++ */
++export function isFallbackTriggerStatus(status: number): boolean {
++  return (
++    isBackendUnavailableStatus(status) ||
++    status === 401 ||
++    status === 403 ||
++    status === 404 ||
++    status === 408
++  );
++}
++
+ function storage(): Storage | null {
+   try {
+     return typeof window !== "undefined" ? window.localStorage : null;
+@@ -511,13 +533,11 @@ export async function fetchCmoReadResult<T>(
+     if (opts.validate && !opts.validate(data)) {
+       return { status: res.status, data: null };
+     }
+-    // Fresh replica (relay proven healthy) is not degraded service — no
+-    // banner. Stale/upstream-error replica still serves, labelled.
+-    if (health?.replication?.healthy === true) {
+-      if (getDegradedState().source === "cmo") markBackendHealthy();
+-    } else {
+-      markCmoServing();
+-    }
++    // CMO serving is LIVE data from the backup server, not stale cache:
++    // never raise the "servers are down" popup for it (owner order
++    // 2026-12-26 — the popup showed while every page worked from CMO).
++    // Only last-saved-copy (cache) service and queued writes banner.
++    if (getDegradedState().source === "cmo") markBackendHealthy();
+     return { status: res.status, data };
+   } catch {
+     return { status: null, data: null };
+diff --git a/src/services/fluxrec-admin.ts b/src/services/fluxrec-admin.ts
+index bc6265c..343b855 100644
+--- a/src/services/fluxrec-admin.ts
++++ b/src/services/fluxrec-admin.ts
+@@ -2,10 +2,10 @@ import { FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
+ import {
+   getCmoApiBase,
+   isBackendUnavailableStatus,
++  isFallbackTriggerStatus,
+   isCmoReadPath,
+   markBackendDegraded,
+   markBackendHealthy,
+-  markCmoServing,
+   readReadCache,
+   tokenCacheTag,
+   writeReadCache,
+@@ -70,7 +70,8 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
+     try {
+       const res = await doFetch(getCmoApiBase(), t);
+       if (res.ok) {
+-        markCmoServing();
++        // Live backup data: clear any stale popup, never raise one.
++        markBackendHealthy();
+         return res;
+       }
+       // CMO answered but cannot serve this (route/auth not there yet):
+@@ -87,9 +88,9 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
+   try {
+     res = await doFetch(API_BASE, token);
+   } catch (networkError) {
+-    markBackendDegraded();
+     const cmo = await tryCmo(token);
+     if (cmo) return cmo;
++    markBackendDegraded();
+     throw networkError;
+   }
+   if (res.status === 401) {
+@@ -106,10 +107,13 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
+       }
+     } catch { /* fall through to the 401 below */ }
+   }
+-  if (isBackendUnavailableStatus(res.status)) {
+-    markBackendDegraded();
++  // 403/404/408/401-after-reissue are Cloudflare-down shapes too (see
++  // isFallbackTriggerStatus): try CMO before failing the page. A CMO
++  // miss returns the original Cloudflare response unchanged.
++  if (isFallbackTriggerStatus(res.status)) {
+     const cmo = await tryCmo(token);
+     if (cmo) return cmo;
++    if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
+     return res;
+   }
+   if (res.ok) markBackendHealthy();
+@@ -146,9 +150,12 @@ async function adminCall<T>(path: string, body?: Record<string, unknown>): Promi
+   }
+   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+   if (!res.ok) {
+-    if (isGet && isBackendUnavailableStatus(res.status)) {
++    if (isGet && isFallbackTriggerStatus(res.status)) {
+       const cached = readReadCache<T>(adminCacheKey(path), ADMIN_CACHE_MAX_AGE_MS);
+-      if (cached !== null) return cached;
++      if (cached !== null) {
++        markBackendDegraded();
++        return cached;
++      }
+     }
+     throw new Error(
+       res.status === 401
