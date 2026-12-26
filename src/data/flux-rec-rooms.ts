@@ -234,49 +234,42 @@ async function enrichCreators(rooms: FluxRecRoom[]): Promise<FluxRecRoom[]> {
 }
 
 /**
- * Public Flux Rec rooms — CMO backup first (validated non-empty, so an
- * unseeded database cannot blank the list), then the Cloudflare rooms
- * worker, then the last saved copy.
+ * Public Flux Rec rooms — Cloudflare first (source of truth for
+ * visits/cheers; CMO counters are not replicated and read 0), CMO backup
+ * only when Cloudflare fails, then the last saved copy.
  */
 export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(`${ROOMS_API}/rooms/hot?view=web&take=100`, {
+      signal: ctrl.signal,
+    });
+    if (res.ok) {
+      const data: unknown = await res.json();
+      const list = Array.isArray(data) ? data : isRecord(data) ? data.Results : null;
+      if (Array.isArray(list) && list.length > 0) {
+        markBackendHealthy();
+        const rooms = await enrichCreators(list.filter(isRoomCard).map(toRoom));
+        writeReadCache("rooms:hot", rooms);
+        return rooms;
+      }
+    } else if (isBackendUnavailableStatus(res.status)) {
+      markBackendDegraded();
+    }
+  } catch {
+    markBackendDegraded();
+  } finally {
+    window.clearTimeout(timer);
+  }
   const cmo = await fetchCmoRead<unknown>("/fluxsocial/rooms/public?take=100", {
     validate: (d) => pickList(d, ["rooms", "Rooms", "results", "Results"]).length > 0,
   });
   if (cmo !== null) {
-    const list = pickList(cmo, ["rooms", "Rooms", "results", "Results"]).filter(
-      isRoomLike
-    );
-    if (list.length > 0) {
-      const rooms = await enrichCreators(list.map(toRoom));
-      writeReadCache("rooms:hot", rooms);
-      return rooms;
-    }
+    const list = pickList(cmo, ["rooms", "Rooms", "results", "Results"]).filter(isRoomLike);
+    if (list.length > 0) return enrichCreators(list.map(toRoom));
   }
-  const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), 8000);
-  try {
-    // take=100 explicitly: the public list must be ALL public rooms, not
-    // whatever page size the feed defaults to.
-    const res = await fetch(`${ROOMS_API}/rooms/hot?view=web&take=100`, {
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
-      return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
-    }
-    const data: unknown = await res.json();
-    const list = Array.isArray(data) ? data : isRecord(data) ? data.Results : null;
-    if (!Array.isArray(list)) return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
-    markBackendHealthy();
-    const rooms = await enrichCreators(list.filter(isRoomCard).map(toRoom));
-    writeReadCache("rooms:hot", rooms);
-    return rooms;
-  } catch {
-    markBackendDegraded();
-    return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
-  } finally {
-    window.clearTimeout(timer);
-  }
+  return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
 }
 
 /**
@@ -387,7 +380,6 @@ function pickList(data: unknown, keys: string[]): Array<Record<string, unknown>>
 /** The linked game account's own rooms. */
 export async function fetchLinkedRooms(token: string): Promise<FluxRecRoom[]> {
   const data = await authedGet<unknown>("/fluxsocial/rooms", token, {
-    cmoFirst: true,
     validate: (d) => hasList(d, ["rooms", "Rooms", "results", "Results"]),
   });
   return enrichCreators(
@@ -664,42 +656,35 @@ function parseStats(d: Record<string, unknown>): FluxRecStats | null {
 }
 
 /**
- * Players-online + total accounts. CMO-first since the 2026-12-24 seed
- * import (210 accounts) to spare Cloudflare D1 quota; Cloudflare, then
- * the last-good cache, remain the fallback. A CMO answer with 0 accounts
- * is rejected — that means an empty/unseeded database, never real stats.
+ * Players online — Cloudflare first (presence is not replicated to CMO,
+ * whose 90s in-memory count diverges), CMO only when Cloudflare fails.
+ * Never serve a cached online count: stale presence is wrong presence.
  */
 export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
+  const base = getFluxRecApiBase();
+  if (base) {
+    try {
+      const res = await fetch(`${base}/fluxsocial/stats`);
+      if (res.ok) {
+        const stats = parseStats((await res.json()) as Record<string, unknown>);
+        if (stats && stats.accounts > 0) {
+          markBackendHealthy();
+          return stats;
+        }
+      } else if (isBackendUnavailableStatus(res.status)) {
+        markBackendDegraded();
+      }
+    } catch {
+      markBackendDegraded();
+    }
+  }
   const cmo = await fetchCmoRead<Record<string, unknown>>("/fluxsocial/stats", {
     validate: (d) => {
       const stats = parseStats(d);
       return stats !== null && stats.accounts > 0;
     },
   });
-  if (cmo) {
-    const stats = parseStats(cmo);
-    if (stats) {
-      writeReadCache("stats", stats);
-      return stats;
-    }
-  }
-  const base = getFluxRecApiBase();
-  if (!base) return readReadCache<FluxRecStats>("stats", PUBLIC_CACHE_MS);
-  try {
-    const res = await fetch(`${base}/fluxsocial/stats`);
-    if (!res.ok) {
-      if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
-      return readReadCache<FluxRecStats>("stats", PUBLIC_CACHE_MS);
-    }
-    const stats = parseStats((await res.json()) as Record<string, unknown>);
-    if (!stats) return null;
-    markBackendHealthy();
-    writeReadCache("stats", stats);
-    return stats;
-  } catch {
-    markBackendDegraded();
-    return readReadCache<FluxRecStats>("stats", PUBLIC_CACHE_MS);
-  }
+  return cmo ? parseStats(cmo) : null;
 }
 
 export interface PublicGameStats { level: number; xp: number; friendCount: number; roomCount: number; }
