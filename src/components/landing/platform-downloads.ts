@@ -50,7 +50,7 @@ export async function resolveLatestWindowsDownload(): Promise<{
   url: string;
   sizeMb: string | null;
 }> {
-  const fallback = { version: "v1.1.33", url: WINDOWS_DOWNLOAD, sizeMb: null };
+  const fallback = { version: "v1.1.92", url: WINDOWS_DOWNLOAD, sizeMb: null };
   try {
     const r = await fetch(
       "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=30",
