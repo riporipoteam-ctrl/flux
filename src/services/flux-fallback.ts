@@ -55,6 +55,28 @@ export function isBackendUnavailableStatus(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
+/**
+ * Statuses that must trigger the CMO fallback even though they are 4xx.
+ * Cloudflare "down" in practice is often not a clean 5xx: the quota cap
+ * and bot/WAF layer answer 403 ("Your request was blocked" — proven live
+ * on api.recflare.net 2026-12-26), a missing/dead worker route answers
+ * 404, and a hung edge answers 408. The old 429/5xx-only check returned
+ * those straight to the page, so admin / New Accounts / player search
+ * died while CMO was healthy. Safe because fallback only runs for
+ * allowlisted reads / admin surfaces, and if CMO also fails the original
+ * Cloudflare response is surfaced unchanged. NOT used for the outbox:
+ * a queued write replayed into a 403/404 is dropped there as before.
+ */
+export function isFallbackTriggerStatus(status: number): boolean {
+  return (
+    isBackendUnavailableStatus(status) ||
+    status === 401 ||
+    status === 403 ||
+    status === 404 ||
+    status === 408
+  );
+}
+
 function storage(): Storage | null {
   try {
     return typeof window !== "undefined" ? window.localStorage : null;
@@ -511,13 +533,11 @@ export async function fetchCmoReadResult<T>(
     if (opts.validate && !opts.validate(data)) {
       return { status: res.status, data: null };
     }
-    // Fresh replica (relay proven healthy) is not degraded service — no
-    // banner. Stale/upstream-error replica still serves, labelled.
-    if (health?.replication?.healthy === true) {
-      if (getDegradedState().source === "cmo") markBackendHealthy();
-    } else {
-      markCmoServing();
-    }
+    // CMO serving is LIVE data from the backup server, not stale cache:
+    // never raise the "servers are down" popup for it (owner order
+    // 2026-12-26 — the popup showed while every page worked from CMO).
+    // Only last-saved-copy (cache) service and queued writes banner.
+    if (getDegradedState().source === "cmo") markBackendHealthy();
     return { status: res.status, data };
   } catch {
     return { status: null, data: null };

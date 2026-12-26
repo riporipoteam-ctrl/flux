@@ -370,13 +370,13 @@ function NewAccountsPanel() {
     return () => clearInterval(t);
   }, [offset, query, onlineOnly]);
   return (
-    <section className="rounded-[28px] border border-black/7 bg-white p-5 dark:border-white/10 dark:bg-[#101114] sm:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="overflow-hidden rounded-[28px] border border-black/7 bg-white p-3 dark:border-white/10 dark:bg-[#101114] sm:p-7">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-black">New Flux Rec accounts</h2>
           <p className="text-xs text-muted-foreground">Newest first · {total} total accounts · <span className="font-black text-emerald-600">{onlinePlayers.length} online now</span></p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button variant={onlineOnly ? "default" : "outline"} aria-pressed={onlineOnly} className="rounded-full font-black" disabled={loading}
             onClick={() => { const next = !onlineOnly; setOnlineOnly(next); void load(0, query, next); }}>
             <span className={`h-2.5 w-2.5 rounded-full ${onlineOnly ? "bg-white" : "bg-emerald-500"}`} /> Online only{onlinePlayers.length ? ` (${onlinePlayers.length})` : ""}
@@ -392,32 +392,32 @@ function NewAccountsPanel() {
           <div className="mt-2 flex flex-wrap gap-2">
             {onlinePlayers.map((p) => (
               <button key={p.accountId} type="button" onClick={() => void openDetail(p.accountId)}
-                className="flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-black hover:bg-muted dark:bg-[#101114]">
+                className="flex max-w-full items-center gap-1.5 rounded-full border border-border bg-white px-3 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />@{p.username}{p.isVerified ? <VerifiedBadge /> : null}
-                <span className="font-bold text-muted-foreground">{p.room ? `in ${p.room}` : "lobby/dorm"}{p.platform || p.device ? ` · ${p.platform || p.device}` : ""}</span>
+                <span className="truncate font-bold text-muted-foreground">{p.room ? `in ${p.room}` : "lobby/dorm"}{p.platform || p.device ? ` · ${p.platform || p.device}` : ""}</span>
               </button>
             ))}
           </div>
         </div>
       ) : null}
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <Input value={query} onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void load(0, query)}
-          placeholder="Search username or display name…" className="h-11 rounded-2xl" />
+          placeholder="Search username or display name…" className="h-11 min-w-0 flex-1 rounded-2xl text-base sm:text-sm" />
         <Button className="h-11 rounded-2xl font-black" disabled={loading} onClick={() => void load(0, query)}>
           <Search className="h-4 w-4" /> Search
         </Button>
       </div>
       <div className="mt-4 grid gap-2">
         {accounts.map((a) => (
-          <article key={a.accountId} onClick={() => void openDetail(a.accountId)} className="flex cursor-pointer flex-wrap items-center gap-3 rounded-2xl border border-border p-3 transition hover:bg-muted/60">
+          <article key={a.accountId} onClick={() => void openDetail(a.accountId)} className="flex cursor-pointer flex-wrap items-start gap-3 rounded-2xl border border-border p-3 transition hover:bg-muted/60 sm:items-center">
             <span className="relative shrink-0">
               <GameAvatar profileImage={a.profileImage} name={a.displayName || a.username} size={44} />
               <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#101114] ${a.online ? "bg-emerald-500" : "bg-zinc-400"}`} title={a.online ? "Online now" : "Offline"} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1 truncate text-sm font-black"><span className="truncate">{a.displayName || a.username}</span>{a.isVerified ? <VerifiedBadge /> : null} <span className="truncate font-bold text-muted-foreground">@{a.username} · #{a.accountId}</span></p>
-              <p className="text-[11px] leading-5 text-muted-foreground">
+              <p className="break-words text-[11px] leading-5 text-muted-foreground">
                 Level {a.level ?? 1} · Created {a.createdAt ? new Date(a.createdAt).toLocaleString() : "unknown"} · Last login {a.lastLoginTime ? new Date(a.lastLoginTime).toLocaleString() : "never recorded"} · {(a.websiteLinked ?? a.source === "website") ? "Website linked" : "Game only"} · {a.online ? `Online now${a.currentRoom ? ` in ${a.currentRoom.name}` : ""}` : "Offline"}
                 {a.isDeveloper ? " · developer" : ""}{a.isModerator ? " · moderator" : ""}
                 <br />Signup device: {a.signupPlatform || a.signupDevice || "not recorded (older account)"}
@@ -429,18 +429,18 @@ function NewAccountsPanel() {
               variant={a.isVerified ? "outline" : "default"}
               aria-pressed={Boolean(a.isVerified)}
               disabled={verifyingId !== null}
-              className="shrink-0 rounded-full text-xs font-black"
+              className="order-3 h-11 w-full shrink-0 rounded-full text-xs font-black sm:order-none sm:h-9 sm:w-auto"
               onClick={(e) => { e.stopPropagation(); void toggleVerified(a); }}
             >
               {verifyingId === a.accountId ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
               {a.isVerified ? "Remove verification badge" : "Add verification badge"}
             </Button>
-            <span className="rounded-full border border-border px-3 py-1.5 text-xs font-black">View</span>
+            <span className="hidden rounded-full border border-border px-3 py-1.5 text-xs font-black sm:inline">View</span>
           </article>
         ))}
         {!loading && accounts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{onlineOnly ? "Nobody is online right now." : "No accounts found."}</p> : null}
       </div>
-      <div className="mt-4 flex items-center justify-between">
+      <div className="mt-4 flex items-center justify-between gap-2">
         <Button variant="outline" className="rounded-full" disabled={loading || offset === 0} onClick={() => void load(Math.max(0, offset - PAGE), query)}>Newer</Button>
         <span className="text-xs font-bold text-muted-foreground">{total ? `${offset + 1}–${Math.min(total, offset + accounts.length)} of ${total}` : ""}</span>
         <Button variant="outline" className="rounded-full" disabled={loading || offset + PAGE >= total} onClick={() => void load(offset + PAGE, query)}>Older</Button>
@@ -465,7 +465,7 @@ function PlayerDetailModal({ detail, loading, verifying, verifyDisabled, onToggl
           {banner && !bannerBroken ? <img src={banner} alt="" onError={() => setBrokenBanner(banner)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 2) setBrokenBanner(banner); }} className="h-full w-full object-cover" /> : null}
           <button type="button" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/50 text-lg font-black text-white">×</button>
         </div>
-        <div className="p-5 sm:p-7">
+        <div className="p-4 sm:p-7">
           <div className="-mt-14">
             <span className="relative inline-block shrink-0 rounded-full border-4 border-white dark:border-[#101114]"><GameAvatar profileImage={pl.profileImage} name={pl.displayName || pl.username} size={88} />
               <span className={`absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-white ${pl.online ? "bg-emerald-500" : "bg-zinc-400"}`} /></span>

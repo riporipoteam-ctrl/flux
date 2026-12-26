@@ -2,10 +2,10 @@ import { FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
 import {
   getCmoApiBase,
   isBackendUnavailableStatus,
+  isFallbackTriggerStatus,
   isCmoReadPath,
   markBackendDegraded,
   markBackendHealthy,
-  markCmoServing,
   readReadCache,
   tokenCacheTag,
   writeReadCache,
@@ -70,7 +70,8 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
     try {
       const res = await doFetch(getCmoApiBase(), t);
       if (res.ok) {
-        markCmoServing();
+        // Live backup data: clear any stale popup, never raise one.
+        markBackendHealthy();
         return res;
       }
       // CMO answered but cannot serve this (route/auth not there yet):
@@ -87,9 +88,9 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
   try {
     res = await doFetch(API_BASE, token);
   } catch (networkError) {
-    markBackendDegraded();
     const cmo = await tryCmo(token);
     if (cmo) return cmo;
+    markBackendDegraded();
     throw networkError;
   }
   if (res.status === 401) {
@@ -106,10 +107,13 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
       }
     } catch { /* fall through to the 401 below */ }
   }
-  if (isBackendUnavailableStatus(res.status)) {
-    markBackendDegraded();
+  // 403/404/408/401-after-reissue are Cloudflare-down shapes too (see
+  // isFallbackTriggerStatus): try CMO before failing the page. A CMO
+  // miss returns the original Cloudflare response unchanged.
+  if (isFallbackTriggerStatus(res.status)) {
     const cmo = await tryCmo(token);
     if (cmo) return cmo;
+    if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
     return res;
   }
   if (res.ok) markBackendHealthy();
@@ -146,9 +150,12 @@ async function adminCall<T>(path: string, body?: Record<string, unknown>): Promi
   }
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
-    if (isGet && isBackendUnavailableStatus(res.status)) {
+    if (isGet && isFallbackTriggerStatus(res.status)) {
       const cached = readReadCache<T>(adminCacheKey(path), ADMIN_CACHE_MAX_AGE_MS);
-      if (cached !== null) return cached;
+      if (cached !== null) {
+        markBackendDegraded();
+        return cached;
+      }
     }
     throw new Error(
       res.status === 401

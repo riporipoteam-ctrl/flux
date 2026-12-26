@@ -35,6 +35,9 @@ export function FluxDegradedBanner() {
     };
   }, []);
 
+  // Backup-server (CMO) service is live data — no popup. Banner only
+  // when showing the last saved copy or writes are queued to sync.
+  if (state.source === "cmo" && state.queuedWrites === 0) return null;
   if (!state.degraded && state.queuedWrites === 0) return null;
 
   return (
@@ -57,9 +60,7 @@ export function FluxDegradedBanner() {
         textAlign: "center",
       }}
     >
-      {state.source === "cmo"
-        ? "Flux Rec game data is loading from the backup server right now — posts and chat still work."
-        : "Flux Rec game servers are busy right now — rooms and profile below are your last saved copy. Posts and chat still work."}
+      {"Flux Rec game servers are busy right now — rooms and profile below are your last saved copy. Posts and chat still work."}
       {state.queuedWrites > 0
         ? ` ${state.queuedWrites} change${state.queuedWrites === 1 ? "" : "s"} will sync automatically.`
         : ""}

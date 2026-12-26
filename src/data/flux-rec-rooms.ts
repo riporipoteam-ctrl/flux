@@ -254,11 +254,9 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
         writeReadCache("rooms:hot", rooms);
         return rooms;
       }
-    } else if (isBackendUnavailableStatus(res.status)) {
-      markBackendDegraded();
     }
   } catch {
-    markBackendDegraded();
+    /* CMO, then cache, below decide — no popup before fallback runs */
   } finally {
     window.clearTimeout(timer);
   }
@@ -269,7 +267,9 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
     const list = pickList(cmo, ["rooms", "Rooms", "results", "Results"]).filter(isRoomLike);
     if (list.length > 0) return enrichCreators(list.map(toRoom));
   }
-  return readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
+  const cachedRooms = readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
+  if (cachedRooms) markBackendDegraded();
+  return cachedRooms;
 }
 
 /**
