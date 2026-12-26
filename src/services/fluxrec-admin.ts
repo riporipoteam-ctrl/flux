@@ -393,7 +393,7 @@ export interface SetPlayerVerifiedResult {
  * as ranks/set and membership/set).
  */
 export const setPlayerVerified = (username: string, isVerified: boolean, accountId?: number) =>
-  adminCall<SetPlayerVerifiedResult>("/api/admin/v1/verification/set", {
+  adminCall<SetPlayerVerifiedResult>("/api/admin/v1/verified/set", {
     username,
     ...(accountId !== undefined ? { accountId } : {}),
     isVerified,
