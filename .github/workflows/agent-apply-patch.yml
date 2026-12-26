@@ -1,0 +1,39 @@
+name: Agent apply patch
+on:
+  push:
+    branches: [agent-incoming]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch and push main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch origin agent-incoming
+          git show origin/agent-incoming:cf-down-fallback.patch > /tmp/cf-down-fallback.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git apply --check /tmp/cf-down-fallback.patch; then
+            git apply /tmp/cf-down-fallback.patch
+          elif git apply --reverse --check /tmp/cf-down-fallback.patch; then
+            echo "Patch already applied"
+            exit 0
+          else
+            git apply --3way /tmp/cf-down-fallback.patch
+          fi
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Fix Cloudflare-down CMO fallback and mobile admin"
+          git push origin HEAD:main
+          gh workflow run publish-flux-live.yml --ref main
