@@ -298,8 +298,31 @@ function NewAccountsPanel() {
         listNewGameAccounts(PAGE, nextOffset, q.trim(), online),
         listOnlinePlayers().catch(() => ({ count: 0, players: [] as OnlinePlayer[] })),
       ]);
-      // Client-side guard too: older backend may ignore ?online=1.
-      const nextAccounts = online ? (data.accounts ?? []).filter((a) => a.online) : (data.accounts ?? []);
+      // Online-only must use the presence endpoint as source of truth:
+      // older backend ignores ?online=1 and returns newest page only, so
+      // filtering that page hid online players outside newest 25 (bug:
+      // "1 online" but "Nobody is online", total 224).
+      let nextAccounts = data.accounts ?? [];
+      let nextTotal = data.total ?? 0;
+      if (online) {
+        const byId = new Map(nextAccounts.map((a) => [a.accountId, a]));
+        const needle = q.trim().toLowerCase();
+        const onlineRows: NewGameAccount[] = (onlineData.players ?? [])
+          .filter((pl) => !needle || pl.username.toLowerCase().includes(needle))
+          .map((pl) => {
+            const base = byId.get(pl.accountId);
+            return base ? { ...base, online: true, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : base.currentRoom }
+              : { accountId: pl.accountId, username: pl.username, displayName: pl.username, profileImage: "", createdAt: null, lastLoginTime: null, online: true, level: 1, xp: 0, websiteLinked: false, source: "game" as const, isDeveloper: false, isModerator: false, isVerified: Boolean(pl.isVerified), signupDevice: null, signupPlatform: null, lastDevice: pl.device ?? null, lastPlatform: pl.platform ?? null, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : null };
+          });
+        // If backend already filtered correctly, prefer its richer rows.
+        const backendFiltered = nextAccounts.filter((a) => a.online);
+        const merged = new Map<number, NewGameAccount>();
+        for (const r of onlineRows) merged.set(r.accountId, r);
+        for (const r of backendFiltered) merged.set(r.accountId, { ...merged.get(r.accountId), ...r, online: true });
+        const all = [...merged.values()];
+        nextTotal = all.length;
+        nextAccounts = all.slice(nextOffset, nextOffset + PAGE);
+      }
       // Preserve a just-toggled badge if a backend copy omits isVerified.
       setAccounts((prev) => {
         const known = new Map(prev.map((a) => [a.accountId, a.isVerified]));
@@ -309,7 +332,7 @@ function NewAccountsPanel() {
             : { ...a, isVerified: Boolean(a.isVerified) }
         );
       });
-      setTotal(data.total ?? 0);
+      setTotal(nextTotal);
       setOffset(nextOffset);
       setOnlinePlayers(onlineData.players ?? []);
     } catch (error) {
