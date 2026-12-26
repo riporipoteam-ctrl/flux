@@ -681,7 +681,7 @@ export default function FluxRecPage() {
                 ? "…"
                 : roomsError
                   ? "Room stats unavailable right now"
-                  : `${formatCompact(totalVisits)} visits across ${rooms.length} rooms${gameStats ? ` · ${gameStats.playersOnline} online now · ${formatCompact(gameStats.accounts)} accounts` : ""}`}
+                  : `${formatCompact(totalVisits)} visits across ${rooms.length} rooms${gameStats ? ` · ${gameStats.playersOnline} online now` : ""}`}
             </span>
           </div>
         </div>
@@ -722,9 +722,13 @@ export default function FluxRecPage() {
                 borderRadius: 999,
                 border: "1px solid var(--xx-line, rgba(127,127,127,.35))",
                 background: roomTab === tab ? "var(--flux-rec-blue, #0ea5e9)" : "transparent",
-                color: roomTab === tab ? "#fff" : "inherit",
+                color: roomTab === tab ? "#ffffff" : "var(--foreground, #111827)",
                 fontWeight: 600,
                 fontSize: 13.5,
+                lineHeight: 1.25,
+                minHeight: 34,
+                whiteSpace: "nowrap",
+                flexShrink: 0,
                 cursor: "pointer",
               }}
             >
