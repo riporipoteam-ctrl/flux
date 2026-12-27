@@ -1,0 +1,200 @@
+/* Flux v28 — clean final layer for the social shell and /flux-rec.
+   Loaded last. Only spacing, type, surfaces and controls are normalised on
+   top of the --p-* tokens (light/dark/dim from flux-v16-clean); no markup,
+   data hooks or Flux Rec API calls change. .flux-dl (download) never matches. */
+
+.flux-app.flux-social {
+  --f28-radius: 16px;
+  --f28-radius-sm: 10px;
+  --f28-gap: 12px;
+  --f28-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--f28-font);
+  background: var(--p-canvas);
+  color: var(--p-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- Header + tabs: one sticky, quiet bar ---------- */
+.flux-app.flux-social .xxheader,
+.flux-app.flux-social .x-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--p-canvas) 82%, transparent);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  border-bottom: 1px solid var(--p-line);
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.flux-app.flux-social .xxtab-bar,
+.flux-app.flux-social [role="tablist"] {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--p-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.flux-app.flux-social [role="tablist"]::-webkit-scrollbar { display: none; }
+.flux-app.flux-social [role="tab"] {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--p-muted);
+  background: transparent;
+  border: 0;
+  transition: background .15s, color .15s;
+}
+.flux-app.flux-social [role="tab"][aria-selected="true"] {
+  color: var(--p-accent);
+  background: var(--p-accent-soft);
+}
+
+/* ---------- Posts: cards with even rhythm ---------- */
+.flux-app.flux-social .xxpost {
+  margin: 10px 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--p-line);
+  border-radius: var(--f28-radius);
+  background: var(--p-surface);
+  box-shadow: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.flux-app.flux-social .xxpost:hover {
+  border-color: var(--p-strong);
+  box-shadow: var(--p-shadow);
+}
+.flux-app.flux-social .xxpost-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.flux-app.flux-social .xxpost-name { font-weight: 700; font-size: 15px; }
+.flux-app.flux-social .xxpost-meta { color: var(--p-muted); font-size: 13.5px; }
+.flux-app.flux-social .xxpost-text {
+  margin-top: 4px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.flux-app.flux-social .xxpost img,
+.flux-app.flux-social .xxpost video {
+  max-width: 100%;
+  border-radius: var(--f28-radius-sm);
+}
+.flux-app.flux-social .xxpost-actions {
+  display: flex;
+  justify-content: space-between;
+  max-width: 420px;
+  margin-top: 10px;
+}
+.flux-app.flux-social .xxact-ic { width: 19px; height: 19px; }
+.flux-app.flux-social .xxact-count { font-size: 13px; color: var(--p-muted); }
+.flux-app.flux-social .xxempty {
+  margin: 32px 16px;
+  padding: 32px 20px;
+  text-align: center;
+  color: var(--p-muted);
+  border: 1px dashed var(--p-strong);
+  border-radius: var(--f28-radius);
+}
+
+/* ---------- Composer ---------- */
+.flux-app.flux-social .flux-composer,
+.flux-app.flux-social [data-composer] {
+  margin: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--p-line);
+  border-radius: var(--f28-radius);
+  background: var(--p-surface);
+}
+
+/* ---------- Controls ---------- */
+.flux-app.flux-social :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--p-line);
+  border-radius: var(--f28-radius-sm);
+  background: var(--p-soft);
+  color: var(--p-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.flux-app.flux-social textarea { min-height: 88px; line-height: 1.5; }
+.flux-app.flux-social :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--p-accent);
+  box-shadow: 0 0 0 3px var(--p-accent-soft);
+}
+.flux-app.flux-social :is(.xxbtn-blue, .x-btn-blue, .frx-shop-buy, .frx-retry) {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--p-accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: filter .15s, transform .05s;
+}
+.flux-app.flux-social :is(.xxbtn-blue, .x-btn-blue, .frx-shop-buy, .frx-retry):hover:not(:disabled) { filter: brightness(1.08); }
+.flux-app.flux-social :is(.xxbtn-blue, .x-btn-blue, .frx-shop-buy, .frx-retry):active:not(:disabled) { transform: translateY(1px); }
+.flux-app.flux-social :is(.xxbtn-blue, .x-btn-blue, .frx-shop-buy, .frx-retry):disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- Sidebar ---------- */
+.flux-app.flux-social .flux-sidebar-link {
+  gap: 14px;
+  padding: 0 14px;
+  color: var(--p-ink);
+}
+.flux-app.flux-social .flux-sidebar-link:hover { background: var(--p-soft); }
+.flux-app.flux-social .flux-sidebar-post { border-radius: 999px; min-height: 48px; font-weight: 700; }
+
+/* ---------- /flux-rec page ---------- */
+.flux-app.flux-social .frx-section-head {
+  margin: 24px 16px 10px;
+  font-size: 18px;
+  font-weight: 750;
+}
+.flux-app.flux-social .frx-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--f28-gap);
+  margin: 0 16px;
+}
+.flux-app.flux-social .frx-shop-card {
+  border: 1px solid var(--p-line);
+  border-radius: var(--f28-radius);
+  background: var(--p-surface);
+  overflow: hidden;
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 700px) {
+  .flux-app.flux-social .xxpost { margin: 8px 8px; padding: 12px 14px; border-radius: 14px; }
+  .flux-app.flux-social .xxpost:hover { box-shadow: none; }
+  .flux-app.flux-social .xxheader,
+  .flux-app.flux-social .x-header { min-height: 52px; font-size: 18px; padding: 0 12px; }
+  .flux-app.flux-social .flux-composer,
+  .flux-app.flux-social [data-composer] { margin: 8px; }
+  .flux-app.flux-social .frx-stats { grid-template-columns: repeat(2, 1fr); margin: 0 8px; }
+  .flux-app.flux-social .frx-section-head { margin: 18px 10px 8px; }
+  .flux-phone-nav { padding-bottom: env(safe-area-inset-bottom); }
+  .flux-phone-nav .flux-phone-links a { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flux-app.flux-social * { transition: none !important; }
+}
