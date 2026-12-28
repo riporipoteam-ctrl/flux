@@ -368,11 +368,12 @@ export function cmoMayServeReads(health: CmoHealth | null): boolean {
   return Boolean(health?.ok && health.dbWritable);
 }
 
-/** 8s timeout so a hung backup server never leaves the UI "waiting". */
+/** 25s timeout: 8s aborted on phones (slow radio + parallel calls) and
+ * surfaced raw "Fetch is aborted" toasts while CMO was healthy. */
 function cmoTimeoutSignal(): AbortSignal | undefined {
   try {
     return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
-      ? AbortSignal.timeout(8000)
+      ? AbortSignal.timeout(25000)
       : undefined;
   } catch {
     return undefined;

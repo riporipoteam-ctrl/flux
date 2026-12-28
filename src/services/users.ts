@@ -118,7 +118,7 @@ function fetchGameIdentity(accountId:number){
       // unreachable, the CMO backup's public profile carries the same
       // username/display name/avatar so identity repair still works.
       try{
-        const r=await fetch(`https://accounts.ripo-ripoteam.workers.dev/account/${accountId}`,{signal:AbortSignal.timeout(5000)});
+        const r=await fetch(`https://accounts.ripo-ripoteam.workers.dev/account/${accountId}`,{signal:AbortSignal.timeout(20000)});
         if(r.ok){ const acct=await r.json() as GameIdentity; if(acct?.username) return acct; }
       }catch{ /* fall through to the backup server */ }
       const cmo=await fetchCmoRead<{account?:GameIdentity}>(

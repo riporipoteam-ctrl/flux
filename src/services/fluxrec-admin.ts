@@ -33,11 +33,16 @@ import {
  */
 const API_BASE = "https://api.ripo-ripoteam.workers.dev";
 
-/** 8s timeout so a hung worker never leaves an admin page spinning. */
-function adminTimeoutSignal(): AbortSignal | undefined {
+/**
+ * 25s for normal admin calls, 90s for image uploads. The old flat 8s
+ * aborted on phones (slow radio, parallel admin calls, loading-screen
+ * image upload) and Safari surfaced it raw as "Fetch is aborted" on
+ * every button while both backends were actually answering.
+ */
+function adminTimeoutSignal(upload = false): AbortSignal | undefined {
   try {
     return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
-      ? AbortSignal.timeout(8000)
+      ? AbortSignal.timeout(upload ? 90000 : 25000)
       : undefined;
   } catch {
     return undefined;
@@ -63,7 +68,7 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
         ...(init.headers as Record<string, string> | undefined),
         ...(t ? { Authorization: `Bearer ${t}` } : {}),
       },
-      signal: adminTimeoutSignal(),
+      signal: adminTimeoutSignal(init.body instanceof FormData),
     });
   const tryCmo = async (t: string | null): Promise<Response | null> => {
     if (!mayUseCmoFallback(path, method)) return null;
@@ -87,11 +92,13 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await doFetch(API_BASE, token);
-  } catch (networkError) {
+  } catch {
     const cmo = await tryCmo(token);
     if (cmo) return cmo;
     markBackendDegraded();
-    throw networkError;
+    throw new Error(
+      "Connection timed out — Cloudflare and the backup server both took too long. Check your connection and try again."
+    );
   }
   if (res.status === 401) {
     // One website session per account: signing in on another device/browser

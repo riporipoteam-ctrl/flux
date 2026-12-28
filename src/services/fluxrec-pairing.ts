@@ -212,7 +212,7 @@ function mapHttpError(
 function timeoutSignal(): AbortSignal | undefined {
   try {
     return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
-      ? AbortSignal.timeout(8000)
+      ? AbortSignal.timeout(20000)
       : undefined;
   } catch {
     return undefined;
