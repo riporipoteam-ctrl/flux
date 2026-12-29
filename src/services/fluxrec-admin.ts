@@ -1,11 +1,15 @@
 import { FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
 import {
+  cloudflareKnownDown,
   getCmoApiBase,
   isBackendUnavailableStatus,
   isFallbackTriggerStatus,
   isCmoReadPath,
   markBackendDegraded,
   markBackendHealthy,
+  markCloudflareDown,
+  markCloudflareUp,
+  markCmoOk,
   readReadCache,
   tokenCacheTag,
   writeReadCache,
@@ -72,27 +76,48 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
     });
   const tryCmo = async (t: string | null): Promise<Response | null> => {
     if (!mayUseCmoFallback(path, method)) return null;
-    try {
-      const res = await doFetch(getCmoApiBase(), t);
-      if (res.ok) {
-        // Live backup data: clear any stale popup, never raise one.
-        markBackendHealthy();
-        return res;
+    // GETs get one retry on a transient network throw: a single dropped
+    // CMO request during a Cloudflare quota cap used to surface as
+    // "Admin backend unreachable — both failed" over a page that was
+    // already showing live backup data (2026-12-29 screenshot).
+    const attempts = method === "GET" ? 2 : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const res = await doFetch(getCmoApiBase(), t);
+        if (res.ok) {
+          // Live backup data: clear any stale popup, never raise one.
+          markCmoOk();
+          markBackendHealthy();
+          return res;
+        }
+        // CMO answered but cannot serve this (route/auth not there yet):
+        // fall through so the caller surfaces the Cloudflare failure, not
+        // a confusing backup-server error.
+        return null;
+      } catch {
+        if (attempt + 1 < attempts) {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+        }
       }
-      // CMO answered but cannot serve this (route/auth not there yet):
-      // fall through so the caller surfaces the Cloudflare failure, not
-      // a confusing backup-server error.
-      return null;
-    } catch {
-      return null;
     }
+    return null;
   };
 
   let token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+  // Cloudflare already proved capped/down in this browser: allowlisted
+  // admin GETs go straight to the CMO backup (silent, live data) instead
+  // of re-hitting the 429 on every 30s refresh. Writes keep the
+  // Cloudflare-first order below.
+  if (method === "GET" && mayUseCmoFallback(path, method) && cloudflareKnownDown()) {
+    const cmo = await tryCmo(token);
+    if (cmo) return cmo;
+    // CMO missed: fall through and probe Cloudflare in case it recovered.
+  }
   let res: Response;
   try {
     res = await doFetch(API_BASE, token);
   } catch {
+    markCloudflareDown();
     const cmo = await tryCmo(token);
     if (cmo) return cmo;
     markBackendDegraded();
@@ -118,12 +143,16 @@ async function adminFetch(path: string, init: RequestInit): Promise<Response> {
   // isFallbackTriggerStatus): try CMO before failing the page. A CMO
   // miss returns the original Cloudflare response unchanged.
   if (isFallbackTriggerStatus(res.status)) {
+    if (isBackendUnavailableStatus(res.status)) markCloudflareDown();
     const cmo = await tryCmo(token);
     if (cmo) return cmo;
     if (isBackendUnavailableStatus(res.status)) markBackendDegraded();
     return res;
   }
-  if (res.ok) markBackendHealthy();
+  if (res.ok) {
+    markCloudflareUp();
+    markBackendHealthy();
+  }
   return res;
 }
 

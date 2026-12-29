@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -273,6 +273,10 @@ function NewAccountsPanel() {
   const [detail, setDetail] = useState<PlayerDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
+  // Mirror of accounts.length for load()'s catch: a failed refresh must
+  // never toast "backend unreachable" over data already on screen.
+  const accountsCountRef = useRef(0);
+  useEffect(() => { accountsCountRef.current = accounts.length; }, [accounts.length]);
   const openDetail = async (accountId: number) => {
     setDetailLoading(true);
     try {
@@ -336,7 +340,12 @@ function NewAccountsPanel() {
       setOffset(nextOffset);
       setOnlinePlayers(onlineData.players ?? []);
     } catch (error) {
-      if (!silent) toast.error(error instanceof Error ? error.message : "Could not load new accounts");
+      // Only surface the failure when there is nothing on screen. With
+      // accounts already showing (live CMO backup or last good copy), a
+      // transient refresh failure stays silent — the next 30s refresh
+      // retries on its own.
+      if (!silent && accountsCountRef.current === 0)
+        toast.error(error instanceof Error ? error.message : "Could not load new accounts");
     } finally { if (!silent) setLoading(false); }
   };
   const toggleVerified = async (target: { accountId: number; username: string; isVerified?: boolean }) => {
@@ -364,9 +373,10 @@ function NewAccountsPanel() {
     } finally { setVerifyingId(null); }
   };
   useEffect(() => { void load(0, "", false); }, []);
-  // Live presence refresh while the panel is open.
+  // Live presence refresh while the panel is open. Silent: background
+  // refresh failures must not pop error toasts over showing data.
   useEffect(() => {
-    const t = setInterval(() => { void load(offset, query); }, 30000);
+    const t = setInterval(() => { void load(offset, query, onlineOnly, true); }, 30000);
     return () => clearInterval(t);
   }, [offset, query, onlineOnly]);
   return (

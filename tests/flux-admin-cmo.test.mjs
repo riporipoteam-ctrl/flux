@@ -28,6 +28,9 @@ function load(fetchImpl) {
     window: { localStorage, dispatchEvent: () => true },
     fetch: fetchImpl,
     AbortSignal,
+    FormData: globalThis.FormData,
+    setTimeout,
+    clearTimeout,
     URL,
     TextEncoder,
     crypto: globalThis.crypto,
@@ -111,7 +114,28 @@ test("new accounts: Cloudflare quota 429 falls back to CMO with same token", asy
   assert.match(calls[0][0], /^https:\/\/api\.ripo-ripoteam\.workers\.dev\/api\/admin\/v1\/players\/new/);
   assert.match(calls[1][0], /^https:\/\/vm-server\.madebycmo\.com\/api\/admin\/v1\/players\/new/);
   assert.equal(calls[1][1].headers.Authorization, "Bearer session-token");
-  assert.equal(fallback.getDegradedState().source, "cmo");
+  // Silent backup: CMO serving live data raises no degraded popup.
+  assert.equal(fallback.getDegradedState().degraded, false);
+  assert.equal(fallback.cloudflareKnownDown(), true);
+  // Next refresh goes CMO-first instead of re-hitting the CF 429.
+  calls.length = 0;
+  await admin.listNewGameAccounts(25, 0, "");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0][0], /^https:\/\/vm-server\.madebycmo\.com\/api\/admin\/v1\/players\/new/);
+});
+
+test("admin GET: transient CMO network throw retries once, no unreachable error", async () => {
+  let cmoCalls = 0;
+  const { admin } = load(async (url) => {
+    if (url.startsWith("https://api.ripo-ripoteam.workers.dev"))
+      return jsonRes(429, { error: "quota" });
+    cmoCalls++;
+    if (cmoCalls === 1) throw new Error("network blip");
+    return jsonRes(200, { total: 1, accounts: [{ accountId: 1, username: "A" }] });
+  });
+  const data = await admin.listNewGameAccounts(25, 0, "");
+  assert.equal(data.accounts[0].username, "A");
+  assert.equal(cmoCalls, 2);
 });
 
 test("admin write: Cloudflare 503 falls back to CMO, never queued locally", async () => {

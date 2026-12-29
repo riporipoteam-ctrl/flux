@@ -38,6 +38,47 @@ const OUTBOX_KEY = "fluxrec.outbox.v1";
 const DEGRADED_KEY = "fluxrec.degraded.v1";
 const CMO_HEALTH_KEY = "fluxrec.cmo-health.v1";
 const CMO_OK_KEY = "fluxrec.cmo-ok.v1";
+const CF_DOWN_KEY = "fluxrec.cf-down-until.v1";
+
+/** Cloudflare proved unavailable (429 quota / 5xx / network): remember it
+ *  so allowlisted reads go CMO-first instead of burning a doomed
+ *  Cloudflare request (and a possible error toast) on every refresh. */
+export function markCloudflareDown(backoffMs = 300_000): void {
+  try {
+    storage()?.setItem(CF_DOWN_KEY, String(Date.now() + backoffMs));
+  } catch { /* ignore */ }
+}
+
+export function cloudflareKnownDown(): boolean {
+  try {
+    return Number(storage()?.getItem(CF_DOWN_KEY) || 0) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+export function markCloudflareUp(): void {
+  try {
+    storage()?.removeItem(CF_DOWN_KEY);
+  } catch { /* ignore */ }
+}
+
+/** CMO just served live data: record it so parallel secondary failures
+ *  cannot re-raise the busy popup over backup-served pages. */
+export function markCmoOk(): void {
+  try {
+    storage()?.setItem(CMO_OK_KEY, String(Date.now()));
+  } catch { /* ignore */ }
+}
+
+export function cmoServedRecently(withinMs = 120_000): boolean {
+  try {
+    const at = Number(storage()?.getItem(CMO_OK_KEY) || 0);
+    return at > 0 && Date.now() - at < withinMs;
+  } catch {
+    return false;
+  }
+}
 
 export const FLUX_DEGRADED_EVENT = "fluxrec:degraded-changed";
 

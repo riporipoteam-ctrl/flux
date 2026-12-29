@@ -151,7 +151,7 @@ test("CMO read: health gate closed or path blocked means no data call", async ()
   assert.equal(calls.length, 0); // allowlist rejects before any network
 });
 
-test("CMO read serves with token, marks degraded source cmo, CF health clears", async () => {
+test("CMO read serves with token silently, no degraded popup", async () => {
   const { api, map } = load();
   const health = { ok: true, dbWritable: true, replication: { healthy: false } };
   const seen = [];
@@ -168,18 +168,14 @@ test("CMO read serves with token, marks degraded source cmo, CF health clears", 
   assert.equal(data.rooms[0].roomId, 2);
   assert.equal(seen[1][0], "https://vm-server.madebycmo.com/fluxsocial/rooms");
   assert.equal(seen[1][1].headers.Authorization, "Bearer session-token");
+  // Silent backup: live CMO data raises no degraded popup, and a
+  // parallel cache mark right after cannot re-raise it.
   const state = api.getDegradedState();
-  assert.equal(state.degraded, true);
-  assert.equal(state.source, "cmo");
-  // Persisted, not just in memory.
-  assert.equal(JSON.parse(map.get("fluxrec.degraded.v1")).source, "cmo");
-  // A later cache mark in the same outage must not relabel the source.
+  assert.equal(state.degraded, false);
+  assert.equal(state.source, null);
+  assert.equal(api.cmoServedRecently(), true);
   api.markBackendDegraded();
-  assert.equal(api.getDegradedState().source, "cmo");
-  // Only a healthy Cloudflare answer clears it.
-  api.markBackendHealthy();
   assert.equal(api.getDegradedState().degraded, false);
-  assert.equal(api.getDegradedState().source, null);
 });
 
 test("CMO 401 and failed validation are misses that do not mark degraded", async () => {
