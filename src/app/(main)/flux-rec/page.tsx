@@ -681,7 +681,7 @@ export default function FluxRecPage() {
                 ? "…"
                 : roomsError
                   ? "Room stats unavailable right now"
-                  : `${formatCompact(totalVisits)} visits across ${rooms.length} rooms${gameStats ? ` · ${gameStats.playersOnline} online now` : ""}`}
+                  : `${formatCompact(totalVisits)} visits across ${rooms.length} rooms${gameStats && gameStats.playersOnline !== null ? ` · ${gameStats.playersOnline} online now` : ""}`}
             </span>
           </div>
         </div>

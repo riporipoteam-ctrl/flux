@@ -265,7 +265,22 @@ export async function fetchFluxRecRooms(): Promise<FluxRecRoom[] | null> {
   });
   if (cmo !== null) {
     const list = pickList(cmo, ["rooms", "Rooms", "results", "Results"]).filter(isRoomLike);
-    if (list.length > 0) return enrichCreators(list.map(toRoom));
+    if (list.length > 0) {
+      const rooms = list.map(toRoom);
+      // CMO visit/cheer counters are not replicated and read 0; keep the
+      // last Cloudflare-known counters from cache instead of showing
+      // "0 visits" for every room while the backup serves.
+      const cached = readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS) ?? [];
+      const known = new Map(cached.map((r) => [r.id, r]));
+      for (const room of rooms) {
+        const prev = known.get(room.id);
+        if (prev) {
+          room.visits = Math.max(room.visits, prev.visits);
+          room.cheers = Math.max(room.cheers, prev.cheers);
+        }
+      }
+      return enrichCreators(rooms);
+    }
   }
   const cachedRooms = readReadCache<FluxRecRoom[]>("rooms:hot", PUBLIC_CACHE_MS);
   if (cachedRooms) markBackendDegraded();
@@ -380,6 +395,7 @@ function pickList(data: unknown, keys: string[]): Array<Record<string, unknown>>
 /** The linked game account's own rooms. */
 export async function fetchLinkedRooms(token: string): Promise<FluxRecRoom[]> {
   const data = await authedGet<unknown>("/fluxsocial/rooms", token, {
+    cmoFirst: true,
     validate: (d) => hasList(d, ["rooms", "Rooms", "results", "Results"]),
   });
   return enrichCreators(
@@ -643,7 +659,7 @@ export async function purchaseShopItem(
   }
 }
 
-export interface FluxRecStats { playersOnline: number; accounts: number; }
+export interface FluxRecStats { playersOnline: number | null; accounts: number; }
 
 function parseStats(d: Record<string, unknown>): FluxRecStats | null {
   const playersOnline = Number(d.playersOnline ?? d.online ?? NaN);
@@ -671,11 +687,9 @@ export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
           markBackendHealthy();
           return stats;
         }
-      } else if (isBackendUnavailableStatus(res.status)) {
-        markBackendDegraded();
       }
     } catch {
-      markBackendDegraded();
+      /* CMO below decides; no popup before fallback runs */
     }
   }
   const cmo = await fetchCmoRead<Record<string, unknown>>("/fluxsocial/stats", {
@@ -684,7 +698,10 @@ export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
       return stats !== null && stats.accounts > 0;
     },
   });
-  return cmo ? parseStats(cmo) : null;
+  if (!cmo) return null;
+  const stats = parseStats(cmo);
+  // Presence is not replicated to CMO; its 0 is unknown, not "0 online".
+  return stats ? { ...stats, playersOnline: null } : null;
 }
 
 export interface PublicGameStats { level: number; xp: number; friendCount: number; roomCount: number; }

@@ -37,6 +37,7 @@ const CACHE_PREFIX = "fluxrec.cache.v1:";
 const OUTBOX_KEY = "fluxrec.outbox.v1";
 const DEGRADED_KEY = "fluxrec.degraded.v1";
 const CMO_HEALTH_KEY = "fluxrec.cmo-health.v1";
+const CMO_OK_KEY = "fluxrec.cmo-ok.v1";
 
 export const FLUX_DEGRADED_EVENT = "fluxrec:degraded-changed";
 
@@ -206,6 +207,16 @@ export function markBackendDegraded(
 ): void {
   const store = storage();
   if (!store) return;
+  // Silent backup: if CMO served a read in the last 2 minutes, a parallel
+  // Cloudflare-only secondary read (tokens/shop) falling back to cache
+  // must not re-raise the busy popup over live backup data (2026-12-29:
+  // CF 429 quota, CMO serving rooms/profile, popup still showed).
+  if (source === "cache") {
+    try {
+      const cmoOkAt = Number(store.getItem(CMO_OK_KEY) || 0);
+      if (cmoOkAt > 0 && Date.now() - cmoOkAt < 120_000) return;
+    } catch { /* fall through */ }
+  }
   try {
     const until = Date.now() + backoffMs;
     const prev = readStoredDegraded();
@@ -538,7 +549,11 @@ export async function fetchCmoReadResult<T>(
     // never raise the "servers are down" popup for it (owner order
     // 2026-12-26 — the popup showed while every page worked from CMO).
     // Only last-saved-copy (cache) service and queued writes banner.
-    if (getDegradedState().source === "cmo") markBackendHealthy();
+    try { storage()?.setItem(CMO_OK_KEY, String(Date.now())); } catch { /* ignore */ }
+    // Unconditional: callers may have marked cache-degraded on the
+    // Cloudflare 429 before trying CMO (stats/linked reads did), and
+    // that stale mark must not stick once backup data is serving.
+    markBackendHealthy();
     return { status: res.status, data };
   } catch {
     return { status: null, data: null };
