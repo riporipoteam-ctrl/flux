@@ -1,17 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, Coins, Crown, Eye, Gamepad2, Ghost, Gift, ImagePlus, Loader2, LogOut, Megaphone, Rocket, Search, Trash2, UserCheck, VolumeX } from "lucide-react";
+import { Ban, Coins, Crown, Eye, Gamepad2, Ghost, Gift, ImagePlus, Loader2, LogOut, Megaphone, Percent, Rocket, Search, Trash2, UserCheck, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   banGamePlayer,
-  giftEveryone,
   grantGameTokens,
-  listGiftEveryoneHistory,
-  type GiftEveryoneBatch,
-  type GiftEveryoneResult,
   grantRoomBoosts,
   liftGameBan,
   listBanAppeals,
@@ -35,6 +31,15 @@ import {
   type BanProposal,
   trollAction,
   spectatePlayer,
+  getStoreDiscount,
+  previewStoreDiscount,
+  setStoreDiscount,
+  clearStoreDiscount,
+  type StoreDiscount,
+  type StoreDiscountAuditEntry,
+  type StoreDiscountInput,
+  type StoreDiscountPreview,
+  type StoreDiscountScope,
   type SpectatePreview,
   type TrollAction,
 } from "@/services/fluxrec-admin";
@@ -76,185 +81,6 @@ const BAN_DURATIONS: Array<{ label: string; minutes: number }> = [
   { label: "30 days", minutes: 60 * 24 * 30 },
   { label: "Permanent", minutes: 0 },
 ];
-
-
-/**
- * Gift everyone: tokens or Flux Rec+ for every account. Two-step on purpose —
- * Preview (dry run, writes nothing, shows the real account count) first, then
- * type GIFT EVERYONE to unlock the real button. Each real run carries a fresh
- * idempotency key, so a double tap/retry returns the same batch instead of
- * granting twice. Changing the amount/duration clears the preview + confirm.
- */
-function GiftEveryoneManager() {
-  const [kind, setKind] = useState<"tokens" | "plus">("tokens");
-  const [amount, setAmount] = useState("1000");
-  const [plusValue, setPlusValue] = useState("1");
-  const [plusUnit, setPlusUnit] = useState<"months" | "days">("months");
-  const [preview, setPreview] = useState<GiftEveryoneResult | null>(null);
-  const [confirmText, setConfirmText] = useState("");
-  const [lastResult, setLastResult] = useState<GiftEveryoneResult | null>(null);
-  const [history, setHistory] = useState<GiftEveryoneBatch[]>([]);
-  const [working, setWorking] = useState<string | null>(null);
-
-  const loadHistory = async () => {
-    try {
-      const data = await listGiftEveryoneHistory();
-      setHistory(data.batches ?? []);
-    } catch {
-      // History is informational; the gift controls must still render.
-    }
-  };
-  useEffect(() => { void loadHistory(); }, []);
-
-  const resetGate = () => { setPreview(null); setConfirmText(""); };
-  const sizeInput = () =>
-    kind === "tokens"
-      ? { amount: Number(amount) || 0 }
-      : plusUnit === "months"
-        ? { durationMonths: Number(plusValue) || 0 }
-        : { durationDays: Number(plusValue) || 0 };
-  const sizeLabel = () =>
-    kind === "tokens"
-      ? `${Number(amount).toLocaleString()} tokens`
-      : plusUnit === "months"
-        ? Number(plusValue) === 0
-          ? "Flux Rec+ forever"
-          : `${plusValue} month${Number(plusValue) === 1 ? "" : "s"} of Flux Rec+`
-        : `${plusValue} day${Number(plusValue) === 1 ? "" : "s"} of Flux Rec+`;
-
-  const runPreview = async () => {
-    setWorking("gift-preview");
-    try {
-      const data = await giftEveryone({ kind, ...sizeInput(), dryRun: true });
-      setPreview(data);
-      setLastResult(null);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Preview failed");
-    } finally {
-      setWorking(null);
-    }
-  };
-
-  const runGift = async () => {
-    if (!preview || confirmText !== "GIFT EVERYONE") return;
-    if (!window.confirm(`Gift ${sizeLabel()} to all ${preview.accounts.toLocaleString()} accounts? This cannot be undone.`)) return;
-    setWorking("gift-apply");
-    try {
-      const key = `gift-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      const data = await giftEveryone({
-        kind,
-        ...sizeInput(),
-        dryRun: false,
-        confirm: confirmText,
-        idempotencyKey: key,
-      });
-      setLastResult(data);
-      resetGate();
-      toast.success(
-        data.duplicate
-          ? "That gift batch was already applied — nobody was gifted twice."
-          : `Gifted ${sizeLabel()} to ${data.accounts.toLocaleString()} accounts.`
-      );
-      await loadHistory();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gift failed — nothing was applied. Preview again and retry.");
-    } finally {
-      setWorking(null);
-    }
-  };
-
-  return (
-    <>
-      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
-        <span className="fluxrec-admin-icon"><Gift className="h-6 w-6" /></span>
-        <div>
-          <h2>Gift everyone</h2>
-          <p>Give every Flux Rec account tokens or Flux Rec+ in one batch. Preview first — it counts the real accounts and writes nothing. Plus extends active members, never shortens them, and applies on each player&apos;s next login.</p>
-        </div>
-      </div>
-      <div className="fluxrec-admin-grid">
-        <article>
-          <h3><Gift className="h-5 w-5" /> Tokens or Flux Rec+ for everyone</h3>
-          <div className="fluxrec-admin-durations" role="group" aria-label="Gift kind">
-            <button type="button" className={kind === "tokens" ? "is-selected" : ""} onClick={() => { setKind("tokens"); resetGate(); }}>
-              <Coins className="h-4 w-4" /> Tokens
-            </button>
-            <button type="button" className={kind === "plus" ? "is-selected" : ""} onClick={() => { setKind("plus"); resetGate(); }}>
-              <Crown className="h-4 w-4" /> Flux Rec+
-            </button>
-          </div>
-          {kind === "tokens" ? (
-            <>
-              <p>Tokens per account (every account, online or not).</p>
-              <div className="fluxrec-admin-row">
-                <Input type="number" min={1} value={amount} onChange={(e) => { setAmount(e.target.value); resetGate(); }} className="h-11 rounded-full" aria-label="Tokens per account" />
-              </div>
-            </>
-          ) : (
-            <>
-              <p>Plus per account. Months are 30 days each; 0 months = forever.</p>
-              <div className="fluxrec-admin-row">
-                <Input type="number" min={0} value={plusValue} onChange={(e) => { setPlusValue(e.target.value); resetGate(); }} className="h-11 rounded-full" aria-label="Plus duration" />
-                <div className="fluxrec-admin-durations" style={{ margin: 0 }} role="group" aria-label="Plus duration unit">
-                  <button type="button" className={plusUnit === "months" ? "is-selected" : ""} onClick={() => { setPlusUnit("months"); resetGate(); }}>Months</button>
-                  <button type="button" className={plusUnit === "days" ? "is-selected" : ""} onClick={() => { setPlusUnit("days"); resetGate(); }}>Days</button>
-                </div>
-              </div>
-            </>
-          )}
-          <div className="fluxrec-admin-row" style={{ marginTop: 14 }}>
-            <Button variant="outline" disabled={working !== null} className="rounded-full font-black" onClick={() => void runPreview()}>
-              {working === "gift-preview" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
-              Preview — count accounts
-            </Button>
-          </div>
-          {preview ? (
-            <div style={{ marginTop: 16 }}>
-              <p style={{ marginBottom: 10 }}>
-                <strong>{preview.accounts.toLocaleString()} accounts</strong> would each get {sizeLabel()}
-                {preview.totalTokens !== null ? <> — <strong>{preview.totalTokens.toLocaleString()} tokens</strong> total</> : null}
-                {preview.alreadyPlus !== null ? <> · {preview.alreadyPlus.toLocaleString()} already have active Plus (they get extended)</> : null}
-                . Nothing has been sent yet.
-              </p>
-              <p style={{ marginBottom: 10 }}>Type <strong>GIFT EVERYONE</strong> to unlock the real gift:</p>
-              <div className="fluxrec-admin-row">
-                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="GIFT EVERYONE" className="h-11 rounded-full" aria-label="Type GIFT EVERYONE to confirm" autoCapitalize="characters" autoCorrect="off" />
-                <Button disabled={working !== null || confirmText !== "GIFT EVERYONE"} className="rounded-full font-black" onClick={() => void runGift()}>
-                  {working === "gift-apply" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
-                  Gift everyone now
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          {lastResult ? (
-            <p style={{ marginTop: 16 }}>
-              Done: {lastResult.kind === "tokens"
-                ? `${(lastResult.amount ?? 0).toLocaleString()} tokens`
-                : lastResult.durationDays === 0
-                  ? "Flux Rec+ forever"
-                  : `${lastResult.durationDays} days of Flux Rec+`} gifted to {lastResult.accounts.toLocaleString()} accounts
-              {lastResult.duplicate ? " (already-applied batch — no double gift)" : ""}. {lastResult.note}
-            </p>
-          ) : null}
-          {history.length ? (
-            <div style={{ marginTop: 16 }}>
-              <p style={{ marginBottom: 8 }}><strong>Recent gift batches</strong></p>
-              {history.slice(0, 5).map((b) => (
-                <p key={b.idempotencyKey} style={{ marginBottom: 4 }}>
-                  {new Date(b.createdAt).toLocaleString()} · {b.kind === "tokens"
-                    ? `${(b.amount ?? 0).toLocaleString()} tokens`
-                    : b.durationDays === 0
-                      ? "Plus forever"
-                      : `${b.durationDays} days Plus`} · {b.accounts.toLocaleString()} accounts · by {b.actor}
-                </p>
-              ))}
-            </div>
-          ) : null}
-        </article>
-      </div>
-    </>
-  );
-}
 
 export default function FluxRecAdminPanel() {
   const [query, setQuery] = useState("");
@@ -305,8 +131,6 @@ export default function FluxRecAdminPanel() {
           <p>Grant tokens, room boosts and Flux Rec+ — or ban a player. Bans kick them to their dorm and show the ban message in-game with your reason and duration.</p>
         </div>
       </div>
-
-      <GiftEveryoneManager />
 
       <div className="fluxrec-admin-search">
         <Input
@@ -451,6 +275,16 @@ export default function FluxRecAdminPanel() {
       </div>
       <AnnouncementsManager />
 
+
+      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
+        <span className="fluxrec-admin-icon"><Percent className="h-6 w-6" /></span>
+        <div>
+          <h2>Store discounts</h2>
+          <p>Percent off in the game store — everything, one category, or specific items. Prices change in the store itself (browse and buy agree), with the sale pip shown in-game. Clear it to end the sale.</p>
+        </div>
+      </div>
+      <StoreDiscountManager />
+
       <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
         <span className="fluxrec-admin-icon"><Ban className="h-6 w-6" /></span>
         <div>
@@ -471,6 +305,224 @@ export default function FluxRecAdminPanel() {
   );
 }
 
+
+
+const DISCOUNT_CATEGORIES: Array<{ value: string; label: string }> = [
+  { value: "avatar", label: "Avatar items (clothing)" },
+  { value: "consumable", label: "Consumables (food, potions, boosts)" },
+  { value: "equipment", label: "Equipment / skins" },
+  { value: "rarity-0", label: "Rarity: Common" },
+  { value: "rarity-10", label: "Rarity: Uncommon" },
+  { value: "rarity-20", label: "Rarity: Rare" },
+  { value: "rarity-30", label: "Rarity: Epic" },
+  { value: "rarity-50", label: "Rarity: Legendary" },
+];
+
+function discountSummary(d: StoreDiscount): string {
+  const scope =
+    d.scope === "all"
+      ? "all items"
+      : d.scope === "category"
+        ? (DISCOUNT_CATEGORIES.find((c) => c.value === d.category)?.label ?? d.category ?? "category")
+        : `${d.itemIds.length} item${d.itemIds.length === 1 ? "" : "s"} (${d.itemIds.slice(0, 8).join(", ")}${d.itemIds.length > 8 ? "…" : ""})`;
+  const window = [
+    d.startsAt ? `from ${new Date(d.startsAt).toLocaleString()}` : null,
+    d.endsAt ? `until ${new Date(d.endsAt).toLocaleString()}` : null,
+  ].filter(Boolean).join(" ");
+  return `${d.percent}% off ${scope}${window ? ` — ${window}` : ""}`;
+}
+
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function StoreDiscountManager() {
+  const [current, setCurrent] = useState<StoreDiscount | null>(null);
+  const [active, setActive] = useState(false);
+  const [audit, setAudit] = useState<StoreDiscountAuditEntry[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [percent, setPercent] = useState("25");
+  const [scope, setScope] = useState<StoreDiscountScope>("all");
+  const [category, setCategory] = useState("avatar");
+  const [itemIdsText, setItemIdsText] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [preview, setPreview] = useState<StoreDiscountPreview | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const data = await getStoreDiscount();
+      setCurrent(data.discount);
+      setActive(data.active);
+      setAudit(data.audit ?? []);
+      if (data.discount) {
+        setPercent(String(data.discount.percent));
+        setScope(data.discount.scope);
+        if (data.discount.category) setCategory(data.discount.category);
+        setItemIdsText(data.discount.itemIds.join(", "));
+        setStartsAt(toLocalInput(data.discount.startsAt));
+        setEndsAt(toLocalInput(data.discount.endsAt));
+      }
+    } catch {
+      // Panel still renders; actions surface their own errors.
+    } finally {
+      setLoaded(true);
+    }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const buildInput = (): StoreDiscountInput | null => {
+    const pct = Number(percent);
+    if (!Number.isInteger(pct) || pct < 0 || pct > 90) {
+      toast.error("Percent must be a whole number between 0 and 90");
+      return null;
+    }
+    const itemIds = itemIdsText.split(/[\s,]+/).filter(Boolean).map(Number);
+    if (scope === "items" && (!itemIds.length || itemIds.some((id) => !Number.isInteger(id) || id <= 0))) {
+      toast.error("Enter item IDs as numbers separated by commas, e.g. 2208, 32322");
+      return null;
+    }
+    return {
+      percent: pct,
+      scope,
+      ...(scope === "category" ? { category } : {}),
+      ...(scope === "items" ? { itemIds } : {}),
+      startsAt: startsAt ? new Date(startsAt).toISOString() : null,
+      endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+    };
+  };
+
+  const runPreview = async () => {
+    const input = buildInput();
+    if (!input) return;
+    setWorking("preview");
+    try {
+      setPreview(await previewStoreDiscount(input));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Preview failed");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const apply = async () => {
+    const input = buildInput();
+    if (!input) return;
+    if (!window.confirm(`Apply ${input.percent}% off (${input.scope}) to the game store? Prices change for every player.`)) return;
+    setWorking("set");
+    try {
+      const data = await setStoreDiscount(input);
+      setPreview(data);
+      toast.success(
+        data.affectedCount !== null
+          ? `Discount live — ${data.affectedCount} main-store items affected`
+          : "Discount saved"
+      );
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not set discount");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const clear = async () => {
+    if (!window.confirm("Clear the store discount? Prices go back to normal for every player.")) return;
+    setWorking("clear");
+    try {
+      await clearStoreDiscount();
+      setPreview(null);
+      toast.success("Store discount cleared");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not clear discount");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <div className="fluxrec-admin-grid">
+      <article>
+        <h3><Percent className="h-5 w-5" /> Current discount</h3>
+        <p>
+          {!loaded
+            ? "Loading…"
+            : current
+              ? `${discountSummary(current)} — ${active ? "LIVE now" : "not live (outside its window or 0%)"}, set by ${current.updatedBy}.`
+              : "No discount set. Store prices are normal."}
+        </p>
+        <div className="fluxrec-admin-row">
+          <Input type="number" min={0} max={90} value={percent} onChange={(e) => setPercent(e.target.value)} className="h-11 rounded-full" aria-label="Percent off" />
+          <span style={{ alignSelf: "center", fontWeight: 800 }}>% off</span>
+        </div>
+        <div className="fluxrec-admin-durations">
+          {([["all", "All items"], ["category", "One category"], ["items", "Specific items"]] as Array<[StoreDiscountScope, string]>).map(([value, label]) => (
+            <button key={value} type="button" className={scope === value ? "is-selected" : ""} onClick={() => setScope(value)}>{label}</button>
+          ))}
+        </div>
+        {scope === "category" ? (
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-11 rounded-full" style={{ width: "100%", padding: "0 14px" }} aria-label="Category">
+            {DISCOUNT_CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+        ) : null}
+        {scope === "items" ? (
+          <Input value={itemIdsText} onChange={(e) => setItemIdsText(e.target.value)} placeholder="Item IDs, e.g. 2208, 32322, 32323" className="h-11 rounded-2xl" />
+        ) : null}
+        <label style={{ display: "block", fontSize: 13, fontWeight: 700 }}>
+          Starts (optional)
+          <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="h-11 rounded-2xl" />
+        </label>
+        <label style={{ display: "block", fontSize: 13, fontWeight: 700 }}>
+          Ends (optional)
+          <Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="h-11 rounded-2xl" />
+        </label>
+        {preview ? (
+          <p>
+            {preview.affectedCount !== null
+              ? `Preview: ${preview.affectedCount} of ${preview.totalItems} main-store items affected.`
+              : "Preview count unavailable right now (store catalog unreachable)."}
+            {preview.examples.length
+              ? ` Examples: ${preview.examples.map((e) => `${e.name || `#${e.id}`}${e.currentPrice !== null ? ` (${e.currentPrice} tokens now)` : ""}`).join(", ")}.`
+              : ""}
+          </p>
+        ) : null}
+        <div className="fluxrec-admin-row">
+          <Button variant="outline" disabled={working !== null} className="rounded-full" onClick={() => void runPreview()}>
+            {working === "preview" ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Preview
+          </Button>
+          <Button disabled={working !== null} className="rounded-full font-black" onClick={() => void apply()}>
+            {working === "set" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Percent className="h-4 w-4" />} Apply discount
+          </Button>
+          <Button variant="outline" disabled={working !== null || !current} className="rounded-full" onClick={() => void clear()}>
+            Clear discount
+          </Button>
+        </div>
+        {audit.length ? (
+          <div>
+            <p style={{ fontWeight: 800 }}>Recent changes</p>
+            {audit.slice(0, 5).map((entry) => (
+              <p key={entry.id} style={{ fontSize: 13 }}>
+                {new Date(entry.createdAt).toLocaleString()} — {entry.actor}{" "}
+                {entry.action === "clear"
+                  ? "cleared the discount"
+                  : `set ${entry.percent}% off ${entry.scope}${entry.category ? ` (${entry.category})` : ""}${entry.scope === "items" ? ` (${entry.itemIds.length} items)` : ""}`}
+              </p>
+            ))}
+          </div>
+        ) : null}
+      </article>
+    </div>
+  );
+}
 
 function LoadingScreensManager() {
   const [screens, setScreens] = useState<LoadingScreen[]>([]);
