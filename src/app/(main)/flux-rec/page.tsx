@@ -427,8 +427,13 @@ export default function FluxRecPage() {
   useEffect(() => {
     let alive = true;
     void loadRooms();
-    void fetchFluxRecStats().then((st) => { if (alive && st) setGameStats(st); });
-    const onFocus = () => { if (alive) void loadRooms(); };
+    // Online count is live presence: refresh it on a timer and on focus.
+    // (Was fetched once on mount, so "online now" froze at page-load value
+    // for as long as the tab stayed open.)
+    const loadStats = () => { void fetchFluxRecStats().then((st) => { if (alive && st) setGameStats(st); }); };
+    loadStats();
+    const statsTimer = window.setInterval(loadStats, 30000);
+    const onFocus = () => { if (alive) { void loadRooms(); loadStats(); } };
     window.addEventListener("focus", onFocus);
     // Permanent connection: signed in = connected. Validate/re-issue the
     // session silently; transient errors never disconnect (the old code
@@ -437,7 +442,7 @@ export default function FluxRecPage() {
       if (!alive) return;
       if (me) { setLinked(me); setToken(readStoredFluxToken()); }
     });
-    return () => { alive = false; window.removeEventListener("focus", onFocus); };
+    return () => { alive = false; window.clearInterval(statsTimer); window.removeEventListener("focus", onFocus); };
   }, [loadRooms]);
 
   // The launcher links here with `?link=fluxrec`; open the same pairing dialog

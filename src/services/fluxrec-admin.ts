@@ -162,6 +162,10 @@ function adminCacheKey(path: string): string {
   return `admin:${tokenCacheTag(token)}:${path}`;
 }
 const ADMIN_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Live presence must never come from the 24h last-good cache: a cached
+// players/online copy shows people online long after they left (and hides
+// people who joined). Fail visibly instead of showing stale presence.
+const isPresencePath = (path: string) => path.split(/[?#]/)[0] === "/api/admin/v1/players/online";
 
 async function adminCall<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   const isGet = !body;
@@ -173,7 +177,7 @@ async function adminCall<T>(path: string, body?: Record<string, unknown>): Promi
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    if (isGet) {
+    if (isGet && !isPresencePath(path)) {
       const cached = readReadCache<T>(adminCacheKey(path), ADMIN_CACHE_MAX_AGE_MS);
       if (cached !== null) {
         markBackendDegraded();
@@ -186,7 +190,7 @@ async function adminCall<T>(path: string, body?: Record<string, unknown>): Promi
   }
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
-    if (isGet && isFallbackTriggerStatus(res.status)) {
+    if (isGet && !isPresencePath(path) && isFallbackTriggerStatus(res.status)) {
       const cached = readReadCache<T>(adminCacheKey(path), ADMIN_CACHE_MAX_AGE_MS);
       if (cached !== null) {
         markBackendDegraded();
@@ -201,7 +205,7 @@ async function adminCall<T>(path: string, body?: Record<string, unknown>): Promi
           : data.error || `Admin request failed (${res.status})`
     );
   }
-  if (isGet) writeReadCache(adminCacheKey(path), data);
+  if (isGet && !isPresencePath(path)) writeReadCache(adminCacheKey(path), data);
   return data;
 }
 

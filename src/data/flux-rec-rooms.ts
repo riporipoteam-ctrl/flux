@@ -680,7 +680,7 @@ export async function fetchFluxRecStats(): Promise<FluxRecStats | null> {
   const base = getFluxRecApiBase();
   if (base) {
     try {
-      const res = await fetch(`${base}/fluxsocial/stats`);
+      const res = await fetch(`${base}/fluxsocial/stats`, { cache: "no-store" });
       if (res.ok) {
         const stats = parseStats((await res.json()) as Record<string, unknown>);
         if (stats && stats.accounts > 0) {
