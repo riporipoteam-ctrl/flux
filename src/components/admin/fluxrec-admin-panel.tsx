@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   banGamePlayer,
+  giftEveryone,
   grantGameTokens,
+  listGiftEveryoneHistory,
+  type GiftEveryoneBatch,
+  type GiftEveryoneResult,
   grantRoomBoosts,
   liftGameBan,
   listBanAppeals,
@@ -82,6 +86,185 @@ const BAN_DURATIONS: Array<{ label: string; minutes: number }> = [
   { label: "Permanent", minutes: 0 },
 ];
 
+
+/**
+ * Gift everyone: tokens or Flux Rec+ for every account. Two-step on purpose —
+ * Preview (dry run, writes nothing, shows the real account count) first, then
+ * type GIFT EVERYONE to unlock the real button. Each real run carries a fresh
+ * idempotency key, so a double tap/retry returns the same batch instead of
+ * granting twice. Changing the amount/duration clears the preview + confirm.
+ */
+function GiftEveryoneManager() {
+  const [kind, setKind] = useState<"tokens" | "plus">("tokens");
+  const [amount, setAmount] = useState("1000");
+  const [plusValue, setPlusValue] = useState("1");
+  const [plusUnit, setPlusUnit] = useState<"months" | "days">("months");
+  const [preview, setPreview] = useState<GiftEveryoneResult | null>(null);
+  const [confirmText, setConfirmText] = useState("");
+  const [lastResult, setLastResult] = useState<GiftEveryoneResult | null>(null);
+  const [history, setHistory] = useState<GiftEveryoneBatch[]>([]);
+  const [working, setWorking] = useState<string | null>(null);
+
+  const loadHistory = async () => {
+    try {
+      const data = await listGiftEveryoneHistory();
+      setHistory(data.batches ?? []);
+    } catch {
+      // History is informational; the gift controls must still render.
+    }
+  };
+  useEffect(() => { void loadHistory(); }, []);
+
+  const resetGate = () => { setPreview(null); setConfirmText(""); };
+  const sizeInput = () =>
+    kind === "tokens"
+      ? { amount: Number(amount) || 0 }
+      : plusUnit === "months"
+        ? { durationMonths: Number(plusValue) || 0 }
+        : { durationDays: Number(plusValue) || 0 };
+  const sizeLabel = () =>
+    kind === "tokens"
+      ? `${Number(amount).toLocaleString()} tokens`
+      : plusUnit === "months"
+        ? Number(plusValue) === 0
+          ? "Flux Rec+ forever"
+          : `${plusValue} month${Number(plusValue) === 1 ? "" : "s"} of Flux Rec+`
+        : `${plusValue} day${Number(plusValue) === 1 ? "" : "s"} of Flux Rec+`;
+
+  const runPreview = async () => {
+    setWorking("gift-preview");
+    try {
+      const data = await giftEveryone({ kind, ...sizeInput(), dryRun: true });
+      setPreview(data);
+      setLastResult(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Preview failed");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const runGift = async () => {
+    if (!preview || confirmText !== "GIFT EVERYONE") return;
+    if (!window.confirm(`Gift ${sizeLabel()} to all ${preview.accounts.toLocaleString()} accounts? This cannot be undone.`)) return;
+    setWorking("gift-apply");
+    try {
+      const key = `gift-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const data = await giftEveryone({
+        kind,
+        ...sizeInput(),
+        dryRun: false,
+        confirm: confirmText,
+        idempotencyKey: key,
+      });
+      setLastResult(data);
+      resetGate();
+      toast.success(
+        data.duplicate
+          ? "That gift batch was already applied — nobody was gifted twice."
+          : `Gifted ${sizeLabel()} to ${data.accounts.toLocaleString()} accounts.`
+      );
+      await loadHistory();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gift failed — nothing was applied. Preview again and retry.");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <>
+      <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
+        <span className="fluxrec-admin-icon"><Gift className="h-6 w-6" /></span>
+        <div>
+          <h2>Gift everyone</h2>
+          <p>Give every Flux Rec account tokens or Flux Rec+ in one batch. Preview first — it counts the real accounts and writes nothing. Plus extends active members, never shortens them, and applies on each player&apos;s next login.</p>
+        </div>
+      </div>
+      <div className="fluxrec-admin-grid">
+        <article>
+          <h3><Gift className="h-5 w-5" /> Tokens or Flux Rec+ for everyone</h3>
+          <div className="fluxrec-admin-durations" role="group" aria-label="Gift kind">
+            <button type="button" className={kind === "tokens" ? "is-selected" : ""} onClick={() => { setKind("tokens"); resetGate(); }}>
+              <Coins className="h-4 w-4" /> Tokens
+            </button>
+            <button type="button" className={kind === "plus" ? "is-selected" : ""} onClick={() => { setKind("plus"); resetGate(); }}>
+              <Crown className="h-4 w-4" /> Flux Rec+
+            </button>
+          </div>
+          {kind === "tokens" ? (
+            <>
+              <p>Tokens per account (every account, online or not).</p>
+              <div className="fluxrec-admin-row">
+                <Input type="number" min={1} value={amount} onChange={(e) => { setAmount(e.target.value); resetGate(); }} className="h-11 rounded-full" aria-label="Tokens per account" />
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Plus per account. Months are 30 days each; 0 months = forever.</p>
+              <div className="fluxrec-admin-row">
+                <Input type="number" min={0} value={plusValue} onChange={(e) => { setPlusValue(e.target.value); resetGate(); }} className="h-11 rounded-full" aria-label="Plus duration" />
+                <div className="fluxrec-admin-durations" style={{ margin: 0 }} role="group" aria-label="Plus duration unit">
+                  <button type="button" className={plusUnit === "months" ? "is-selected" : ""} onClick={() => { setPlusUnit("months"); resetGate(); }}>Months</button>
+                  <button type="button" className={plusUnit === "days" ? "is-selected" : ""} onClick={() => { setPlusUnit("days"); resetGate(); }}>Days</button>
+                </div>
+              </div>
+            </>
+          )}
+          <div className="fluxrec-admin-row" style={{ marginTop: 14 }}>
+            <Button variant="outline" disabled={working !== null} className="rounded-full font-black" onClick={() => void runPreview()}>
+              {working === "gift-preview" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
+              Preview — count accounts
+            </Button>
+          </div>
+          {preview ? (
+            <div style={{ marginTop: 16 }}>
+              <p style={{ marginBottom: 10 }}>
+                <strong>{preview.accounts.toLocaleString()} accounts</strong> would each get {sizeLabel()}
+                {preview.totalTokens !== null ? <> — <strong>{preview.totalTokens.toLocaleString()} tokens</strong> total</> : null}
+                {preview.alreadyPlus !== null ? <> · {preview.alreadyPlus.toLocaleString()} already have active Plus (they get extended)</> : null}
+                . Nothing has been sent yet.
+              </p>
+              <p style={{ marginBottom: 10 }}>Type <strong>GIFT EVERYONE</strong> to unlock the real gift:</p>
+              <div className="fluxrec-admin-row">
+                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="GIFT EVERYONE" className="h-11 rounded-full" aria-label="Type GIFT EVERYONE to confirm" autoCapitalize="characters" autoCorrect="off" />
+                <Button disabled={working !== null || confirmText !== "GIFT EVERYONE"} className="rounded-full font-black" onClick={() => void runGift()}>
+                  {working === "gift-apply" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
+                  Gift everyone now
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {lastResult ? (
+            <p style={{ marginTop: 16 }}>
+              Done: {lastResult.kind === "tokens"
+                ? `${(lastResult.amount ?? 0).toLocaleString()} tokens`
+                : lastResult.durationDays === 0
+                  ? "Flux Rec+ forever"
+                  : `${lastResult.durationDays} days of Flux Rec+`} gifted to {lastResult.accounts.toLocaleString()} accounts
+              {lastResult.duplicate ? " (already-applied batch — no double gift)" : ""}. {lastResult.note}
+            </p>
+          ) : null}
+          {history.length ? (
+            <div style={{ marginTop: 16 }}>
+              <p style={{ marginBottom: 8 }}><strong>Recent gift batches</strong></p>
+              {history.slice(0, 5).map((b) => (
+                <p key={b.idempotencyKey} style={{ marginBottom: 4 }}>
+                  {new Date(b.createdAt).toLocaleString()} · {b.kind === "tokens"
+                    ? `${(b.amount ?? 0).toLocaleString()} tokens`
+                    : b.durationDays === 0
+                      ? "Plus forever"
+                      : `${b.durationDays} days Plus`} · {b.accounts.toLocaleString()} accounts · by {b.actor}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </article>
+      </div>
+    </>
+  );
+}
+
 export default function FluxRecAdminPanel() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GamePlayer[]>([]);
@@ -131,6 +314,8 @@ export default function FluxRecAdminPanel() {
           <p>Grant tokens, room boosts and Flux Rec+ — or ban a player. Bans kick them to their dorm and show the ban message in-game with your reason and duration.</p>
         </div>
       </div>
+
+      <GiftEveryoneManager />
 
       <div className="fluxrec-admin-search">
         <Input
@@ -275,7 +460,6 @@ export default function FluxRecAdminPanel() {
       </div>
       <AnnouncementsManager />
 
-
       <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
         <span className="fluxrec-admin-icon"><Percent className="h-6 w-6" /></span>
         <div>
@@ -284,6 +468,7 @@ export default function FluxRecAdminPanel() {
         </div>
       </div>
       <StoreDiscountManager />
+
 
       <div className="fluxrec-admin-head" style={{ marginTop: 34 }}>
         <span className="fluxrec-admin-icon"><Ban className="h-6 w-6" /></span>
@@ -304,7 +489,6 @@ export default function FluxRecAdminPanel() {
     </section>
   );
 }
-
 
 
 const DISCOUNT_CATEGORIES: Array<{ value: string; label: string }> = [
