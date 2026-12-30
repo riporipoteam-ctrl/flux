@@ -15,6 +15,23 @@ import { MobileAppHeader } from "@/components/layout/mobile-app-header";
 import { RightRail } from "@/components/layout/right-rail";
 import { IncomingCallBanner } from "@/components/messages/incoming-call-banner";
 import { RouteProgress } from "@/components/layout/route-progress";
+import Link from "next/link";
+
+// Info pages are readable with NO login (in-game Support "More Info" lands
+// on /creators). Only these exact paths are public; admin, profile,
+// messages, settings and every other (main) route stay login-gated.
+const PUBLIC_INFO_PATHS = new Set([
+  "/creators",
+  "/creator",
+  "/reporting",
+  "/report",
+  "/code-of-conduct",
+  "/conduct",
+  "/support",
+  "/help",
+  "/appeal",
+  "/games/licenses",
+]);
 
 export default function MainLayout({
   children,
@@ -29,6 +46,7 @@ export default function MainLayout({
   const routePath = pathname?.replace(/\/+$/, "") || "/";
   const isPublicLiveViewer =
     routePath === "/live/view" || routePath.endsWith("/live/view");
+  const isPublicInfo = PUBLIC_INFO_PATHS.has(routePath);
   const isMessages = pathname?.startsWith("/messages");
   const isCall = pathname?.startsWith("/messages/call");
   const isFluxRec = pathname?.startsWith("/flux-rec");
@@ -70,7 +88,7 @@ export default function MainLayout({
   );
 
   useEffect(() => {
-    if (loading || !stickyResolved || isPublicLiveViewer)
+    if (loading || !stickyResolved || isPublicLiveViewer || isPublicInfo)
       return;
     if (!user) {
       const returnTo = `${window.location.pathname}${window.location.search}`;
@@ -87,7 +105,59 @@ export default function MainLayout({
     stickyResolved,
     router,
     isPublicLiveViewer,
+    isPublicInfo,
   ]);
+
+  // Signed-out (or profile failed to load) on an info page: render the
+  // page in a plain public shell instead of bouncing to /login.
+  if (isPublicInfo && !profile && (!user || !loading)) {
+    return (
+      <div className="flux-public-info" style={{ minHeight: "100dvh" }}>
+        <header
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 16,
+            alignItems: "center",
+            padding: "16px 24px",
+            borderBottom: "1px solid var(--xx-line, #2f3336)",
+          }}
+        >
+          <Link href="/" style={{ fontWeight: 900, fontSize: 20 }}>
+            Flux Rec
+          </Link>
+          <nav style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
+            <Link href="/creators">Creators</Link>
+            <Link href="/reporting">Reporting</Link>
+            <Link href="/code-of-conduct">Code of Conduct</Link>
+            <Link href="/support">Support</Link>
+            <Link href="/help">Help</Link>
+            <Link href="/download">Download</Link>
+          </nav>
+          <Link href="/login" style={{ marginLeft: "auto", fontWeight: 700 }}>
+            Sign in
+          </Link>
+        </header>
+        {children}
+        <footer
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            padding: "20px 24px",
+            borderTop: "1px solid var(--xx-line, #2f3336)",
+          }}
+        >
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/creators">Creators</Link>
+          <Link href="/reporting">Reporting</Link>
+          <Link href="/conduct">Code of Conduct</Link>
+          <Link href="/support">Support</Link>
+        </footer>
+      </div>
+    );
+  }
 
   if (isPublicLiveViewer) {
     return (
@@ -144,7 +214,7 @@ export default function MainLayout({
     );
   }
 
-  if (needsOnboarding) return <LoadingScreen label="Continuing setup" />;
+  if (needsOnboarding && !isPublicInfo) return <LoadingScreen label="Continuing setup" />;
 
   if (isStudio)
     return (

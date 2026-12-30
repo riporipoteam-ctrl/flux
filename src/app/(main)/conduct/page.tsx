@@ -20,8 +20,9 @@ export default function ConductPage() {
         duration, and an appeal code.
       </p>
       <p>
-        Think a ban was a mistake? <Link href="/appeal">Appeal it here</Link>. Need
-        help with something else? <Link href="/support">Contact support</Link>.
+        Think a ban was a mistake? <Link href="/appeal">Appeal it here</Link>. Seen
+        someone break these rules? <Link href="/reporting">How reporting works</Link>.
+        Need help with something else? <Link href="/support">Contact support</Link>.
       </p>
     </main>
   );
