@@ -262,6 +262,66 @@ export const searchGamePlayers = (q: string) =>
 export const grantGameTokens = (username: string, amount: number) =>
   adminCall("/api/admin/v1/tokens/grant", { username, amount });
 
+export interface GiftEveryoneResult {
+  success: true;
+  dryRun: boolean;
+  duplicate: boolean;
+  kind: "tokens" | "plus";
+  accounts: number;
+  amount: number | null;
+  durationDays: number | null;
+  totalTokens: number | null;
+  alreadyPlus: number | null;
+  idempotencyKey: string | null;
+  actor: string;
+  createdAt: string;
+  note: string;
+}
+
+export interface GiftEveryoneBatch {
+  idempotencyKey: string;
+  kind: "tokens" | "plus";
+  amount: number | null;
+  durationDays: number | null;
+  accounts: number;
+  actor: string;
+  createdAt: string;
+}
+
+/**
+ * Gift tokens or Flux Rec+ to EVERY account. Always preview first
+ * (dryRun counts and writes nothing); a real run needs the typed confirm
+ * phrase plus a fresh idempotency key, so a double tap or retry can never
+ * grant twice — the backend returns the stored batch instead.
+ */
+export const giftEveryone = (input: {
+  kind: "tokens" | "plus";
+  amount?: number;
+  durationMonths?: number;
+  durationDays?: number;
+  dryRun: boolean;
+  confirm?: string;
+  idempotencyKey?: string;
+}) =>
+  adminCall<GiftEveryoneResult>("/api/admin/v1/gift/everyone", {
+    kind: input.kind,
+    ...(input.kind === "tokens" ? { amount: input.amount } : {}),
+    ...(input.kind === "plus" && input.durationMonths !== undefined
+      ? { duration_months: input.durationMonths }
+      : {}),
+    ...(input.kind === "plus" && input.durationDays !== undefined
+      ? { duration_days: input.durationDays }
+      : {}),
+    dry_run: input.dryRun,
+    ...(input.confirm ? { confirm: input.confirm } : {}),
+    ...(input.idempotencyKey ? { idempotency_key: input.idempotencyKey } : {}),
+  });
+
+export const listGiftEveryoneHistory = () =>
+  adminCall<{ success: true; batches: GiftEveryoneBatch[] }>(
+    "/api/admin/v1/gift/everyone/history"
+  );
+
 export const grantRoomBoosts = (username: string, count: number) =>
   adminCall("/api/admin/v1/boosts/grant", { username, count });
 
