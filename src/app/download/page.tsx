@@ -294,9 +294,22 @@ export default function Page() {
           </div>
         )}
 
+        <section className="flux-dl-apply" aria-label="Apply to Flux Rec programs">
+          <Link className="flux-dl-apply-card" href="/creators">
+            <strong>★ Content Creator Program</strong>
+            <span>Verified badge in game + Support button for your fans. 200–500 followers can qualify, 1,000+ can qualify directly.</span>
+            <em>Apply as a Creator →</em>
+          </Link>
+          <Link className="flux-dl-apply-card" href="/moderators">
+            <strong>🛡 Volunteer Moderators</strong>
+            <span>Help keep Flux Rec safe and friendly. See what moderators do and apply to join the team.</span>
+            <em>Apply as a Moderator →</em>
+          </Link>
+        </section>
+
         <p className="flux-dl-foot">
           <a href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer">Discord</a> ·{" "}
-          <Link href="/help/">Help</Link> · <Link href="/support/">Support</Link> ·{" "}
+          <Link href="/creators">Creators</Link> · <Link href="/moderators">Moderators</Link> · <Link href="/help/">Help</Link> · <Link href="/support/">Support</Link> ·{" "}
           <Link href="/conduct/">Code of Conduct</Link> · <Link href="/">Flux home</Link>
         </p>
       </div>

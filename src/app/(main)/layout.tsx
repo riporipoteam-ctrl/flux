@@ -23,6 +23,8 @@ import Link from "next/link";
 const PUBLIC_INFO_PATHS = new Set([
   "/creators",
   "/creator",
+  "/moderators",
+  "/moderator",
   "/reporting",
   "/report",
   "/code-of-conduct",
@@ -128,6 +130,7 @@ export default function MainLayout({
           </Link>
           <nav style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
             <Link href="/creators">Creators</Link>
+            <Link href="/moderators">Moderators</Link>
             <Link href="/reporting">Reporting</Link>
             <Link href="/code-of-conduct">Code of Conduct</Link>
             <Link href="/support">Support</Link>
@@ -151,6 +154,7 @@ export default function MainLayout({
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/creators">Creators</Link>
+          <Link href="/moderators">Moderators</Link>
           <Link href="/reporting">Reporting</Link>
           <Link href="/conduct">Code of Conduct</Link>
           <Link href="/support">Support</Link>
