@@ -98,3 +98,35 @@ test("admin panel gates the real gift behind preview + typed confirm", () => {
   // Changing the size clears the preview/confirm so a stale count can't be gifted.
   assert.match(panel, /const resetGate = \(\) => \{ setPreview\(null\); setConfirmText\(""\); \}/);
 });
+
+test("giftEveryone Plus expiry date sends expiry_date only", async () => {
+  const calls = [];
+  const { admin } = load(async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return jsonRes(200, { success: true, dryRun: true, accounts: 246, expiresAt: "2027-01-31T23:59:59.000Z" });
+  });
+  await admin.giftEveryone({ kind: "plus", expiryDate: "2027-01-31", dryRun: true });
+  assert.deepEqual(calls[0].body, { kind: "plus", expiry_date: "2027-01-31", dry_run: true });
+});
+
+test("setGamePlus sends exact expiry date / remove", async () => {
+  const calls = [];
+  const { admin } = load(async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return jsonRes(200, { success: true, hasPlus: true, plusUntil: "2027-01-31T23:59:59.000Z" });
+  });
+  const data = await admin.setGamePlus("Ripo6000", { expiryDate: "2027-01-31" });
+  assert.match(calls[0].url, /\/api\/admin\/v1\/membership\/set$/);
+  assert.deepEqual(calls[0].body, { username: "Ripo6000", expiry_date: "2027-01-31" });
+  assert.equal(data.plusUntil, "2027-01-31T23:59:59.000Z");
+  await admin.setGamePlus("Ripo6000", { remove: true });
+  assert.deepEqual(calls[1].body, { username: "Ripo6000", remove: true });
+});
+
+test("admin panel has a Plus expiry date picker and current-status label", () => {
+  const panel = readFileSync("src/components/admin/fluxrec-admin-panel.tsx", "utf8");
+  assert.match(panel, /type="date"/);
+  assert.match(panel, /Expiry date/);
+  assert.match(panel, /plusStatusLabel\(selected\)/);
+  assert.match(panel, /PLUS_DATE_PRESETS/);
+});

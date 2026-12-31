@@ -86,6 +86,32 @@ const BAN_DURATIONS: Array<{ label: string; minutes: number }> = [
   { label: "Permanent", minutes: 0 },
 ];
 
+/** YYYY-MM-DD for a date input, `days` from today (local). */
+function plusDateInputValue(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const PLUS_DATE_PRESETS: Array<{ label: string; days: number }> = [
+  { label: "7 days", days: 7 },
+  { label: "30 days", days: 30 },
+  { label: "90 days", days: 90 },
+  { label: "1 year", days: 365 },
+];
+
+/** "Flux Rec+ until 31 Jan 2027" / "forever" / "no Plus" for a player row. */
+function plusStatusLabel(player: GamePlayer): string {
+  if (!player.hasPlus) return "No Flux Rec+ right now.";
+  if (!player.plusUntil || player.plusUntil >= "9999-01-01") return "Flux Rec+ forever.";
+  return `Flux Rec+ until ${new Date(player.plusUntil).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })}.`;
+}
+
 
 /**
  * Gift everyone: tokens or Flux Rec+ for every account. Two-step on purpose —
@@ -98,7 +124,8 @@ function GiftEveryoneManager() {
   const [kind, setKind] = useState<"tokens" | "plus">("tokens");
   const [amount, setAmount] = useState("1000");
   const [plusValue, setPlusValue] = useState("1");
-  const [plusUnit, setPlusUnit] = useState<"months" | "days">("months");
+  const [plusUnit, setPlusUnit] = useState<"months" | "days" | "date">("months");
+  const [plusExpiryDate, setPlusExpiryDate] = useState(() => plusDateInputValue(30));
   const [preview, setPreview] = useState<GiftEveryoneResult | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [lastResult, setLastResult] = useState<GiftEveryoneResult | null>(null);
@@ -121,7 +148,9 @@ function GiftEveryoneManager() {
       ? { amount: Number(amount) || 0 }
       : plusUnit === "months"
         ? { durationMonths: Number(plusValue) || 0 }
-        : { durationDays: Number(plusValue) || 0 };
+        : plusUnit === "days"
+          ? { durationDays: Number(plusValue) || 0 }
+          : { expiryDate: plusExpiryDate };
   const sizeLabel = () =>
     kind === "tokens"
       ? `${Number(amount).toLocaleString()} tokens`
@@ -129,7 +158,9 @@ function GiftEveryoneManager() {
         ? Number(plusValue) === 0
           ? "Flux Rec+ forever"
           : `${plusValue} month${Number(plusValue) === 1 ? "" : "s"} of Flux Rec+`
-        : `${plusValue} day${Number(plusValue) === 1 ? "" : "s"} of Flux Rec+`;
+        : plusUnit === "days"
+          ? `${plusValue} day${Number(plusValue) === 1 ? "" : "s"} of Flux Rec+`
+          : `Flux Rec+ until ${plusExpiryDate}`;
 
   const runPreview = async () => {
     setWorking("gift-preview");
@@ -178,7 +209,7 @@ function GiftEveryoneManager() {
         <span className="fluxrec-admin-icon"><Gift className="h-6 w-6" /></span>
         <div>
           <h2>Gift everyone</h2>
-          <p>Give every Flux Rec account tokens or Flux Rec+ in one batch. Preview first — it counts the real accounts and writes nothing. Plus extends active members, never shortens them, and applies on each player&apos;s next login.</p>
+          <p>Give every Flux Rec account tokens or Flux Rec+ in one batch. Preview first — it counts the real accounts and writes nothing. Plus extends active members, never shortens them, and appears in-game instantly for online players.</p>
         </div>
       </div>
       <div className="fluxrec-admin-grid">
@@ -201,14 +232,26 @@ function GiftEveryoneManager() {
             </>
           ) : (
             <>
-              <p>Plus per account. Months are 30 days each; 0 months = forever.</p>
+              <p>Plus per account. Months are 30 days each; 0 months = forever — or pick the exact date it expires.</p>
               <div className="fluxrec-admin-row">
-                <Input type="number" min={0} value={plusValue} onChange={(e) => { setPlusValue(e.target.value); resetGate(); }} className="h-11 rounded-full" aria-label="Plus duration" />
+                {plusUnit === "date" ? (
+                  <Input type="date" value={plusExpiryDate} min={plusDateInputValue(1)} onChange={(e) => { setPlusExpiryDate(e.target.value); resetGate(); }} className="h-11 rounded-full" aria-label="Plus expiry date" />
+                ) : (
+                  <Input type="number" min={0} value={plusValue} onChange={(e) => { setPlusValue(e.target.value); resetGate(); }} className="h-11 rounded-full" aria-label="Plus duration" />
+                )}
                 <div className="fluxrec-admin-durations" style={{ margin: 0 }} role="group" aria-label="Plus duration unit">
                   <button type="button" className={plusUnit === "months" ? "is-selected" : ""} onClick={() => { setPlusUnit("months"); resetGate(); }}>Months</button>
                   <button type="button" className={plusUnit === "days" ? "is-selected" : ""} onClick={() => { setPlusUnit("days"); resetGate(); }}>Days</button>
+                  <button type="button" className={plusUnit === "date" ? "is-selected" : ""} onClick={() => { setPlusUnit("date"); resetGate(); }}>Expiry date</button>
                 </div>
               </div>
+              {plusUnit === "date" ? (
+                <div className="fluxrec-admin-durations" role="group" aria-label="Plus expiry presets">
+                  {PLUS_DATE_PRESETS.map((preset) => (
+                    <button key={preset.label} type="button" onClick={() => { setPlusExpiryDate(plusDateInputValue(preset.days)); resetGate(); }}>{preset.label}</button>
+                  ))}
+                </div>
+              ) : null}
             </>
           )}
           <div className="fluxrec-admin-row" style={{ marginTop: 14 }}>
@@ -239,9 +282,11 @@ function GiftEveryoneManager() {
             <p style={{ marginTop: 16 }}>
               Done: {lastResult.kind === "tokens"
                 ? `${(lastResult.amount ?? 0).toLocaleString()} tokens`
-                : lastResult.durationDays === 0
-                  ? "Flux Rec+ forever"
-                  : `${lastResult.durationDays} days of Flux Rec+`} gifted to {lastResult.accounts.toLocaleString()} accounts
+                : lastResult.expiresAt
+                  ? `Flux Rec+ until ${lastResult.expiresAt.slice(0, 10)}`
+                  : lastResult.durationDays === 0
+                    ? "Flux Rec+ forever"
+                    : `${lastResult.durationDays} days of Flux Rec+`} gifted to {lastResult.accounts.toLocaleString()} accounts
               {lastResult.duplicate ? " (already-applied batch — no double gift)" : ""}. {lastResult.note}
             </p>
           ) : null}
@@ -272,6 +317,8 @@ export default function FluxRecAdminPanel() {
   const [tokens, setTokens] = useState("1000");
   const [boosts, setBoosts] = useState("3");
   const [months, setMonths] = useState("1");
+  const [plusMode, setPlusMode] = useState<"date" | "months" | "days">("date");
+  const [plusExpiryDate, setPlusExpiryDate] = useState(() => plusDateInputValue(30));
   const [reason, setReason] = useState("");
   const [duration, setDuration] = useState(60 * 24);
   const [voiceBan, setVoiceBan] = useState(false);
@@ -380,14 +427,48 @@ export default function FluxRecAdminPanel() {
 
           <article>
             <h3><Crown className="h-5 w-5" /> Flux Rec+</h3>
-            <p>Months of Plus (0 = forever, -1 = remove).</p>
+            <p>{plusStatusLabel(selected)} Pick the exact date it expires, or a duration (extends, never shortens). Applies in-game instantly.</p>
+            <div className="fluxrec-admin-durations" role="group" aria-label="Plus expiry mode">
+              <button type="button" className={plusMode === "date" ? "is-selected" : ""} onClick={() => setPlusMode("date")}>Expiry date</button>
+              <button type="button" className={plusMode === "months" ? "is-selected" : ""} onClick={() => setPlusMode("months")}>Months</button>
+              <button type="button" className={plusMode === "days" ? "is-selected" : ""} onClick={() => setPlusMode("days")}>Days</button>
+            </div>
+            {plusMode === "date" ? (
+              <div className="fluxrec-admin-durations" role="group" aria-label="Plus expiry presets">
+                {PLUS_DATE_PRESETS.map((preset) => (
+                  <button key={preset.label} type="button" onClick={() => setPlusExpiryDate(plusDateInputValue(preset.days))}>{preset.label}</button>
+                ))}
+              </div>
+            ) : null}
             <div className="fluxrec-admin-row">
-              <Input type="number" value={months} onChange={(e) => setMonths(e.target.value)} className="h-11 rounded-full" />
-              <Button disabled={working !== null} className="rounded-full font-black"
-                onClick={() => void run("plus", () => setGamePlus(name, Number(months) || 0), `Flux Rec+ updated for @${name}`)}>
+              {plusMode === "date" ? (
+                <Input type="date" value={plusExpiryDate} min={plusDateInputValue(1)} onChange={(e) => setPlusExpiryDate(e.target.value)} className="h-11 rounded-full" aria-label="Plus expiry date" />
+              ) : (
+                <Input type="number" min={0} value={months} onChange={(e) => setMonths(e.target.value)} className="h-11 rounded-full" aria-label={plusMode === "months" ? "Plus months (0 = forever)" : "Plus days"} />
+              )}
+              <Button disabled={working !== null || (plusMode === "date" && !plusExpiryDate)} className="rounded-full font-black"
+                onClick={() => void run("plus", async () => {
+                  const result = await setGamePlus(
+                    name,
+                    plusMode === "date"
+                      ? { expiryDate: plusExpiryDate }
+                      : plusMode === "days"
+                        ? { durationDays: Number(months) || 0 }
+                        : { durationMonths: Number(months) || 0 }
+                  );
+                  setSelected((prev) => prev ? { ...prev, hasPlus: result.hasPlus, plusSince: result.plusSince, plusUntil: result.plusUntil } : prev);
+                }, `Flux Rec+ updated for @${name} — live in-game now`)}>
                 Set Plus
               </Button>
+              <Button variant="outline" disabled={working !== null} className="rounded-full"
+                onClick={() => void run("plus", async () => {
+                  const result = await setGamePlus(name, { remove: true });
+                  setSelected((prev) => prev ? { ...prev, hasPlus: result.hasPlus, plusSince: result.plusSince, plusUntil: result.plusUntil } : prev);
+                }, `Flux Rec+ removed for @${name}`)}>
+                Remove
+              </Button>
             </div>
+            {plusMode === "months" ? <p>0 months = forever.</p> : null}
           </article>
 
           <article className="is-danger">

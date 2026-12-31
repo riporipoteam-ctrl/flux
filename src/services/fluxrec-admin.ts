@@ -258,6 +258,9 @@ export interface GamePlayer {
   isDeveloper?: boolean;
   isModerator?: boolean;
   isVerified?: boolean;
+  hasPlus?: boolean;
+  plusSince?: string | null;
+  plusUntil?: string | null;
 }
 
 export const searchGamePlayers = (q: string) =>
@@ -274,6 +277,7 @@ export interface GiftEveryoneResult {
   accounts: number;
   amount: number | null;
   durationDays: number | null;
+  expiresAt: string | null;
   totalTokens: number | null;
   alreadyPlus: number | null;
   idempotencyKey: string | null;
@@ -303,6 +307,8 @@ export const giftEveryone = (input: {
   amount?: number;
   durationMonths?: number;
   durationDays?: number;
+  /** Exact expiry date YYYY-MM-DD (Plus through end of that day UTC). */
+  expiryDate?: string;
   dryRun: boolean;
   confirm?: string;
   idempotencyKey?: string;
@@ -315,6 +321,9 @@ export const giftEveryone = (input: {
       : {}),
     ...(input.kind === "plus" && input.durationDays !== undefined
       ? { duration_days: input.durationDays }
+      : {}),
+    ...(input.kind === "plus" && input.expiryDate
+      ? { expiry_date: input.expiryDate }
       : {}),
     dry_run: input.dryRun,
     ...(input.confirm ? { confirm: input.confirm } : {}),
@@ -329,9 +338,36 @@ export const listGiftEveryoneHistory = () =>
 export const grantRoomBoosts = (username: string, count: number) =>
   adminCall("/api/admin/v1/boosts/grant", { username, count });
 
-/** months: 1, 2, 12… 0 = never expires, -1 = remove. */
-export const setGamePlus = (username: string, durationMonths: number) =>
-  adminCall("/api/admin/v1/membership/set", { username, duration_months: durationMonths });
+export interface SetGamePlusResult {
+  success: true;
+  username: string;
+  accountId: number;
+  hasPlus: boolean;
+  plusSince: string | null;
+  plusUntil: string | null;
+  note: string;
+}
+
+/**
+ * Set one player's Flux Rec+ by exact expiry date (YYYY-MM-DD, through the
+ * end of that day UTC), by days/months (extends an active membership, never
+ * shortens; 0 months = forever), or remove it. Applies instantly in-game.
+ */
+export const setGamePlus = (
+  username: string,
+  input:
+    | { expiryDate: string }
+    | { durationDays: number }
+    | { durationMonths: number }
+    | { remove: true }
+) =>
+  adminCall<SetGamePlusResult>("/api/admin/v1/membership/set", {
+    username,
+    ...("expiryDate" in input ? { expiry_date: input.expiryDate } : {}),
+    ...("durationDays" in input ? { duration_days: input.durationDays } : {}),
+    ...("durationMonths" in input ? { duration_months: input.durationMonths } : {}),
+    ...("remove" in input ? { remove: true } : {}),
+  });
 
 /** durationMinutes: 0 = permanent. Online players are kicked to their dorm
  *  and shown the native ban message with the reason. */
@@ -560,7 +596,8 @@ export interface PlayerDetail {
     websiteLinked: boolean;
     source: "website" | "game"; isDeveloper: boolean; isModerator: boolean;
     isVerified: boolean;
-    hasPlus: boolean; level: number; xp: number;
+    hasPlus: boolean; plusSince: string | null; plusUntil: string | null;
+    level: number; xp: number;
     signupDevice: string | null; signupPlatform: string | null;
     lastDevice: string | null; lastPlatform: string | null;
     currentRoom: { roomId: number; name: string; imageName: string | null } | null;
