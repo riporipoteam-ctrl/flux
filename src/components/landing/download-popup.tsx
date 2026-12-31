@@ -14,14 +14,15 @@ import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 const STORAGE_KEY = "flux-download-popup-dismissed-at";
 const SESSION_KEY = "flux-download-popup-shown-session";
 const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
-const HIDDEN_PREFIXES = ["/download", "/login", "/signup", "/onboarding", "/admin"];
+const HIDDEN_PREFIXES = ["/download", "/login", "/signup", "/onboarding", "/admin", "/creators", "/creator", "/moderators", "/moderator", "/reporting", "/report", "/code-of-conduct", "/conduct", "/support", "/help", "/appeal"];
+const HIDDEN_EXACT = new Set(["/"]);
 
 export function DownloadPopup() {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return;
+    if (HIDDEN_EXACT.has(pathname) || HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return;
     try {
       const dismissedAt = Number(localStorage.getItem(STORAGE_KEY) || 0);
       if (dismissedAt && Date.now() - dismissedAt < DISMISS_MS) return;

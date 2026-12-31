@@ -128,7 +128,7 @@ export function WelcomeLanding() {
         .flux-landing{min-height:100dvh;background:radial-gradient(1100px 600px at 80% -10%,rgba(29,155,240,.28),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(29,155,240,.16),transparent 60%),#050b14;color:#e7f3fe;font-family:inherit;display:flex;flex-direction:column}
         .flux-landing-top{display:flex;align-items:center;justify-content:space-between;padding:18px clamp(16px,4vw,44px)}
         .flux-landing-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.2px}
-        .flux-landing-brand img{width:38px;height:38px;border-radius:10px;object-fit:contain}
+        .flux-landing-brand img{width:56px;height:56px;border-radius:14px;object-fit:contain;background:#fff;padding:5px;box-sizing:border-box;box-shadow:0 8px 24px rgba(29,155,240,.45)}.flux-landing-brand small{display:block;font-size:11px;letter-spacing:.22em;color:#5db9f5;font-weight:800}.flux-landing-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.flux-landing-links a{color:#d7ebfb;text-decoration:none;font-weight:700;font-size:15px;padding:9px 14px;border-radius:999px}.flux-landing-links a:hover{background:rgba(29,155,240,.16);color:#fff}@media(max-width:760px){.flux-landing-links{display:none}}
         .flux-landing-signin{color:#e7f3fe;text-decoration:none;font-weight:700;border:1px solid rgba(125,190,245,.45);padding:9px 18px;border-radius:999px;background:rgba(13,32,54,.55)}
         .flux-landing-signin:hover{border-color:#1d9bf0}
         .flux-landing-hero{flex:1;display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(20px,4vw,56px);align-items:center;padding:12px clamp(16px,4vw,44px) 8px;max-width:1240px;width:100%;margin:0 auto;box-sizing:border-box}
@@ -162,7 +162,7 @@ export function WelcomeLanding() {
         .flux-landing-platform small{color:#93b9d8;font-size:12px;line-height:1.35}
         .flux-landing-art{position:relative;border-radius:26px;overflow:hidden;border:1px solid rgba(125,190,245,.3);background:linear-gradient(160deg,rgba(18,52,88,.85),rgba(6,18,34,.9));box-shadow:0 30px 70px rgba(0,0,0,.5);aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
         .flux-landing-art img{width:100%;height:100%;object-fit:cover;display:block;animation:fluxLandingIn .55s ease both}
-        .flux-landing-art img.contain{object-fit:contain;padding:12%;box-sizing:border-box}
+        .flux-landing-art img.contain{object-fit:contain;padding:9%;box-sizing:border-box;background:radial-gradient(420px 320px at 50% 42%,rgba(255,255,255,.98),rgba(214,236,255,.94))}.flux-apply-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;max-width:1240px;width:100%;margin:8px auto 0;padding:10px clamp(16px,4vw,44px) 4px;box-sizing:border-box}.flux-apply-cards a{display:block;padding:22px;border-radius:22px;border:1px solid rgba(125,190,245,.32);background:linear-gradient(150deg,rgba(16,48,86,.9),rgba(6,18,34,.92));color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease}.flux-apply-cards a:hover{border-color:#1d9bf0;transform:translateY(-2px)}.flux-apply-cards strong{display:block;font-size:20px;margin-bottom:7px}.flux-apply-cards span{color:#a9cbe8;font-size:15px;line-height:1.55}.flux-apply-cards em{display:block;margin-top:12px;color:#5db9f5;font-style:normal;font-weight:900}
         @keyframes fluxLandingIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:scale(1)}}
         .flux-landing-fade{animation:fluxLandingFade .45s ease both}
         @keyframes fluxLandingFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -177,9 +177,15 @@ export function WelcomeLanding() {
 
       <header className="flux-landing-top">
         <div className="flux-landing-brand">
-          <img src="/flux-logo.png" alt="" />
-          Flux
+          <img src={FLUXREC_MARK_DATA_URL} alt="Flux Rec logo" />
+          <span>Flux Rec<small>FLUX SOCIAL</small></span>
         </div>
+        <nav className="flux-landing-links" aria-label="Flux Rec">
+          <Link href="/download/">Download</Link>
+          <Link href="/creators">Creators</Link>
+          <Link href="/moderators">Moderators</Link>
+          <Link href="/support">Support</Link>
+        </nav>
         <Link className="flux-landing-signin" href="/login">
           Sign in
         </Link>
@@ -237,9 +243,22 @@ export function WelcomeLanding() {
             key={current.id}
             src={current.image}
             alt={current.imageAlt}
-            className={current.id === "flux" ? "contain" : undefined}
+            className="contain"
           />
         </div>
+      </section>
+
+      <section className="flux-apply-cards" aria-label="Apply to Flux Rec programs">
+        <Link href="/creators">
+          <strong>★ Content Creator Program</strong>
+          <span>Verified badge in game + Support button for your fans. 200–500 followers can qualify, 1,000+ can qualify directly.</span>
+          <em>Apply as a Creator →</em>
+        </Link>
+        <Link href="/moderators">
+          <strong>🛡 Volunteer Moderators</strong>
+          <span>Help keep Flux Rec safe and friendly. See what moderators do, the time it takes, and how to apply.</span>
+          <em>Apply as a Moderator →</em>
+        </Link>
       </section>
 
       <nav className="flux-landing-nav" aria-label="Welcome slides">
@@ -271,9 +290,7 @@ export function WelcomeLanding() {
       </nav>
 
       <footer className="flux-landing-foot">
-        One account for Flux and Flux Rec — sign in with your game username and
-        password. Read the <Link href="/conduct">Code of Conduct</Link> or get{" "}
-        <Link href="/support">support</Link>.
+        One account for Flux and Flux Rec — sign in with your game username and password. <Link href="/creators">Creators</Link> · <Link href="/moderators">Moderators</Link> · <Link href="/download/">Download</Link> · <Link href="/conduct">Code of Conduct</Link> · <Link href="/support">Support</Link>
       </footer>
     </main>
   );

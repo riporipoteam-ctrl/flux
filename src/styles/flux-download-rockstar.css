@@ -214,3 +214,21 @@ html.dark .flux-dl-warn,html.dim .flux-dl-warn{background:rgba(255,255,255,.03)}
 .flux-dl-section-title{margin-top:44px}
 @media (max-width:860px){.flux-dl-hero{grid-template-columns:1fr;gap:24px}.flux-dl-hero-copy h1{font-size:clamp(40px,11vw,58px)}}
 @media (max-width:720px){.flux-dl-hero-actions{flex-direction:column;align-items:stretch}.flux-dl-hero-btn{text-align:center}.flux-dl-top{align-items:flex-start}.flux-dl-theme button{padding:6px 10px}}
+
+/* 2026-12-31 redesign: logo clearly visible (dark plate, much bigger),
+   apply cards. Blue transparent logo was invisible on the light page. */
+.flux-dl-brand{background:linear-gradient(150deg,#081c38,#0d2c56);border:1px solid rgba(90,200,255,.5);border-radius:16px;padding:10px 18px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.flux-dl-brand img{height:64px!important}
+.flux-dl-collage-logo{width:min(680px,92%)!important;padding:26px 34px!important}
+.flux-dl-hero h1{font-size:clamp(44px,7vw,76px)}
+.flux-dl-apply{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:26px 0 8px}
+.flux-dl-apply-card{display:block;padding:22px;border-radius:22px;border:1px solid rgba(90,200,255,.45);background:linear-gradient(150deg,#0a2247,#06182f);color:#e7f3fe!important;text-decoration:none;transition:border-color .15s ease,transform .15s ease}
+.flux-dl-apply-card:hover{border-color:#1d9bf0;transform:translateY(-2px)}
+.flux-dl-apply-card strong{display:block;font-size:20px;margin-bottom:7px}
+.flux-dl-apply-card span{color:#a9cbe8;font-size:15px;line-height:1.55}
+.flux-dl-apply-card em{display:block;margin-top:12px;color:#5db9f5;font-style:normal;font-weight:900}
+@media(max-width:640px){.flux-dl-brand img{height:48px!important}.flux-dl-collage-logo{padding:18px 20px!important}}
+.flux-dl-collage{min-height:340px}
+.flux-dl-collage>img{height:100%;min-height:340px}
+.flux-dl-collage-logo{width:min(520px,86%)!important}
+@media(max-width:720px){.flux-dl-collage{min-height:240px}.flux-dl-collage>img{min-height:240px}}
