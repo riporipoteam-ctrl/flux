@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, Coins, Crown, Eye, Gamepad2, Ghost, Gift, ImagePlus, Loader2, LogOut, Megaphone, Percent, Rocket, Search, Trash2, UserCheck, VolumeX } from "lucide-react";
+import { Ban, Coins, Crown, Eye, Gamepad2, Ghost, Gift, ImagePlus, Loader2, LogOut, Megaphone, Percent, Rocket, Search, Star, Trash2, UserCheck, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,11 @@ import {
   publishAnnouncement,
   type OfficialAnnouncement,
   setPlayerRank,
+  getPlayerLevel,
+  setPlayerLevel,
+  listLevelSetHistory,
+  type LevelSetAuditEntry,
+  type PlayerLevel,
   listBanProposals,
   reviewBanProposal,
   type BanProposal,
@@ -272,6 +277,9 @@ export default function FluxRecAdminPanel() {
   const [tokens, setTokens] = useState("1000");
   const [boosts, setBoosts] = useState("3");
   const [months, setMonths] = useState("1");
+  const [level, setLevel] = useState("50");
+  const [currentLevel, setCurrentLevel] = useState<PlayerLevel | null>(null);
+  const [levelHistory, setLevelHistory] = useState<LevelSetAuditEntry[]>([]);
   const [reason, setReason] = useState("");
   const [duration, setDuration] = useState(60 * 24);
   const [voiceBan, setVoiceBan] = useState(false);
@@ -304,6 +312,49 @@ export default function FluxRecAdminPanel() {
   };
 
   const name = selected?.username ?? "";
+
+  // Levels: show the selected player's real stored level before changing it,
+  // plus the recent audited level sets.
+  useEffect(() => {
+    setCurrentLevel(null);
+    if (!selected) return;
+    let cancelled = false;
+    getPlayerLevel(selected.username)
+      .then((data) => { if (!cancelled) setCurrentLevel(data); })
+      .catch(() => { if (!cancelled) setCurrentLevel(null); });
+    listLevelSetHistory()
+      .then((data) => { if (!cancelled) setLevelHistory(data.sets ?? []); })
+      .catch(() => { if (!cancelled) setLevelHistory([]); });
+    return () => { cancelled = true; };
+  }, [selected]);
+
+  const applyLevel = async () => {
+    const target = Number(level);
+    if (!Number.isInteger(target) || target < 1 || target > 50) {
+      toast.error("Level must be a whole number from 1 to 50");
+      return;
+    }
+    setWorking("level");
+    try {
+      const data = await setPlayerLevel(name, target);
+      setCurrentLevel({
+        success: true,
+        username: data.username,
+        accountId: data.accountId,
+        level: data.level,
+        xp: data.xp,
+        maxLevel: 50,
+      });
+      toast.success(`@${name} is now level ${data.level} (was ${data.previousLevel})`);
+      listLevelSetHistory()
+        .then((h) => setLevelHistory(h.sets ?? []))
+        .catch(() => undefined);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Admin action failed");
+    } finally {
+      setWorking(null);
+    }
+  };
 
   return (
     <section className="fluxrec-admin">
@@ -388,6 +439,51 @@ export default function FluxRecAdminPanel() {
                 Set Plus
               </Button>
             </div>
+          </article>
+
+          <article>
+            <h3><Star className="h-5 w-5" /> Levels</h3>
+            <p>
+              Set @{name}&apos;s level, 1–50.
+              {currentLevel
+                ? ` Currently level ${currentLevel.level} (${currentLevel.xp} XP into it).`
+                : " Loading current level…"}
+              {" "}XP resets to the start of the new level and their in-game
+              level bar updates live. Every change is recorded.
+            </p>
+            <div className="fluxrec-admin-row">
+              <Input
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                value={level}
+                onChange={(e) => setLevel(e.target.value)}
+                className="h-11 rounded-full"
+                aria-label="Level, 1 to 50"
+              />
+              <Button disabled={working !== null} className="rounded-full font-black"
+                onClick={() => void applyLevel()}>
+                {working === "level" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Star className="h-4 w-4" />}
+                Set level
+              </Button>
+            </div>
+            <div className="fluxrec-admin-row">
+              {[1, 10, 25, 50].map((preset) => (
+                <Button key={preset} variant="outline" disabled={working !== null}
+                  className="rounded-full" onClick={() => setLevel(String(preset))}>
+                  Level {preset}
+                </Button>
+              ))}
+            </div>
+            {levelHistory.length ? (
+              <p>
+                Recent level changes:{" "}
+                {levelHistory.slice(0, 5).map((h) =>
+                  `@${h.username} ${h.previousLevel} → ${h.level}`
+                ).join(" · ")}
+              </p>
+            ) : null}
           </article>
 
           <article className="is-danger">

@@ -333,6 +333,56 @@ export const grantRoomBoosts = (username: string, count: number) =>
 export const setGamePlus = (username: string, durationMonths: number) =>
   adminCall("/api/admin/v1/membership/set", { username, duration_months: durationMonths });
 
+export interface PlayerLevel {
+  success: true;
+  username: string;
+  accountId: number;
+  level: number;
+  xp: number;
+  maxLevel: number;
+}
+
+export interface SetPlayerLevelResult {
+  success: true;
+  username: string;
+  accountId: number;
+  previousLevel: number;
+  previousXp: number;
+  level: number;
+  xp: number;
+}
+
+export interface LevelSetAuditEntry {
+  username: string;
+  accountId: number;
+  previousLevel: number;
+  level: number;
+  actor: string;
+  createdAt: string;
+}
+
+/** Current stored level/XP-in-level for the Levels control. */
+export const getPlayerLevel = (username: string) =>
+  adminCall<PlayerLevel>(
+    `/api/admin/v1/progression?username=${encodeURIComponent(username)}`
+  );
+
+/**
+ * Set a player's level, 1–50. The backend stores level + XP-in-level, so
+ * this lands them exactly on that level's threshold (XP resets to 0) and
+ * pushes the update to their client live. Audited server-side.
+ */
+export const setPlayerLevel = (username: string, level: number) =>
+  adminCall<SetPlayerLevelResult>("/api/admin/v1/progression/set", {
+    username,
+    level,
+  });
+
+export const listLevelSetHistory = () =>
+  adminCall<{ success: true; sets: LevelSetAuditEntry[] }>(
+    "/api/admin/v1/progression/history"
+  );
+
 /** durationMinutes: 0 = permanent. Online players are kicked to their dorm
  *  and shown the native ban message with the reason. */
 export const banGamePlayer = (
