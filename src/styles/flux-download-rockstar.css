@@ -232,3 +232,33 @@ html.dark .flux-dl-warn,html.dim .flux-dl-warn{background:rgba(255,255,255,.03)}
 .flux-dl-collage>img{height:100%;min-height:340px}
 .flux-dl-collage-logo{width:min(520px,86%)!important}
 @media(max-width:720px){.flux-dl-collage{min-height:240px}.flux-dl-collage>img{min-height:240px}}
+
+/* 2026-12-31 clean flat redesign: no logo plates/highlights/glows.
+   Logo sits directly on the page. Solid dark in every theme so the
+   blue Flux Rec logo is clearly visible without a background box. */
+.flux-dl,html.dark .flux-dl,html.dim .flux-dl{--blue:#1d9bf0;--panel:#0a1420;--line:#1b2f47;--text:#f2f7ff;--muted:#9db4d4;background:#050b14;color:var(--text)}
+.flux-dl-strip{background:#1d9bf0;color:#fff}
+.flux-dl-brand{background:none;border:0;border-radius:0;padding:0;box-shadow:none}
+.flux-dl-brand img{height:64px!important;display:block}
+.flux-dl-collage{border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.flux-dl-collage::after{display:none}
+.flux-dl-collage-logo{display:none}
+.flux-dl-hero-btn,.flux-dl-btn,.flux-dl-theme button.is-on{background:#1d9bf0;box-shadow:none}
+.flux-dl-hero-btn:hover,.flux-dl-btn:not(.is-locked):hover{transform:none;box-shadow:none;background:#1283d6}
+.flux-dl-hero-btn.is-itch,.flux-dl-btn.is-itch{background:#e83e4d;box-shadow:none}
+.flux-dl-hero-btn.is-discord{background:#5865F2}
+.flux-dl-card,.flux-dl-warn,html.dark .flux-dl-card,html.dim .flux-dl-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.flux-dl-card.is-main{background:var(--panel);border-color:var(--blue);box-shadow:none}
+.flux-dl-icon{background:#123a63;border-radius:12px}
+.flux-dl-count{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.flux-dl-clock b{background:none;-webkit-background-clip:initial;background-clip:initial;color:#fff}
+.flux-dl-clock>span{box-shadow:none}
+.flux-dl-station{border-radius:14px;box-shadow:none}
+.flux-dl-station.is-active{box-shadow:none}
+.flux-dl-apply-card{border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.flux-dl-apply-card:hover{transform:none;border-color:var(--blue)}
+.flux-dl-player{background:#0a1420;border:1px solid var(--line);box-shadow:none;backdrop-filter:none}
+.flux-dl-preview-pill,.flux-dl-player-controls button.is-main{box-shadow:none}
+.flux-dl.is-open .flux-dl-strip{background:#1d9bf0;color:#fff}
+.flux-dl.is-open .flux-dl-count,.flux-dl.is-open .flux-dl-card.is-main{box-shadow:none}
+.flux-dl-brand img{background:transparent!important;border-radius:0!important;box-shadow:none!important;filter:none!important}

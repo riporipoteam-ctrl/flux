@@ -125,10 +125,10 @@ export function WelcomeLanding() {
   return (
     <main className="flux-landing">
       <style>{`
-        .flux-landing{min-height:100dvh;background:radial-gradient(1100px 600px at 80% -10%,rgba(29,155,240,.28),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(29,155,240,.16),transparent 60%),#050b14;color:#e7f3fe;font-family:inherit;display:flex;flex-direction:column}
+        .flux-landing{min-height:100dvh;background:#050b14;color:#e7f3fe;font-family:inherit;display:flex;flex-direction:column}
         .flux-landing-top{display:flex;align-items:center;justify-content:space-between;padding:18px clamp(16px,4vw,44px)}
         .flux-landing-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.2px}
-        .flux-landing-brand img{width:56px;height:56px;border-radius:14px;object-fit:contain;background:#fff;padding:5px;box-sizing:border-box;box-shadow:0 8px 24px rgba(29,155,240,.45)}.flux-landing-brand small{display:block;font-size:11px;letter-spacing:.22em;color:#5db9f5;font-weight:800}.flux-landing-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.flux-landing-links a{color:#d7ebfb;text-decoration:none;font-weight:700;font-size:15px;padding:9px 14px;border-radius:999px}.flux-landing-links a:hover{background:rgba(29,155,240,.16);color:#fff}@media(max-width:760px){.flux-landing-links{display:none}}
+        .flux-landing-brand img{width:48px;height:48px;object-fit:contain;display:block;background:transparent!important;border-radius:0!important;box-shadow:none!important}.flux-landing-brand small{display:block;font-size:11px;letter-spacing:.22em;color:#5db9f5;font-weight:800}.flux-landing-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.flux-landing-links a{color:#d7ebfb;text-decoration:none;font-weight:700;font-size:15px;padding:9px 14px;border-radius:999px}.flux-landing-links a:hover{background:rgba(29,155,240,.16);color:#fff}@media(max-width:760px){.flux-landing-links{display:none}}
         .flux-landing-signin{color:#e7f3fe;text-decoration:none;font-weight:700;border:1px solid rgba(125,190,245,.45);padding:9px 18px;border-radius:999px;background:rgba(13,32,54,.55)}
         .flux-landing-signin:hover{border-color:#1d9bf0}
         .flux-landing-hero{flex:1;display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(20px,4vw,56px);align-items:center;padding:12px clamp(16px,4vw,44px) 8px;max-width:1240px;width:100%;margin:0 auto;box-sizing:border-box}
@@ -141,28 +141,28 @@ export function WelcomeLanding() {
         .flux-landing-features{list-style:none;margin:0 0 30px;padding:0;display:grid;gap:10px;text-align:left}
         @media(max-width:860px){.flux-landing-features{max-width:420px;margin-inline:auto;margin-bottom:30px}}
         .flux-landing-features li{display:flex;gap:10px;align-items:flex-start;color:#d7ebfb;font-size:15.5px}
-        .flux-landing-features li::before{content:"";flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#1d9bf0;margin-top:7px;box-shadow:0 0 12px rgba(29,155,240,.8)}
+        .flux-landing-features li::before{content:"";flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#1d9bf0;margin-top:7px;}
         .flux-landing-ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
         @media(max-width:860px){.flux-landing-ctas{justify-content:center}}
-        .flux-landing-download{display:inline-flex;flex-direction:column;align-items:center;gap:1px;background:linear-gradient(180deg,#2ea9f7,#1283d6);color:#fff;text-decoration:none;font-weight:900;font-size:18px;padding:14px 30px;border-radius:16px;box-shadow:0 12px 34px rgba(29,155,240,.4);transition:transform .15s ease,box-shadow .15s ease}
-        .flux-landing-download:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(29,155,240,.55)}
+        .flux-landing-download{display:inline-flex;flex-direction:column;align-items:center;gap:1px;background:#1d9bf0;color:#fff;text-decoration:none;font-weight:900;font-size:18px;padding:14px 30px;border-radius:12px;transition:background .15s ease}
+        .flux-landing-download:hover{background:#1283d6}
         .flux-landing-download small{font-weight:600;font-size:12.5px;opacity:.92}
-        .flux-landing-create{display:inline-flex;align-items:center;color:#e7f3fe;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:16px;border:1px solid rgba(125,190,245,.45);background:rgba(13,32,54,.55)}
+        .flux-landing-create{display:inline-flex;align-items:center;color:#e7f3fe;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:12px;border:1px solid #24405e;background:transparent}
         .flux-landing-create:hover{border-color:#1d9bf0}
-        .flux-landing-discord{display:inline-flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:16px;background:#5865F2;box-shadow:0 12px 34px rgba(88,101,242,.4);transition:transform .15s ease,box-shadow .15s ease}
-        .flux-landing-discord:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(88,101,242,.55)}
+        .flux-landing-discord{display:inline-flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:12px;background:#5865F2;transition:background .15s ease}
+        .flux-landing-discord:hover{background:#4752c4}
         .flux-landing-platforms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px;max-width:640px}
         @media(max-width:860px){.flux-landing-platforms{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:auto}}
         .flux-landing-platform{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:1px solid rgba(125,190,245,.28);background:rgba(10,24,42,.62);color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease,background .15s ease}
         .flux-landing-platform:hover{border-color:#1d9bf0;transform:translateY(-2px);background:rgba(16,42,70,.78)}
         .flux-landing-platform strong{font-size:15px}
-        .flux-landing-platform.is-itch{border-color:rgba(250,92,92,.55);background:linear-gradient(160deg,rgba(60,18,28,.72),rgba(10,24,42,.62))}
+        .flux-landing-platform.is-itch{border-color:rgba(250,92,92,.55)}
         .flux-landing-platform.is-itch:hover{border-color:#fa5c5c}
         .flux-landing-download:focus-visible,.flux-landing-create:focus-visible,.flux-landing-discord:focus-visible,.flux-landing-platform:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
         .flux-landing-platform small{color:#93b9d8;font-size:12px;line-height:1.35}
-        .flux-landing-art{position:relative;border-radius:26px;overflow:hidden;border:1px solid rgba(125,190,245,.3);background:linear-gradient(160deg,rgba(18,52,88,.85),rgba(6,18,34,.9));box-shadow:0 30px 70px rgba(0,0,0,.5);aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
-        .flux-landing-art img{width:100%;height:100%;object-fit:cover;display:block;animation:fluxLandingIn .55s ease both}
-        .flux-landing-art img.contain{object-fit:contain;padding:9%;box-sizing:border-box;background:radial-gradient(420px 320px at 50% 42%,rgba(255,255,255,.98),rgba(214,236,255,.94))}.flux-apply-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;max-width:1240px;width:100%;margin:8px auto 0;padding:10px clamp(16px,4vw,44px) 4px;box-sizing:border-box}.flux-apply-cards a{display:block;padding:22px;border-radius:22px;border:1px solid rgba(125,190,245,.32);background:linear-gradient(150deg,rgba(16,48,86,.9),rgba(6,18,34,.92));color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease}.flux-apply-cards a:hover{border-color:#1d9bf0;transform:translateY(-2px)}.flux-apply-cards strong{display:block;font-size:20px;margin-bottom:7px}.flux-apply-cards span{color:#a9cbe8;font-size:15px;line-height:1.55}.flux-apply-cards em{display:block;margin-top:12px;color:#5db9f5;font-style:normal;font-weight:900}
+        .flux-landing-art{display:flex;align-items:center;justify-content:center;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+        .flux-landing-art img{width:min(420px,80%);height:auto;object-fit:contain;display:block;background:transparent!important;border-radius:0!important;box-shadow:none!important;animation:fluxLandingFade .45s ease both}
+        .flux-apply-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;max-width:1240px;width:100%;margin:8px auto 0;padding:10px clamp(16px,4vw,44px) 4px;box-sizing:border-box}.flux-apply-cards a{display:block;padding:22px;border-radius:14px;border:1px solid #1b2f47;background:#0a1420;color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease}.flux-apply-cards a:hover{border-color:#1d9bf0;transform:translateY(-2px)}.flux-apply-cards strong{display:block;font-size:20px;margin-bottom:7px}.flux-apply-cards span{color:#a9cbe8;font-size:15px;line-height:1.55}.flux-apply-cards em{display:block;margin-top:12px;color:#5db9f5;font-style:normal;font-weight:900}
         @keyframes fluxLandingIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:scale(1)}}
         .flux-landing-fade{animation:fluxLandingFade .45s ease both}
         @keyframes fluxLandingFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -302,8 +302,8 @@ export function DownloadBanner() {
   return (
     <section aria-label="Download Flux Rec" className="flux-dl-banner">
       <style>{`
-        .flux-dl-banner{display:grid;grid-template-areas:"icon text button";grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 18px;margin:12px 16px;border-radius:20px;background:linear-gradient(135deg,#0a1626,#123a63);border:1px solid rgba(29,155,240,.45);color:#fff;box-sizing:border-box}
-        .flux-dl-banner-icon{grid-area:icon;width:52px;height:52px;border-radius:14px;object-fit:contain;display:block}
+        .flux-dl-banner{display:grid;grid-template-areas:"icon text button";grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 18px;margin:12px 16px;border-radius:20px;background:#0a1420;border:1px solid #1b2f47;color:#fff;box-sizing:border-box}
+        .flux-dl-banner-icon{grid-area:icon;width:52px;height:52px;object-fit:contain;display:block;background:transparent!important;border-radius:0!important;box-shadow:none!important}
         .flux-dl-banner-text{grid-area:text;min-width:0}
         .flux-dl-banner-text strong{display:block;font-size:18px;line-height:1.25;overflow-wrap:break-word}
         .flux-dl-banner-text span{display:block;margin-top:3px;opacity:.85;font-size:14px;line-height:1.45;overflow-wrap:break-word}

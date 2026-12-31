@@ -201,7 +201,6 @@ export default function Page() {
             <img src={FLUX_FM_ART} alt="" />
             <img src={NEON_FM_ART} alt="" />
             <img src={LOBBY_CLASSICS_ART} alt="" />
-            <div className="flux-dl-collage-logo"><img src={FLUX_REC_LOGO} alt="Flux Rec" /></div>
           </div>
         </section>
 
