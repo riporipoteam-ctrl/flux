@@ -2,9 +2,9 @@ import Link from "next/link";
 import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 
 export const CREATOR_FORM_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSdF_XUgWTnhNrEhY4PxOr6E60PBjkvtgy-E2NZXzweb6u3qKA/viewform";
+  "https://docs.google.com/forms/d/e/1FAIpQLSdF_XUgWTnhNrEhY4PxOr6E60PBjkvtgy-E2NZXzweb6u3qKA/viewform?hl=en";
 export const MODERATOR_FORM_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSeKBJFKwwgEqlBhNT-BAvqRj7I1UseH5lBpo2B3gFXkngT25A/viewform";
+  "https://docs.google.com/forms/d/e/1FAIpQLSeKBJFKwwgEqlBhNT-BAvqRj7I1UseH5lBpo2B3gFXkngT25A/viewform?hl=en";
 
 /* Shared look for the public Creator / Moderator info pages.
    Clean flat dark. Real Flux Rec mark sits directly on the page
