@@ -231,6 +231,9 @@ export interface NewGameAccount {
   /** Most recent device/platform seen at login/presence, when recorded. */
   lastDevice: string | null;
   lastPlatform: string | null;
+  /** Device/platform they are playing on right now; null when offline. */
+  currentDevice: string | null;
+  currentPlatform: string | null;
   /** Room the player is in right now; null when offline or in lobby/dorm. */
   currentRoom: { roomId: number; name: string } | null;
 }
@@ -650,6 +653,7 @@ export interface PlayerDetail {
     level: number; xp: number;
     signupDevice: string | null; signupPlatform: string | null;
     lastDevice: string | null; lastPlatform: string | null;
+    currentDevice: string | null; currentPlatform: string | null;
     currentRoom: { roomId: number; name: string; imageName: string | null } | null;
   };
   rooms: Array<{ roomId: number | null; name: string; imageName: string | null; description: string | null; visits: number; accessibility: number | null }>;

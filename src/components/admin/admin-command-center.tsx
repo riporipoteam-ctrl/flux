@@ -316,7 +316,7 @@ function NewAccountsPanel() {
           .map((pl) => {
             const base = byId.get(pl.accountId);
             return base ? { ...base, online: true, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : base.currentRoom }
-              : { accountId: pl.accountId, username: pl.username, displayName: pl.username, profileImage: "", createdAt: null, lastLoginTime: null, online: true, level: 1, xp: 0, websiteLinked: false, source: "game" as const, isDeveloper: false, isModerator: false, isVerified: Boolean(pl.isVerified), signupDevice: null, signupPlatform: null, lastDevice: pl.device ?? null, lastPlatform: pl.platform ?? null, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : null };
+              : { accountId: pl.accountId, username: pl.username, displayName: pl.username, profileImage: "", createdAt: null, lastLoginTime: null, online: true, level: 1, xp: 0, websiteLinked: false, source: "game" as const, isDeveloper: false, isModerator: false, isVerified: Boolean(pl.isVerified), signupDevice: null, signupPlatform: null, lastDevice: pl.device ?? null, lastPlatform: pl.platform ?? null, currentDevice: pl.device ?? null, currentPlatform: pl.platform ?? null, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : null };
           });
         // If backend already filtered correctly, prefer its richer rows.
         const backendFiltered = nextAccounts.filter((a) => a.online);
@@ -432,6 +432,7 @@ function NewAccountsPanel() {
                 {a.isDeveloper ? " · developer" : ""}{a.isModerator ? " · moderator" : ""}
                 <br />Signup device: {a.signupPlatform || a.signupDevice || "not recorded (older account)"}
                 {a.lastPlatform || a.lastDevice ? ` · Last device: ${a.lastPlatform || a.lastDevice}` : ""}
+                {a.online && (a.currentPlatform || a.currentDevice) ? ` · Playing on: ${a.currentPlatform || a.currentDevice}` : ""}
               </p>
             </div>
             <Button
@@ -514,6 +515,7 @@ function PlayerDetailModal({ detail, loading, verifying, verifyDisabled, onToggl
             <MiniStat label="Verified" value={pl.isVerified ? "Yes" : "No"} />
             <MiniStat label="Signup device" value={pl.signupPlatform || pl.signupDevice || "Not recorded"} />
             <MiniStat label="Last device" value={pl.lastPlatform || pl.lastDevice || "Not recorded"} />
+            <MiniStat label="Playing on" value={pl.online ? (pl.currentPlatform || pl.currentDevice || "Not recorded") : "Offline"} />
             <MiniStat label="Signed up" value={pl.createdAt ? new Date(pl.createdAt).toLocaleDateString() : "—"} />
             <MiniStat label="Last login" value={pl.lastLoginTime ? new Date(pl.lastLoginTime).toLocaleDateString() : "Never"} />
           </div>
