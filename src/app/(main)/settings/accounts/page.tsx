@@ -168,7 +168,7 @@ export default function LinkedAccountsPage() {
                     <p className="text-xs text-muted-foreground">{m.email}</p>
                   </div>
                   {m.uid === user?.uid ? (
-                    <span className="text-xs font-bold text-[#1d9bf0]">
+                    <span className="text-xs font-bold text-[#f16e46]">
                       Active
                     </span>
                   ) : (

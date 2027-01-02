@@ -1,7 +1,7 @@
 import Link from "next/link";
 export default function ConductPage() {
   return (
-    <main style={{ maxWidth: 760, margin: "0 auto", padding: 32 }}>
+    <main className="rn-page rn-info-page">
       <h1>Flux Rec Code of Conduct</h1>
       <p>Flux Rec is for everyone. Play fair, be kind, and keep it fun.</p>
       <h2>Not allowed</h2>

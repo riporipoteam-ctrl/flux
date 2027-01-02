@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 
 /**
  * Entry popup inviting Flux social visitors to download Flux Rec.
@@ -78,7 +77,7 @@ export function DownloadPopup() {
         alignItems: "flex-end",
         justifyContent: "center",
         padding: "16px 16px calc(16px + env(safe-area-inset-bottom))",
-        background: "rgba(3, 12, 24, 0.14)",
+        background: "rgba(0, 0, 0, 0.55)",
         backdropFilter: "blur(1px)",
         WebkitBackdropFilter: "blur(1px)",
         animation: "fluxPopupFade .25s ease both",
@@ -97,17 +96,13 @@ export function DownloadPopup() {
           width: "100%",
           maxWidth: 420,
           boxSizing: "border-box",
-          borderRadius: 24,
+          borderRadius: 16,
           padding: "26px 24px 22px",
           textAlign: "center",
-          color: "#eaf5ff",
-          background:
-            "radial-gradient(420px 220px at 50% -60px, rgba(29,155,240,.38), transparent 65%), linear-gradient(165deg,rgba(13,44,79,.62),rgba(7,24,46,.55) 70%)",
-          backdropFilter: "blur(16px) saturate(1.5)",
-          WebkitBackdropFilter: "blur(16px) saturate(1.5)",
-          border: "1px solid rgba(147,197,245,.65)",
-          boxShadow: "0 24px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(29,155,240,.15)",
-          textShadow: "0 1px 8px rgba(3,12,24,.45)",
+          color: "#fff",
+          background: "#303030",
+          border: "1px solid #616161",
+          boxShadow: "0 24px 60px rgba(0,0,0,.55)",
           animation: "fluxPopupUp .35s cubic-bezier(.2,.9,.25,1.15) both",
         }}
       >
@@ -122,9 +117,9 @@ export function DownloadPopup() {
             width: 36,
             height: 36,
             borderRadius: "50%",
-            border: "1px solid rgba(147,197,245,.4)",
-            background: "rgba(10,30,54,.4)",
-            color: "#cfeaff",
+            border: "1px solid #616161",
+            background: "transparent",
+            color: "#fff",
             fontSize: 17,
             lineHeight: 1,
             cursor: "pointer",
@@ -134,21 +129,20 @@ export function DownloadPopup() {
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={FLUXREC_MARK_DATA_URL}
+          src="/brand/flux-rec-snow-logo.png"
           alt="Flux Rec"
           width={76}
           height={76}
           style={{
             display: "block",
             margin: "2px auto 14px",
-            borderRadius: 20,
-            boxShadow: "0 10px 28px rgba(29,155,240,.45)",
+            objectFit: "contain",
           }}
         />
-        <h2 style={{ margin: "0 0 8px", fontSize: 24, fontWeight: 900, lineHeight: 1.15 }}>
+        <h2 style={{ margin: "0 0 8px", fontSize: 24, fontFamily: "\"Jost\", sans-serif", fontWeight: 700, lineHeight: 1.15 }}>
           Play Flux Rec
         </h2>
-        <p style={{ margin: "0 auto 20px", maxWidth: "30ch", fontSize: 15.5, lineHeight: 1.5, color: "#b9d9f4" }}>
+        <p style={{ margin: "0 auto 20px", maxWidth: "30ch", fontSize: 15.5, lineHeight: 1.5, color: "#bdbdbd" }}>
           If you want to play Flux Rec you can download it here — it&apos;s free and OUT NOW.
         </p>
         <Link
@@ -157,13 +151,14 @@ export function DownloadPopup() {
           style={{
             display: "block",
             padding: "14px 20px",
-            borderRadius: 999,
-            background: "linear-gradient(180deg,#2ea9f7,#1283d6)",
+            borderRadius: 8,
+            background: "#f16e46",
             color: "#fff",
-            fontWeight: 900,
-            fontSize: 17,
+            fontFamily: "\"Noto Sans\", sans-serif",
+            fontWeight: 600,
+            fontSize: 16,
             textDecoration: "none",
-            boxShadow: "0 12px 30px rgba(29,155,240,.45)",
+            
           }}
         >
           Download Flux Rec
@@ -176,7 +171,7 @@ export function DownloadPopup() {
             padding: "8px 16px",
             border: 0,
             background: "transparent",
-            color: "#93c5f5",
+            color: "#f16e46",
             fontWeight: 700,
             fontSize: 14.5,
             cursor: "pointer",

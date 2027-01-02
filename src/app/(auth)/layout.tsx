@@ -1,6 +1,6 @@
 "use client";
 
-import { FluxMark, Logo } from "@/components/shared/logo";
+import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -45,13 +45,13 @@ export default function AuthLayout({
         className="flux-auth-hero flux-identity-auth"
         aria-label="About Flux"
       >
-        <Logo size={44} />
+        <FluxRecLogo size={54} />
         <div className="flux-auth-identity-art">
-          <FluxMark size={240} />
+          <FluxRecLogo size={150} />
           <h2>
-            Stay in the
+            Take a look at what is
             <br />
-            conversation.
+            happening in Flux Rec.
           </h2>
         </div>
         <p className="flux-auth-identity-footer">
@@ -63,7 +63,7 @@ export default function AuthLayout({
         className="xxauth-form-col flux-auth-panel"
         aria-label="Sign in to Flux"
       >
-        <div className="xxauth-form-inner">{children}</div>
+        <div className="xxauth-form-inner"><div className="rn-auth-brand"><FluxRecLogo size={72} /></div>{children}</div>
         <p className="xxauth-footer">
           © {new Date().getFullYear()} Flux by Ripo Team{" "}
           <span>Your conversations start here.</span>

@@ -1,4 +1,4 @@
-import { assetUrl } from "@/lib/asset-url";
+import { SNOW_LOGO_DATA_URL } from "@/components/recnet/snow-logo-data";
 import Link from "next/link";
 
 export const CREATOR_FORM_URL =
@@ -66,7 +66,7 @@ export function ApplyHero({
     <section className="flux-apply-hero">
       <div className="flux-apply-logo">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={assetUrl("/brand/flux-rec-snow-logo.png")} alt="Flux Rec logo" />
+        <img src={SNOW_LOGO_DATA_URL} alt="Flux Rec logo" />
       </div>
       <div>
         <p className="flux-apply-kicker">{kicker}</p>

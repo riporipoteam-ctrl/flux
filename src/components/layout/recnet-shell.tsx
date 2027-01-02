@@ -33,7 +33,7 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { SafeImg } from "@/components/shared/safe-img";
-import { assetUrl } from "@/lib/asset-url";
+import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
 import { profilePath, roomPath } from "@/lib/routes";
 import { searchFlux, type FluxSearchResult } from "@/services/flux-search";
 import { fetchFluxRecRooms, type FluxRecRoom } from "@/data/flux-rec-rooms";
@@ -77,14 +77,7 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
       <header className="rn-topnav">
         <div className="rn-topnav-inner">
           <Link href="/home" className="rn-logo" aria-label="Flux Rec home">
-            {/* Exact Flux Rec snow logo, flat on the black nav, no plate/glow */}
-            <img
-              src={assetUrl("/brand/flux-rec-snow-logo.png")}
-              alt="Flux Rec"
-              width={70}
-              height={70}
-              draggable={false}
-            />
+            <FluxRecLogo size={54} />
           </Link>
           <nav className="rn-topnav-links" aria-label="Primary">
             <Link href="/shop" className={pathname.startsWith("/shop") ? "is-active" : ""}>
@@ -198,6 +191,7 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <footer className="rn-footer">
+        <Link href="/home" aria-label="Flux Rec home"><FluxRecLogo size={34} /></Link>
         <Link href="/download/">Download Flux Rec</Link>
         <Link href="/creators">Creators</Link>
         <Link href="/moderators">Moderators</Link>

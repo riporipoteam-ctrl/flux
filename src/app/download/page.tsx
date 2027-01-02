@@ -13,8 +13,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PLATFORM_DOWNLOADS, WINDOWS_DOWNLOAD, ITCH_DOWNLOAD, resolveLatestWindowsDownload } from "@/components/landing/platform-downloads";
-import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART, FLUX_REC_LOGO } from "./radio-art";
+import { FLUX_FM_ART, NEON_FM_ART, LOBBY_CLASSICS_ART } from "./radio-art";
 import { useTheme } from "@/contexts/theme-context";
+import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
 
 const PREVIEW_SECONDS = 10 * 60;
 const FADE_SECONDS = 8; /* volume fades to silence over the last 8s */
@@ -22,10 +23,9 @@ const FADE_IN_SECONDS = 0.8;
 
 const NOTES: Record<string, string> = {
   windows: "Install once — the launcher keeps the game updated automatically.",
-  ios: "Beta. Flux Rec iOS IPA for Sideloadly. Sign it with your Apple ID; free signing needs a refresh every 7 days.",
   quest: "Beta, untested on headset. Developer Mode on: copy the OBB to Headset/Android/obb/com.AgainstGravity.RecRoom/, install the APK with SideQuest, then launch from Library > Unknown Sources.",
 };
-const BADGES: Record<string, string> = { windows: "RECOMMENDED", ios: "BETA", quest: "BETA" };
+const BADGES: Record<string, string> = { windows: "RECOMMENDED", quest: "BETA" };
 
 const STATIONS = [
   { track: "42", name: "FLUX FM", file: "42-flux-fm.mp3", art: FLUX_FM_ART, genre: "Pop anthems", cls: "is-flux", desc: "The sound of Flux Rec. Big pop anthems and the songs everyone will know." },
@@ -172,7 +172,7 @@ export default function Page() {
       <div className="flux-dl-strip">FLUX REC · OUT NOW · FREE</div>
       <div className="flux-dl-wrap">
         <div className="flux-dl-top">
-          <Link className="flux-dl-brand" href="/" aria-label="Flux home"><img src={FLUX_REC_LOGO} alt="Flux Rec" /></Link>
+          <Link className="flux-dl-brand" href="/" aria-label="Flux Rec home"><FluxRecLogo size={56} /></Link>
           <div className="flux-dl-top-actions">
             <div className="flux-dl-theme" role="group" aria-label="Theme">
               {(["system", "light", "dark"] as const).map((m) => (
@@ -205,9 +205,9 @@ export default function Page() {
         </section>
 
         <h2 className="flux-dl-section-title" id="platforms">Other downloads</h2>
-        <p className="flux-dl-sub">Windows above is the supported route. iOS and Quest are beta.</p>
+        <p className="flux-dl-sub">Windows above is the supported route. Quest is beta.</p>
         <div className="flux-dl-grid">
-          {PLATFORM_DOWNLOADS.filter((p) => p.id !== "windows").map((p) => (
+          {PLATFORM_DOWNLOADS.filter((p) => p.id !== "windows" && p.id !== "ios").map((p) => (
             <section key={p.id} aria-label={`Download Flux Rec for ${p.label}`} className="flux-dl-card">
               <div className="flux-dl-icon" aria-hidden="true">{p.label[0]}</div>
               <h3>{p.label}</h3>

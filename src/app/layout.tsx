@@ -32,6 +32,7 @@ import "@/styles/flux-v28-clean.css";
 import "@/styles/flux-download-rockstar.css";
 /* RecNet-style social shell (slice 1): final layer, scoped under .rn-shell. */
 import "@/styles/flux-recnet.css";
+import "@/styles/flux-recnet-final.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
@@ -82,7 +83,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#101714" },
+    { media: "(prefers-color-scheme: dark)", color: "#1d1d1d" },
   ],
   width: "device-width",
   initialScale: 1,

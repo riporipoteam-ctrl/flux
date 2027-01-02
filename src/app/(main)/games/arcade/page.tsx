@@ -9,7 +9,7 @@ import { getFluxArcadeGame } from "@/data/flux-arcade-games";
 
 export default function FluxArcadePage() {
   return (
-    <Suspense fallback={<div className="grid min-h-[100dvh] place-items-center bg-[#05070b] text-sm font-black text-white/45">Preparing Flux Arcade…</div>}>
+    <Suspense fallback={<div className="grid min-h-[100dvh] place-items-center bg-[#1d1d1d] text-sm font-black text-white/45">Preparing Flux Arcade…</div>}>
       <ArcadeRoute />
     </Suspense>
   );
@@ -20,7 +20,7 @@ function ArcadeRoute() {
   const game = getFluxArcadeGame(searchParams.get("game"));
   if (!game) {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-[#05070b] p-6 text-center text-white">
+      <main className="grid min-h-[100dvh] place-items-center bg-[#1d1d1d] p-6 text-center text-white">
         <div className="max-w-md">
           <span className="mx-auto grid h-20 w-20 place-items-center rounded-[28px] bg-white/8"><Gamepad2 className="h-8 w-8 text-white/45" /></span>
           <h1 className="mt-5 text-3xl font-black tracking-tight">Arcade game not found</h1>

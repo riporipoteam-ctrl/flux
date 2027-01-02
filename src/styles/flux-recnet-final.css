@@ -1,0 +1,48 @@
+/* Final rec.net layer (2027-01-02): logo lockup, auth, onboarding, profile.
+   Measured tokens: primary #f16e46, bg #1d1d1d, paper #303030, band #424242,
+   border #616161, secondary #bdbdbd. Jost headings, Roboto body, Noto labels. */
+
+/* ---- Logo lockup ---- */
+.rn-lockup{display:inline-flex;align-items:center;gap:8px;line-height:1}
+.rn-lockup-mark{display:block;object-fit:contain}
+.rn-lockup-word{display:flex;flex-direction:column;font-family:Jost,Roboto,Arial,sans-serif;font-weight:700;font-size:21px;letter-spacing:.02em;color:#f16e46;line-height:.92;text-transform:uppercase}
+.rn-shell .rn-logo{display:inline-flex;align-items:center;background:transparent!important;box-shadow:none!important;border:0!important;padding:4px 0}
+.rn-footer .rn-lockup-word{font-size:15px}
+@media(max-width:640px){.rn-lockup-word{font-size:16px}.rn-shell .rn-logo .rn-lockup-mark{width:40px;height:43px}}
+
+/* ---- Auth (login/signup) exact rec.net style ---- */
+.flux-auth-layout{background:#1d1d1d!important;color:#fff;font-family:Roboto,Arial,sans-serif;min-height:100dvh}
+.flux-auth-layout .flux-auth-hero{background:#424242!important;color:#fff}
+.flux-auth-layout .flux-auth-identity-art h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:#fff}
+.flux-auth-layout .flux-auth-panel{background:#1d1d1d!important}
+.flux-auth-form .flux-auth-eyebrow{color:#f16e46!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.flux-auth-form .flux-auth-title{font-family:Jost,Roboto,sans-serif!important;font-weight:700!important;color:#fff!important}
+.flux-auth-form .flux-auth-subtitle{color:#bdbdbd!important}
+.flux-auth-form .flux-field-label{font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;color:#fff}
+.flux-auth-form .flux-auth-input{background:#303030!important;border:1px solid #616161!important;border-radius:8px!important;color:#fff!important}
+.flux-auth-form .flux-auth-input:focus{border-color:#f16e46!important;outline:2px solid rgba(241,110,70,.35);box-shadow:none!important}
+.flux-auth-form .flux-auth-input::placeholder{color:#bdbdbd}
+.flux-auth-form .xxauth-submit,.flux-auth-form .flux-auth-submit{background:#f16e46!important;color:#fff!important;border-radius:8px!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;border:0!important;box-shadow:none!important}
+.flux-auth-form .xxauth-submit:hover,.flux-auth-form .flux-auth-submit:hover{background:#a84d31!important}
+.flux-auth-form .flux-auth-google{background:#303030!important;border:1px solid #616161!important;border-radius:8px!important;color:#fff!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;box-shadow:none!important}
+.flux-auth-form .flux-auth-error{background:rgba(241,110,70,.14)!important;border:1px solid #f16e46!important;color:#ffb59d!important;border-radius:8px}
+.flux-auth-form .flux-auth-switch{color:#bdbdbd}
+.flux-auth-form .flux-auth-switch a,.flux-auth-form a{color:#f16e46!important}
+.flux-auth-form .flux-auth-terms{color:#bdbdbd}
+.flux-auth-layout .xxauth-footer{color:#bdbdbd}
+.rn-auth-brand{display:flex;justify-content:center;padding:28px 16px 4px}
+.rn-auth-brand .rn-lockup-word{font-size:30px}
+
+/* ---- Onboarding ---- */
+body:has(.flux-onboarding){background:#1d1d1d}
+.flux-onboarding{background:#1d1d1d!important;color:#fff;font-family:Roboto,Arial,sans-serif}
+.flux-onboarding h1,.flux-onboarding h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:#fff}
+.flux-onboarding button{border-radius:8px}
+.flux-onboarding [class*="bg-primary"],.flux-onboarding .bg-primary{background:#f16e46!important;color:#fff!important}
+
+/* ---- Profile polish ---- */
+.rn-shell .rn-profile-banner{background:#f16e46}
+.rn-shell .rn-profile-tabs a.is-active,.rn-shell .rn-profile-tabs button.is-active{color:#f16e46!important;border-bottom:2px solid #f16e46}
+.flux-auth-layout *{animation-duration:.01s!important}
+.flux-auth-form .xxauth-submit:disabled{background:#a84d31!important;color:#ffd9cc!important;opacity:.75}
+@media(max-width:900px){.flux-auth-layout .flux-auth-hero{display:none!important}}
