@@ -1,5 +1,5 @@
+import { assetUrl } from "@/lib/asset-url";
 import Link from "next/link";
-import { FLUX_REC_SNOW_LOGO_DATA_URI } from "@/components/layout/snow-logo-data";
 
 export const CREATOR_FORM_URL =
   "https://docs.google.com/forms/d/e/1FAIpQLSdF_XUgWTnhNrEhY4PxOr6E60PBjkvtgy-E2NZXzweb6u3qKA/viewform?hl=en";
@@ -66,7 +66,7 @@ export function ApplyHero({
     <section className="flux-apply-hero">
       <div className="flux-apply-logo">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={FLUX_REC_SNOW_LOGO_DATA_URI} alt="Flux Rec logo" />
+        <img src={assetUrl("/brand/flux-rec-snow-logo.png")} alt="Flux Rec logo" />
       </div>
       <div>
         <p className="flux-apply-kicker">{kicker}</p>

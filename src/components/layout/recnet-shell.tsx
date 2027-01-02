@@ -34,7 +34,6 @@ import { useAuth } from "@/contexts/auth-context";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { SafeImg } from "@/components/shared/safe-img";
 import { assetUrl } from "@/lib/asset-url";
-import { FLUX_REC_SNOW_LOGO_DATA_URI } from "@/components/layout/snow-logo-data";
 import { profilePath, roomPath } from "@/lib/routes";
 import { searchFlux, type FluxSearchResult } from "@/services/flux-search";
 import { fetchFluxRecRooms, type FluxRecRoom } from "@/data/flux-rec-rooms";
@@ -80,7 +79,7 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
           <Link href="/home" className="rn-logo" aria-label="Flux Rec home">
             {/* Exact Flux Rec snow logo, flat on the black nav, no plate/glow */}
             <img
-              src={FLUX_REC_SNOW_LOGO_DATA_URI}
+              src={assetUrl("/brand/flux-rec-snow-logo.png")}
               alt="Flux Rec"
               width={70}
               height={70}
