@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  BadgeCheck,
   CalendarDays,
   Home,
   Loader2,
@@ -82,6 +83,7 @@ export default function ClubDetailPage({
   const [announceBody, setAnnounceBody] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [galleryPick, setGalleryPick] = useState<PickedClubImage | null>(null);
+  const [announcePick, setAnnouncePick] = useState<PickedClubImage | null>(null);
 
   const load = useCallback(async () => {
     if (!clubId) {
@@ -278,6 +280,9 @@ export default function ClubDetailPage({
                   >
                     @{club.owner.username}
                   </Link>
+                  {club.owner.isVerified ? (
+                    <BadgeCheck className="ml-1 inline h-3.5 w-3.5 text-[#1d9bf0]" aria-label="Verified" />
+                  ) : null}
                 </span>
               ) : null}
               {club.MinLevel > 0 ? <span>· Level {club.MinLevel}+</span> : null}
@@ -294,15 +299,51 @@ export default function ClubDetailPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {!isMember && myType !== ClubRole.PendingRequested && myType !== ClubRole.Banned ? (
+          {!isMember &&
+          myType !== ClubRole.PendingRequested &&
+          myType !== ClubRole.PendingInvited &&
+          myType !== ClubRole.Banned &&
+          club.Joinability !== 1 ? (
             <Button variant="sky" disabled={busy !== null} loading={busy === "join"} onClick={() => void onJoin()}>
               {club.Joinability === 2 ? "Ask to join" : "Join club"}
             </Button>
           ) : null}
-          {myType === ClubRole.PendingRequested ? (
+          {!isMember && myType === ClubRole.None && club.Joinability === 1 ? (
             <Button variant="outline" disabled>
-              Request pending
+              <Lock className="h-4 w-4" /> Invite only
             </Button>
+          ) : null}
+          {myType === ClubRole.PendingRequested ? (
+            <>
+              <Button variant="outline" disabled>
+                Request pending
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() =>
+                  void act("cancel-request", () => leaveClub(clubId), "Join request cancelled.")
+                }
+              >
+                Cancel request
+              </Button>
+            </>
+          ) : null}
+          {myType === ClubRole.PendingInvited ? (
+            <>
+              <Button variant="outline" disabled>
+                Invited — a moderator can approve you
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() =>
+                  void act("decline-invite", () => leaveClub(clubId), "Invite declined.")
+                }
+              >
+                Decline invite
+              </Button>
+            </>
           ) : null}
           {myType === ClubRole.Banned ? (
             <Button variant="outline" disabled>
@@ -386,6 +427,7 @@ export default function ClubDetailPage({
                   placeholder="Tell the club what's happening…"
                   aria-label="Announcement message"
                 />
+                <ClubImagePicker value={announcePick} onChange={setAnnouncePick} />
                 <Button
                   variant="sky"
                   disabled={busy !== null || (!announceTitle.trim() && !announceBody.trim())}
@@ -397,9 +439,11 @@ export default function ClubDetailPage({
                         await postClubAnnouncement(clubId, {
                           title: announceTitle.trim(),
                           body: announceBody.trim(),
+                          imageName: announcePick?.imageName || undefined,
                         });
                         setAnnounceTitle("");
                         setAnnounceBody("");
+                        setAnnouncePick(null);
                       },
                       "Announcement posted — it's on the club board in game."
                     )
@@ -440,7 +484,11 @@ export default function ClubDetailPage({
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm">{a.body}</p>
                   ) : null}
                   <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {a.author ? <span>@{a.author.username}</span> : null}
+                    {a.author ? (
+                      <Link href={profilePath(a.author.username)} className="font-bold text-[#1d9bf0]">
+                        @{a.author.username}
+                      </Link>
+                    ) : null}
                     {a.createdAt ? (
                       <span>{new Date(a.createdAt).toLocaleDateString()}</span>
                     ) : null}
@@ -472,8 +520,8 @@ export default function ClubDetailPage({
                 <Input
                   value={inviteName}
                   onChange={(e) => setInviteName(e.target.value)}
-                  placeholder="Invite by Flux Rec username"
-                  aria-label="Invite by Flux Rec username"
+                  placeholder="Add player by Flux Rec username"
+                  aria-label="Add player by Flux Rec username"
                   className="min-w-0 flex-1"
                 />
                 <Button
@@ -492,7 +540,7 @@ export default function ClubDetailPage({
                     )
                   }
                 >
-                  Invite
+                  Add player
                 </Button>
               </div>
             ) : null}
@@ -500,7 +548,14 @@ export default function ClubDetailPage({
               <EmptyState icon={Users} title="No members to show" />
             ) : (
               <ul className="min-w-0 divide-y divide-border rounded-2xl border border-border">
-                {members.map((member) => (
+                {[...members]
+                  .sort(
+                    (a, b) =>
+                      Number(b.membershipType === ClubRole.PendingRequested) -
+                        Number(a.membershipType === ClubRole.PendingRequested) ||
+                      b.membershipType - a.membershipType
+                  )
+                  .map((member) => (
                   <li key={member.accountId} className="min-w-0 space-y-2 p-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1d9bf0]/15 font-black text-[#1d9bf0]">
@@ -522,6 +577,9 @@ export default function ClubDetailPage({
                             className="block truncate font-bold hover:underline"
                           >
                             {member.account.displayName || member.account.username}
+                            {member.account.isVerified ? (
+                              <BadgeCheck className="ml-1 inline h-3.5 w-3.5 text-[#1d9bf0]" aria-label="Verified" />
+                            ) : null}
                           </Link>
                         ) : (
                           <p className="truncate font-bold">Player {member.accountId}</p>
@@ -591,25 +649,62 @@ export default function ClubDetailPage({
               />
             ) : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {[
-                  ...(club.imageUrl
-                    ? [{ imageName: club.MainImageName, imageUrl: club.imageUrl }]
-                    : []),
-                  ...detail.gallery.filter((g) => g.imageUrl),
-                ].map((photo, i) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={`${photo.imageName}-${i}`}
-                    src={photo.imageUrl ?? ""}
-                    alt=""
-                    className="aspect-square w-full rounded-xl object-cover"
-                  />
-                ))}
+                {club.imageUrl ? (
+                  <a href={club.imageUrl} target="_blank" rel="noreferrer" className="relative block">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={club.imageUrl}
+                      alt="Club picture"
+                      className="aspect-square w-full rounded-xl object-cover"
+                    />
+                    <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+                      Club picture
+                    </span>
+                  </a>
+                ) : null}
+                {detail.gallery.map((photo, slot) =>
+                  photo.imageUrl && photo.imageName !== club.MainImageName ? (
+                    <div key={`${photo.imageName}-${slot}`} className="relative">
+                      <a href={photo.imageUrl} target="_blank" rel="noreferrer" className="block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photo.imageUrl}
+                          alt=""
+                          className="aspect-square w-full rounded-xl object-cover"
+                        />
+                      </a>
+                      {isCoowner ? (
+                        <button
+                          type="button"
+                          disabled={busy !== null}
+                          aria-label="Remove gallery photo"
+                          className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white"
+                          onClick={() =>
+                            void act(
+                              `gallery-remove-${slot}`,
+                              () => setClubGalleryImage(clubId, slot, ""),
+                              "Gallery photo removed."
+                            )
+                          }
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null
+                )}
               </div>
             )}
             {isCoowner ? (
               <div className="space-y-3 rounded-2xl border border-border p-3">
-                <p className="text-sm font-black">Add gallery photo</p>
+                <p className="text-sm font-black">
+                  Add gallery photo (
+                  {detail.gallery.filter((g) => g.imageUrl).length}/3 slots used
+                  {detail.gallery.filter((g) => g.imageUrl).length >= 3
+                    ? " — saving replaces the last photo"
+                    : ""}
+                  )
+                </p>
                 <ClubImagePicker value={galleryPick} onChange={setGalleryPick} />
                 <Button
                   variant="sky"
@@ -657,6 +752,8 @@ export default function ClubDetailPage({
                 ? "AskToJoin"
                 : "Open",
           allowJuniors: club.AllowJuniors,
+          minLevel: club.MinLevel,
+          customTags: detail.customTags,
           image: club.imageUrl
             ? { imageName: club.MainImageName, imageUrl: club.imageUrl }
             : null,

@@ -6,13 +6,14 @@
  * the backend sends one, date, share copy-link with Flux Rec wording,
  * download, own-photo publish/private + post-to-feed (existing
  * services), related public photos from the same player below.
- * There is no photo-cheer or photo-comment service in the backend, so
- * neither is faked: cheers show only if the API sends a count, and
- * comments live on the feed post.
+ * Cheers + comments are real backend state (accounts worker
+ * /fluxsocial/photo/:id/cheer|comments, see services/photo-social.ts):
+ * the cheer button toggles with an instant count reconciled to the
+ * server total, and comments load/post/delete-own below the photo.
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, Heart, MoreHorizontal, Send, Share2 } from "lucide-react";
+import { Download, Heart, MessageCircle, MoreHorizontal, Send, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import {
@@ -28,6 +29,16 @@ import {
   type FluxRecPhoto,
 } from "@/data/flux-rec-rooms";
 import { getUserByUsername } from "@/services/users";
+import {
+  cheerPhoto,
+  deletePhotoComment,
+  fetchPhotoComments,
+  fetchPhotoSocialState,
+  postPhotoComment,
+  MAX_PHOTO_COMMENT_LENGTH,
+  type PhotoComment,
+} from "@/services/photo-social";
+import { gameAvatarUrl } from "@/services/fluxrec-pairing";
 import { SafeImg } from "@/components/shared/safe-img";
 import { photoPath, profilePath, roomPath } from "@/lib/routes";
 import {
@@ -61,6 +72,17 @@ export default function PhotoPage() {
   const [ownPhoto, setOwnPhoto] = useState<FluxRecPhoto | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Real cheer/comment state from the accounts worker. Null = not
+  // loaded yet (or backend not deployed): the button stays disabled
+  // rather than showing an invented count.
+  const [cheers, setCheers] = useState<number | null>(null);
+  const [cheeredByMe, setCheeredByMe] = useState(false);
+  const [cheerBusy, setCheerBusy] = useState(false);
+  const [comments, setComments] = useState<PhotoComment[]>([]);
+  const [commentsCount, setCommentsCount] = useState<number | null>(null);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState("");
+  const [commentBusy, setCommentBusy] = useState(false);
 
   const load = useCallback(() => {
     const id = new URLSearchParams(window.location.search).get("id")?.trim();
@@ -127,6 +149,85 @@ export default function PhotoPage() {
       alive = false;
     };
   }, [photo, user]);
+
+  useEffect(() => {
+    if (!photo) return;
+    let alive = true;
+    fetchPhotoSocialState(photo.id)
+      .then((state) => {
+        if (!alive) return;
+        setCheers(state.cheers);
+        setCheeredByMe(state.cheeredByMe);
+        setCommentsCount(state.commentsCount);
+      })
+      .catch(() => alive && setCheers(null));
+    fetchPhotoComments(photo.id)
+      .then(({ comments: list, count }) => {
+        if (!alive) return;
+        setComments(list);
+        setCommentsCount(count);
+        setCommentsError(null);
+      })
+      .catch(() => alive && setCommentsError("Couldn't load comments."));
+    return () => {
+      alive = false;
+    };
+  }, [photo?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onCheer = async () => {
+    if (!photo || cheerBusy) return;
+    if (!user) {
+      toast.error("Sign in to cheer this photo");
+      return;
+    }
+    const desired = !cheeredByMe;
+    // Instant count, reconciled with the server total on return.
+    setCheeredByMe(desired);
+    setCheers((n) => (n === null ? n : Math.max(0, n + (desired ? 1 : -1))));
+    setCheerBusy(true);
+    try {
+      const result = await cheerPhoto(photo.id);
+      setCheeredByMe(result.cheered);
+      setCheers(result.cheers);
+    } catch (error) {
+      setCheeredByMe(!desired);
+      setCheers((n) => (n === null ? n : Math.max(0, n + (desired ? -1 : 1))));
+      toast.error(error instanceof Error ? error.message : "Couldn't cheer that photo.");
+    } finally {
+      setCheerBusy(false);
+    }
+  };
+
+  const onPostComment = async () => {
+    if (!photo || commentBusy || !commentText.trim()) return;
+    setCommentBusy(true);
+    try {
+      const { comment, count } = await postPhotoComment(photo.id, commentText);
+      setComments((list) => [...list, comment]);
+      setCommentsCount(count);
+      setCommentText("");
+      setCommentsError(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't post that comment.");
+    } finally {
+      setCommentBusy(false);
+    }
+  };
+
+  const onDeleteComment = async (comment: PhotoComment) => {
+    if (!photo) return;
+    const previous = comments;
+    setComments((list) => list.filter((c) => c.id !== comment.id));
+    setCommentsCount((n) => (n === null ? n : Math.max(0, n - 1)));
+    try {
+      const { count } = await deletePhotoComment(photo.id, comment.id);
+      setCommentsCount(count);
+    } catch (error) {
+      setComments(previous);
+      setCommentsCount((n) => (n === null ? n : n + 1));
+      toast.error(error instanceof Error ? error.message : "Couldn't delete that comment.");
+    }
+  };
 
   const onShare = async () => {
     const url = window.location.href;
@@ -285,11 +386,21 @@ export default function PhotoPage() {
 
         <footer className="rn-photo-foot">
           <span className="rn-photo-meta">
-            {typeof photo.cheers === "number" ? (
-              <span>
-                <Heart size={16} /> {photo.cheers} cheers
-              </span>
-            ) : null}
+            <button
+              type="button"
+              className={`rn-photo-cheer${cheeredByMe ? " is-cheered" : ""}`}
+              aria-pressed={cheeredByMe}
+              aria-label={cheeredByMe ? "Remove your cheer" : "Cheer this photo"}
+              disabled={cheers === null}
+              onClick={() => void onCheer()}
+            >
+              <Heart size={16} fill={cheeredByMe ? "currentColor" : "none"} />{" "}
+              {cheers === null ? "Cheer" : `${cheers} cheers`}
+            </button>
+            <span>
+              <MessageCircle size={16} />{" "}
+              {commentsCount === null ? "Comments" : `${commentsCount} comments`}
+            </span>
             {photo.takenAt ? (
               <span>
                 {new Date(photo.takenAt).toLocaleDateString(undefined, {
@@ -313,11 +424,78 @@ export default function PhotoPage() {
               ))}
             </p>
           ) : null}
-          <p className="rn-photo-comments-note">
-            {user
-              ? "Comments live on the feed post for this photo."
-              : "Log in to view comments for this photo."}
-          </p>
+          <section className="rn-photo-comments" aria-label="Photo comments">
+            {commentsError ? (
+              <p className="rn-photo-comments-note" role="alert">{commentsError}</p>
+            ) : comments.length === 0 ? (
+              <p className="rn-photo-comments-note">
+                No comments yet — be the first to cheer this photo on.
+              </p>
+            ) : (
+              <ul className="rn-photo-comment-list">
+                {comments.map((comment) => {
+                  const avatar = gameAvatarUrl(comment.profileImage);
+                  return (
+                    <li key={comment.id} className="rn-photo-comment">
+                      {avatar ? (
+                        <SafeImg src={avatar} alt="" className="rn-photo-comment-avatar" />
+                      ) : (
+                        <span className="rn-photo-comment-avatar rn-search-thumb-empty" aria-hidden="true" />
+                      )}
+                      <span className="rn-photo-comment-body">
+                        {comment.username ? (
+                          <Link href={profilePath(comment.username)}>
+                            <b>{comment.displayName}</b> <small>@{comment.username}</small>
+                          </Link>
+                        ) : (
+                          <b>{comment.displayName}</b>
+                        )}
+                        <span>{comment.text}</span>
+                        <small>{new Date(comment.createdAt).toLocaleDateString()}</small>
+                      </span>
+                      {comment.canDelete ? (
+                        <button
+                          type="button"
+                          className="rn-icon-btn"
+                          aria-label="Delete comment"
+                          onClick={() => void onDeleteComment(comment)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {user ? (
+              <div className="rn-photo-comment-box">
+                <input
+                  type="text"
+                  value={commentText}
+                  maxLength={MAX_PHOTO_COMMENT_LENGTH}
+                  placeholder="Add a comment…"
+                  aria-label="Add a comment"
+                  onChange={(event) => setCommentText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void onPostComment();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="rn-btn-secondary"
+                  disabled={commentBusy || !commentText.trim()}
+                  onClick={() => void onPostComment()}
+                >
+                  {commentBusy ? "Posting…" : "Comment"}
+                </button>
+              </div>
+            ) : (
+              <p className="rn-photo-comments-note">
+                <Link href="/login">Log in</Link> to cheer and comment on this photo.
+              </p>
+            )}
+          </section>
         </footer>
       </article>
 

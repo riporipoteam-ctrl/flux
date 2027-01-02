@@ -531,6 +531,35 @@
 .rn-photo-caption { font-size: 18px; line-height: 1.5; margin: 14px 0 0; }
 .rn-photo-tagged { color: var(--rn-grey); font-weight: 800; margin: 12px 0 0; }
 .rn-photo-tagged a { color: var(--rn-accent); font-weight: 900; }
+/* Photo cheer toggle + comments (lane B). Accent is Flux blue. */
+.rn-photo-cheer {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: none; border: 0; padding: 4px 2px; margin: -4px -2px;
+  color: inherit; font: inherit; cursor: pointer; border-radius: 999px;
+}
+.rn-photo-cheer:hover:not(:disabled) { color: #1d9bf0; }
+.rn-photo-cheer.is-cheered { color: #1d9bf0; }
+.rn-photo-cheer:disabled { opacity: .55; cursor: default; }
+.rn-photo-comments { margin-top: 18px; border-top: 1px solid var(--rn-line-soft); padding-top: 16px; }
+.rn-photo-comments .rn-photo-comments-note { border-top: 0; padding-top: 0; margin-top: 0; }
+.rn-photo-comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.rn-photo-comment { display: flex; gap: 10px; align-items: flex-start; }
+.rn-photo-comment-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; }
+.rn-photo-comment-body { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rn-photo-comment-body small { color: var(--rn-grey); }
+.rn-photo-comment-box { display: flex; gap: 10px; margin-top: 16px; }
+.rn-photo-comment-box input {
+  flex: 1; min-width: 0; border: 1px solid var(--rn-line-soft); border-radius: 999px;
+  background: transparent; color: inherit; padding: 10px 16px; font: inherit;
+}
+.rn-feed-photo-cheer {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: none; border: 0; padding: 2px; margin: -2px;
+  color: var(--rn-grey); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.rn-feed-photo-cheer:hover { color: #1d9bf0; }
+.rn-feed-photo-cheer.is-cheered { color: #1d9bf0; }
+
 .rn-photo-comments-note {
   color: var(--rn-grey); font-weight: 800; margin: 18px 0 0;
   border-top: 1px solid var(--rn-line-soft); padding-top: 16px;

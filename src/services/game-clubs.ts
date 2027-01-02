@@ -16,6 +16,7 @@ import {
   readStoredFluxToken,
 } from "@/services/fluxrec-pairing";
 import { assertContentAllowed } from "@/lib/automod";
+import { assertGalleryImageAllowed } from "@/lib/image-guard";
 
 /** ClubMembershipType — exact game tiers. */
 export const ClubRole = {
@@ -183,6 +184,27 @@ export function hasClubSession(): boolean {
   return readStoredFluxToken() !== null;
 }
 
+/**
+ * Notification-probe clubs left in the live game tables by backend test
+ * runs (NotifRootClub…, NotifStillClub…, NotifProbeClub, NotifFix… — each
+ * owned by a matching Notif… test account, empty description, default art).
+ * There is no admin club-delete route (DELETE /fluxsocial/clubs/:id is
+ * Creator-only), so until the backend deletes those rows this filter keeps
+ * them out of every public list/search. It deliberately does NOT apply to
+ * myClubs() or getClub(): the owning test account still sees its club and
+ * can delete it from its club page. Remove this once the rows are gone.
+ */
+const PROBE_CLUB_NAME = /^Notif(?:RootClub|StillClub|ProbeClub|Fix)[0-9a-f]*$/i;
+
+export function isProbeClub(
+  club: Pick<GameClub, "Name" | "owner">
+): boolean {
+  if (!PROBE_CLUB_NAME.test(club.Name.trim())) return false;
+  // Name pattern alone could one day be a real club; the probe rows are
+  // also owned by Notif… test accounts. Owner is present on list payloads.
+  return !club.owner || /^Notif/i.test(club.owner.username);
+}
+
 export async function listClubs(
   options: { query?: string; category?: string; count?: number } = {}
 ): Promise<{ clubs: GameClub[]; totalClubs: number; me: number | null }> {
@@ -190,7 +212,17 @@ export async function listClubs(
   if (options.query) params.set("query", options.query);
   if (options.category) params.set("category", options.category);
   params.set("count", String(options.count ?? 60));
-  return request(`/fluxsocial/clubs?${params.toString()}`);
+  const data = await request<{
+    clubs: GameClub[];
+    totalClubs: number;
+    me: number | null;
+  }>(`/fluxsocial/clubs?${params.toString()}`);
+  const clubs = data.clubs.filter((club) => !isProbeClub(club));
+  return {
+    ...data,
+    clubs,
+    totalClubs: Math.max(clubs.length, data.totalClubs - (data.clubs.length - clubs.length)),
+  };
 }
 
 export async function myClubs(): Promise<{ clubs: GameClub[]; me: number }> {
@@ -205,6 +237,9 @@ export interface ClubInput {
   joinability: "Open" | "InviteOnly" | "AskToJoin";
   allowJuniors: boolean;
   mainImageName?: string;
+  minLevel?: number;
+  /** Edit-only on the backend (PATCH); applied after create by the caller. */
+  customTags?: string[];
 }
 
 export async function createClub(input: ClubInput): Promise<GameClub> {
@@ -336,14 +371,25 @@ export async function setClubGalleryImage(
 }
 
 /**
- * Upload a club image from the device gallery. The backend stores it in the
- * game's image store and returns the key the game renders.
+ * Upload a club image from the device gallery. The nsfwjs gallery guard
+ * runs on-device first (fail closed, same as post/profile uploads), then:
  *
- * TODO(lane N moderation): when the shared image-moderation guard lands,
- * call it here (pre-upload, on the File) and server-side in
- * POST /fluxsocial/clubs/image before putBlob. Until then the upload is
- * size/type-checked only — do not claim it is moderated.
+ * 1. POST {accounts}/fluxsocial/clubs/image — stores bytes in the game's
+ *    blob store + an `image` row owned by the caller, so the club routes
+ *    accept the key and the game renders it. That route 503s until the
+ *    FIRESTORE_SA_JSON secret is set on the accounts worker.
+ * 2. On that 503 only, fall back to POST {api}/api/images/v4/uploadsaved —
+ *    the api worker already has the blob-store secret, accepts the website
+ *    session (fluxAccountId), and records the same owned `image` row.
+ *    savedImageType 0 (None, not profile/sharecamera) + accessibility 0
+ *    (private) so a club picture never overwrites the avatar and is not
+ *    mirrored into the public photo feed; the img worker still serves it
+ *    by key for the club page/game. The 503 happens before any store, so
+ *    the fallback can never double-upload.
  */
+const GAME_API_BASE = "https://api.ripo-ripoteam.workers.dev";
+const IMG_BASE = "https://img.ripo-ripoteam.workers.dev";
+
 export async function uploadClubImage(
   file: File
 ): Promise<{ imageName: string; imageUrl: string | null }> {
@@ -359,6 +405,8 @@ export async function uploadClubImage(
   if (file.size > 8 * 1024 * 1024) {
     throw new ClubError("Club images must be under 8 MB.");
   }
+  await assertGalleryImageAllowed(file, "club");
+
   const form = new FormData();
   form.append("file", file);
   let res: Response;
@@ -377,10 +425,47 @@ export async function uploadClubImage(
     imageUrl?: string | null;
     error?: string;
   } | null;
-  if (!res.ok || !data?.imageName) {
+  if (res.ok && data?.imageName) {
+    return { imageName: data.imageName, imageUrl: data.imageUrl ?? null };
+  }
+  if (res.status !== 503) {
     throw new ClubError(data?.error || "Image upload failed.", res.status);
   }
-  return { imageName: data.imageName, imageUrl: data.imageUrl ?? null };
+
+  const fallback = new FormData();
+  fallback.append("file", file, file.name || "club.jpg");
+  fallback.append(
+    "imgMeta",
+    JSON.stringify({ savedImageType: 0, accessibility: 0 })
+  );
+  let fallbackRes: Response;
+  try {
+    fallbackRes = await fetch(`${GAME_API_BASE}/api/images/v4/uploadsaved`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: fallback,
+      signal: AbortSignal.timeout(60000),
+    });
+  } catch {
+    throw new ClubError("Couldn't upload that image. Check your connection.");
+  }
+  const fallbackData = (await fallbackRes.json().catch(() => null)) as {
+    ImageName?: string;
+    imageName?: string;
+    error?: string;
+  } | null;
+  const imageName = fallbackData?.ImageName ?? fallbackData?.imageName;
+  if (!fallbackRes.ok || !imageName) {
+    throw new ClubError(
+      fallbackData?.error ||
+        "Image upload isn't available right now — pick one of your in-game photos instead.",
+      fallbackRes.status
+    );
+  }
+  return {
+    imageName,
+    imageUrl: `${IMG_BASE}/${imageName.split("/").map(encodeURIComponent).join("/")}`,
+  };
 }
 
 /** Invite a player by exact Flux Rec username (co-owner+, server-enforced). */

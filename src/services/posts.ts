@@ -11,6 +11,7 @@ import {
   startAfter,
   serverTimestamp,
   writeBatch,
+  runTransaction,
   increment,
   type QueryConstraint,
   type DocumentData,
@@ -25,6 +26,7 @@ import { createNotification } from "./notifications";
 import { uploadPostMedia, fileToMediaType } from "./media";
 import { COIN_REWARDS } from "@/lib/constants";
 import { stripUndefined } from "@/lib/firestore-safe";
+import { assertContentAllowed } from "@/lib/automod";
 
 function mapPost(id: string, data: DocumentData): Post {
   return {
@@ -162,6 +164,7 @@ export async function createPost(input: {
   /** Client-generated id so the optimistic post and the real doc share it. */
   postId?: string;
 }): Promise<string> {
+  if (input.text.trim()) assertContentAllowed(input.text, "post");
   const postRef = input.postId
     ? doc(db, "posts", input.postId)
     : doc(collection(db, "posts"));
@@ -504,57 +507,65 @@ export async function toggleLike(
   const likeRef = doc(db, "posts", postId, "likes", uid);
   const userLikeRef = doc(db, "users", uid, "likes", postId);
   const postRef = doc(db, "posts", postId);
-  const existing = await getDoc(likeRef);
-  const batch = writeBatch(db);
-
-  if (existing.exists()) {
-    batch.delete(likeRef);
-    batch.delete(userLikeRef);
-    batch.update(postRef, { likesCount: increment(-1) });
-    await batch.commit();
-    interactionCache.delete(uid);
-    // Keep the author's received-likes total honest on unlike too.
-    void getDoc(postRef)
-      .then((post) =>
-        post.exists()
-          ? updateDoc(doc(db, "users", post.data().authorId), {
-              likesCount: increment(-1),
-            })
-          : undefined
-      )
-      .catch(() => undefined);
-    return false;
-  }
-
-  batch.set(likeRef, { uid, createdAt: serverTimestamp() });
-  batch.set(userLikeRef, { postId, createdAt: serverTimestamp() });
-  batch.update(postRef, { likesCount: increment(1) });
-  await batch.commit();
+  // Transactional toggle: the old read-then-batch raced with itself on
+  // fast double-taps / two tabs and drifted likesCount away from the
+  // real like rows. Inside a transaction the read and the count move
+  // together, so the count always matches the rows.
+  const liked = await runTransaction(db, async (tx) => {
+    const [existing, post] = await Promise.all([
+      tx.get(likeRef),
+      tx.get(postRef),
+    ]);
+    if (!post.exists() || post.data().isDeleted) {
+      throw new Error("Post not found");
+    }
+    if (existing.exists()) {
+      tx.delete(likeRef);
+      tx.delete(userLikeRef);
+      tx.update(postRef, {
+        likesCount: Math.max(0, (post.data().likesCount ?? 1) - 1),
+      });
+      return false;
+    }
+    tx.set(likeRef, { uid, createdAt: serverTimestamp() });
+    tx.set(userLikeRef, { postId, createdAt: serverTimestamp() });
+    tx.update(postRef, { likesCount: increment(1) });
+    return true;
+  });
   interactionCache.delete(uid);
 
+  // Author totals / notification / coins are side effects, never part
+  // of the toggle itself; self-cheers earn nothing and notify nobody.
   void (async () => {
     try {
-      const { bumpChallengeProgress } = await import("./shop");
-      await bumpChallengeProgress(uid, "like");
-    } catch { /* optional */ }
-    try {
       const post = await getDoc(postRef);
-      if (post.exists()) {
-        await createNotification({
-          userId: post.data().authorId,
-          actorId: uid,
-          type: "like",
-          message: "liked your post",
-          postId,
+      if (!post.exists()) return;
+      const authorId = post.data().authorId as string;
+      if (authorId === uid) return;
+      if (!liked) {
+        await updateDoc(doc(db, "users", authorId), {
+          likesCount: increment(-1),
         });
-        await updateDoc(doc(db, "users", post.data().authorId), {
-          coins: increment(COIN_REWARDS.likeReceived),
-          likesCount: increment(1),
-        });
+        return;
       }
+      try {
+        const { bumpChallengeProgress } = await import("./shop");
+        await bumpChallengeProgress(uid, "like");
+      } catch { /* optional */ }
+      await createNotification({
+        userId: authorId,
+        actorId: uid,
+        type: "like",
+        message: "cheered your post",
+        postId,
+      });
+      await updateDoc(doc(db, "users", authorId), {
+        coins: increment(COIN_REWARDS.likeReceived),
+        likesCount: increment(1),
+      });
     } catch { /* non-blocking */ }
   })();
-  return true;
+  return liked;
 }
 
 export async function toggleBookmark(
@@ -642,6 +653,7 @@ export async function deletePost(postId: string, uid: string): Promise<void> {
   if (!snap.exists() || snap.data().authorId !== uid) {
     throw new Error("Not allowed");
   }
+  const parentId = snap.data().parentId as string | null;
   await updateDoc(ref, {
     isDeleted: true,
     updatedAt: serverTimestamp(),
@@ -649,6 +661,12 @@ export async function deletePost(postId: string, uid: string): Promise<void> {
   await updateDoc(doc(db, "users", uid), {
     postsCount: increment(-1),
   });
+  // A deleted comment must stop counting on its parent post.
+  if (parentId) {
+    await updateDoc(doc(db, "posts", parentId), {
+      repliesCount: increment(-1),
+    }).catch(() => undefined);
+  }
 }
 
 export async function pinPost(

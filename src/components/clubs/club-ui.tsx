@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  BadgeCheck,
   Camera,
   Globe,
   ImageIcon,
@@ -98,8 +99,11 @@ export function ClubCard({ club }: { club: GameClub }) {
             </span>
             {club.Category ? <span>· {club.Category}</span> : null}
             {club.owner ? (
-              <span className="min-w-0 truncate">
-                · by @{club.owner.username}
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <span className="truncate">· by @{club.owner.username}</span>
+                {club.owner.isVerified ? (
+                  <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#1d9bf0]" aria-label="Verified" />
+                ) : null}
               </span>
             ) : null}
           </p>
@@ -168,8 +172,7 @@ export function ClubImagePicker({
     setUploading(true);
     setError(null);
     try {
-      // TODO(lane N moderation): run the shared image guard on `file` here
-      // once it exists; uploadClubImage documents the same hook point.
+      // uploadClubImage runs the nsfwjs gallery guard before any upload.
       const uploaded = await uploadClubImage(file);
       onChange(uploaded);
       toast.success("Club image uploaded");
@@ -292,6 +295,8 @@ export function ClubFormDialog({
   const [isPrivate, setIsPrivate] = useState(false);
   const [joinability, setJoinability] = useState<ClubInput["joinability"]>("Open");
   const [allowJuniors, setAllowJuniors] = useState(true);
+  const [minLevel, setMinLevel] = useState("0");
+  const [tags, setTags] = useState("");
   const [image, setImage] = useState<PickedClubImage | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -303,6 +308,8 @@ export function ClubFormDialog({
     setIsPrivate(initial?.visibility === "Private");
     setJoinability(initial?.joinability ?? "Open");
     setAllowJuniors(initial?.allowJuniors ?? true);
+    setMinLevel(String(initial?.minLevel ?? 0));
+    setTags((initial?.customTags ?? []).join(", "));
     setImage(initial?.image ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -319,6 +326,12 @@ export function ClubFormDialog({
         joinability,
         allowJuniors,
         mainImageName: image?.imageName ?? "",
+        minLevel: Math.max(0, Math.min(999, Number.parseInt(minLevel, 10) || 0)),
+        customTags: tags
+          .split(",")
+          .map((tag) => tag.trim().slice(0, 32))
+          .filter(Boolean)
+          .slice(0, 10),
       });
       onOpenChange(false);
     } catch (e) {
@@ -413,6 +426,32 @@ export function ClubFormDialog({
               </p>
             </div>
             <Switch checked={allowJuniors} onCheckedChange={setAllowJuniors} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="club-min-level">Minimum level</Label>
+              <Input
+                id="club-min-level"
+                type="number"
+                min={0}
+                max={999}
+                inputMode="numeric"
+                value={minLevel}
+                onChange={(e) => setMinLevel(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">0 means any level can join.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="club-tags">Tags</Label>
+              <Input
+                id="club-tags"
+                value={tags}
+                maxLength={200}
+                onChange={(e) => setTags(e.target.value)}
+                placeholder="racing, snow, chill"
+              />
+              <p className="text-xs text-muted-foreground">Up to 10 tags, separated by commas.</p>
+            </div>
           </div>
           <Button
             className="w-full"

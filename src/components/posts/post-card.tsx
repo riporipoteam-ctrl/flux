@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { formatDistanceToNowStrict } from "date-fns";
 import {
   Ban,
-  BarChart3,
   Bookmark,
   Heart,
   MessageCircle,
@@ -44,7 +43,7 @@ import {
 } from "@/services/posts";
 import { setRepostState } from "@/services/reposts";
 import { cn, formatCount } from "@/lib/utils";
-import { absoluteAppUrl, postPath, profilePath } from "@/lib/routes";
+import { absoluteAppUrl, postPath, profilePath, roomPath } from "@/lib/routes";
 import { flairForDecoration } from "@/lib/shop-catalog";
 import {
   Dialog,
@@ -104,6 +103,12 @@ export function PostCard({
         .map((item) => photoFullUrl(item.url)) || [],
     [post.media]
   );
+
+  const roomName = useMemo(() => {
+    const match = post.text?.match(/(?:^|\s)\^([A-Za-z0-9][A-Za-z0-9_-]*)/);
+    return match ? match[1] : null;
+  }, [post.text]);
+  const hasMedia = Boolean(post.media?.length);
 
   const emit = (patch: Partial<PostWithAuthor>) => onChange?.({ ...post, ...patch });
 
@@ -242,8 +247,8 @@ export function PostCard({
 
   if (post.type === "repost" && post.repostOfId) {
     return (
-      <article className="xxpost" onClick={() => router.push(postPath(post.repostOfId!))}>
-        <div className="xxpost-repostline">
+      <article className="xxpost rn-post" onClick={() => router.push(postPath(post.repostOfId!))}>
+        <div className="rn-post-repostline">
           <Repeat2 />
           <span>{author?.displayName || "Someone"} reposted</span>
         </div>
@@ -258,7 +263,7 @@ export function PostCard({
 
   return (
     <article
-      className={cn("xxpost", compact && "xxpost-compact")}
+      className={cn("xxpost rn-post", !hasMedia && "rn-post--text", compact && "xxpost-compact")}
       onClick={goToPost}
       role={disableNavigate ? undefined : "link"}
       tabIndex={disableNavigate ? undefined : 0}
@@ -267,28 +272,27 @@ export function PostCard({
       }}
     >
       {post.author?.pinnedPostId === post.id ? (
-        <div className="xxpost-pinline">
+        <div className="rn-post-pinline">
           <Pin className="h-3.5 w-3.5" />
           <span>Pinned</span>
         </div>
       ) : null}
 
-      <div className="xxpost-row">
+      <div className="rn-post-head">
         <Link
           href={author?.username ? profilePath(author.username) : "#"}
           onClick={(event) => event.stopPropagation()}
-          className="xxpost-avatar"
+          className="rn-post-avatar"
           aria-label={`${author?.displayName || "User"} profile`}
         >
           <UserAvatar user={author} size="md" decorations={author?.decorations} clickable={false} />
         </Link>
 
-        <div className="xxpost-main">
-          <div className="xxpost-head">
+        <div className="rn-post-who">
+          <div className="rn-post-name">
             <Link
               href={author?.username ? profilePath(author.username) : "#"}
               onClick={(event) => event.stopPropagation()}
-              className="xxpost-name"
             >
               {author?.displayName || "User"}
             </Link>
@@ -302,9 +306,11 @@ export function PostCard({
               const flair = flairForDecoration(author?.decorations?.badgeId);
               return flair ? <ShopFlairBadge emoji={flair.emoji} /> : null;
             })()}
-            <span className="xxpost-meta">
-              @{author?.username || "user"}{time ? ` · ${time}` : ""}
-            </span>
+          </div>
+          <span className="rn-post-sub">
+            @{author?.username || "user"}{time ? ` · ${time}` : ""}
+          </span>
+        </div>
 
             <div className="xxpost-menuwrap" onClick={(event) => event.stopPropagation()}>
               <button
@@ -371,13 +377,12 @@ export function PostCard({
                 </>
               ) : null}
             </div>
-          </div>
+      </div>
 
-          {post.text ? <PostText text={post.text} /> : null}
 
           {post.media?.length ? (
             <div
-              className={cn("xxpost-media", post.media.length > 1 && "xxpost-media-grid cols-2")}
+              className={cn("rn-post-media", post.media.length > 1 && "rn-post-media-grid")}
               onClick={(event) => event.stopPropagation()}
             >
               {post.media.map((media, index) => media.type === "video" ? (
@@ -386,7 +391,6 @@ export function PostCard({
                 <button
                   type="button"
                   key={`${media.url}-${index}`}
-                  style={{ padding: 0, border: "none", background: "transparent", cursor: "zoom-in", display: "block", width: "100%" }}
                   onClick={() => {
                     const imageIndex = post.media.slice(0, index + 1).filter((item) => item.type !== "video").length - 1;
                     setLightboxIndex(Math.max(0, imageIndex));
@@ -407,6 +411,60 @@ export function PostCard({
             </div>
           ) : null}
 
+      <div className="rn-post-actions" onClick={(event) => event.stopPropagation()}>
+        <ActionButton
+          label={liked ? "Remove cheer" : "Cheer"}
+          text="Cheer"
+          count={likeCount}
+          active={liked}
+          className={likeAnim ? "like-burst" : ""}
+          onClick={onLike}
+        >
+          <Heart />
+        </ActionButton>
+        <ActionButton
+          label="Comments"
+          text="Comments"
+          count={post.repliesCount}
+          onClick={() => disableNavigate ? setReplyOpen(true) : router.push(postPath(post.id))}
+        >
+          <MessageCircle />
+        </ActionButton>
+        <ActionButton label="Share" text="Share" onClick={onShare}>
+          <Share2 />
+        </ActionButton>
+        <span className="rn-post-act-spacer" />
+        <ActionButton
+          label={reposted ? "Undo repost" : "Repost"}
+          count={repostCount}
+          active={reposted}
+          iconOnly
+          onClick={onRepost}
+        >
+          <Repeat2 />
+        </ActionButton>
+        <ActionButton
+          label={bookmarked ? "Remove bookmark" : "Bookmark"}
+          active={bookmarked}
+          iconOnly
+          onClick={onBookmark}
+        >
+          <Bookmark />
+        </ActionButton>
+      </div>
+
+      {(post.text || roomName || post.poll || post.quotedPost) ? (
+        <div className="rn-post-body">
+          {post.text ? <PostText text={post.text} /> : null}
+          {roomName ? (
+            <Link
+              href={roomPath(roomName)}
+              className="rn-post-roomchip"
+              onClick={(event) => event.stopPropagation()}
+            >
+              ^{roomName}
+            </Link>
+          ) : null}
           {post.poll ? (
             <div className="xxpost-quote" style={{ cursor: "default" }} onClick={(event) => event.stopPropagation()}>
               {post.poll.options.map((option) => {
@@ -458,51 +516,8 @@ export function PostCard({
             </button>
           ) : null}
 
-          <div className="xxpost-actions" onClick={(event) => event.stopPropagation()}>
-            <ActionButton
-              kind="reply"
-              label="Reply"
-              count={post.repliesCount}
-              onClick={() => disableNavigate ? setReplyOpen(true) : router.push(postPath(post.id))}
-            >
-              <MessageCircle />
-            </ActionButton>
-            <ActionButton
-              kind="repost"
-              label={reposted ? "Undo repost" : "Repost"}
-              count={repostCount}
-              active={reposted}
-              onClick={onRepost}
-            >
-              <Repeat2 />
-            </ActionButton>
-            <ActionButton
-              kind="like"
-              label={liked ? "Unlike" : "Like"}
-              count={likeCount}
-              active={liked}
-              className={likeAnim ? "like-burst" : unlikeAnim ? "like-unburst" : ""}
-              onClick={onLike}
-            >
-              <Heart />
-            </ActionButton>
-            <ActionButton kind="views" label="Views" count={post.viewsCount}>
-              <BarChart3 />
-            </ActionButton>
-            <ActionButton
-              kind="bm"
-              label={bookmarked ? "Remove bookmark" : "Bookmark"}
-              active={bookmarked}
-              onClick={onBookmark}
-            >
-              <Bookmark />
-            </ActionButton>
-            <ActionButton kind="share" label="Share" onClick={onShare}>
-              <Share2 />
-            </ActionButton>
-          </div>
         </div>
-      </div>
+      ) : null}
 
       <Dialog open={replyOpen} onOpenChange={setReplyOpen}>
         <DialogContent className="max-w-lg overflow-hidden rounded-2xl p-0" onClick={(event) => event.stopPropagation()}>
@@ -524,8 +539,9 @@ export function PostCard({
 
 function PostText({ text }: { text: string }) {
   return (
-    <p className="xxpost-text">
+    <p className="rn-post-text">
       {text.split(/(\s+)/).map((part, index) => {
+        if (/^\^[A-Za-z0-9]/.test(part)) return <Link key={index} href={roomPath(part.slice(1))} onClick={(event) => event.stopPropagation()}>{part}</Link>;
         if (part.startsWith("#")) return <Link key={index} href={`/explore?q=${encodeURIComponent(part)}`} onClick={(event) => event.stopPropagation()}>{part}</Link>;
         if (part.startsWith("@") && part.length > 1) return <Link key={index} href={profilePath(part.slice(1))} onClick={(event) => event.stopPropagation()}>{part}</Link>;
         return <span key={index}>{part}</span>;
@@ -538,33 +554,35 @@ function ActionButton({
   children,
   onClick,
   label,
+  text,
   count,
-  kind,
   active,
+  iconOnly,
   className,
 }: {
   children: React.ReactNode;
   onClick?: (event?: React.MouseEvent) => void;
   label: string;
+  text?: string;
   count?: number;
-  kind: "reply" | "repost" | "like" | "views" | "bm" | "share";
   active?: boolean;
+  iconOnly?: boolean;
   className?: string;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
+      title={label}
       aria-pressed={typeof active === "boolean" ? active : undefined}
-      disabled={!onClick}
       onClick={(event) => { event.stopPropagation(); onClick?.(event); }}
-      className={cn("xxact", `xxact-${kind}`, active && "is-on", className)}
-      style={!onClick ? { cursor: "default" } : undefined}
+      className={cn("rn-post-act", iconOnly && "rn-post-act-icon", active && "is-on", className)}
     >
-      <span className="xxact-ic">
-        {children}
-      </span>
-      {typeof count === "number" && count > 0 ? <span className="xxact-count">{formatCount(count)}</span> : null}
+      {children}
+      {text ? <span className="rn-post-act-label">{text}</span> : null}
+      {typeof count === "number" && count > 0 ? (
+        <span className="rn-post-act-count">{formatCount(count)}</span>
+      ) : null}
     </button>
   );
 }

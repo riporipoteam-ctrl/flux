@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Home as HomeIcon, Megaphone, RefreshCw } from "lucide-react";
+import { CalendarDays, ChevronRight, Heart, Home as HomeIcon, Megaphone, MessageCircle, RefreshCw, Share2 } from "lucide-react";
+import { toast } from "sonner";
+import { cheerPhoto } from "@/services/photo-social";
 import { assetUrl } from "@/lib/asset-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
@@ -558,39 +560,110 @@ function mergeFeed(
 }
 
 function FeedPhotoCard({ photo }: { photo: FluxRecPhoto }) {
+  const { user } = useAuth();
+  const [cheers, setCheers] = useState<number | null>(
+    typeof photo.cheers === "number" ? photo.cheers : null
+  );
+  const [cheered, setCheered] = useState(false);
+  const [cheerBusy, setCheerBusy] = useState(false);
+  const onCheer = async () => {
+    if (cheerBusy) return;
+    if (!user) {
+      toast.error("Sign in to cheer this photo");
+      return;
+    }
+    const desired = !cheered;
+    setCheered(desired);
+    setCheers((n) => Math.max(0, (n ?? 0) + (desired ? 1 : -1)));
+    setCheerBusy(true);
+    try {
+      const result = await cheerPhoto(photo.id);
+      setCheered(result.cheered);
+      setCheers(result.cheers);
+    } catch (error) {
+      setCheered(!desired);
+      setCheers((n) => (n === null ? n : Math.max(0, n + (desired ? -1 : 1))));
+      toast.error(error instanceof Error ? error.message : "Couldn't cheer that photo.");
+    } finally {
+      setCheerBusy(false);
+    }
+  };
+  const share = async () => {
+    const url = `${window.location.origin}${photoPath(photo.id)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: photo.caption || "Flux Rec photo", url });
+      else await navigator.clipboard.writeText(url);
+    } catch { /* user dismissed */ }
+  };
   return (
-    <article className="rn-skel-card rn-feed-photo">
-      <Link href={photoPath(photo.id)} aria-label="View photo">
-        <SafeImg
-          src={photoVariant(photo.url, 1024)}
-          srcSet={photoSrcSet(photo.url, PHOTO_FEED_SRCSET) || undefined}
-          sizes={PHOTO_FEED_SIZES}
-          alt={photo.caption || "In-game photo"}
-          errorLabel="Photo unavailable"
-        />
-      </Link>
-      <div className="rn-feed-photo-meta">
-        {photo.username ? (
-          <Link href={profilePath(photo.username)}>
-            <b>@{photo.username}</b>
-          </Link>
-        ) : (
-          <b>Flux Rec</b>
-        )}
-        {photo.roomName ? (
-          <Link href={roomPath(photo.roomName)} className="rn-room-name">
-            ^{photo.roomName.replace(/^\^/, "")}
-          </Link>
-        ) : null}
-        {photo.createdAt ? (
-          <small>{new Date(photo.createdAt).toLocaleDateString()}</small>
-        ) : null}
-        {typeof photo.cheers === "number" ? (
-          <small>{photo.cheers} cheers</small>
-        ) : null}
+    <article className="rn-post">
+      <div className="rn-post-head">
+        <Link
+          href={photo.username ? profilePath(photo.username) : photoPath(photo.id)}
+          className="rn-post-avatar"
+          aria-label={photo.username ? `${photo.username} profile` : "View photo"}
+        >
+          <span aria-hidden="true" style={{ display: "grid", placeItems: "center", background: "var(--rn-card-2)", color: "var(--rn-grey)", fontWeight: 700, fontSize: 15 }}>
+            {(photo.username || "F").slice(0, 1).toUpperCase()}
+          </span>
+        </Link>
+        <div className="rn-post-who">
+          <div className="rn-post-name">
+            {photo.username ? (
+              <Link href={profilePath(photo.username)}>{photo.username}</Link>
+            ) : (
+              <span>Flux Rec</span>
+            )}
+          </div>
+          <span className="rn-post-sub">
+            {photo.username ? `@${photo.username}` : "In-game photo"}
+            {photo.createdAt ? ` · ${new Date(photo.createdAt).toLocaleDateString()}` : ""}
+          </span>
+        </div>
       </div>
-      {photo.caption ? (
-        <p className="rn-feed-photo-caption">{photo.caption}</p>
+      <div className="rn-post-media">
+        <Link href={photoPath(photo.id)} aria-label="View photo">
+          <SafeImg
+            src={photoVariant(photo.url, 1024)}
+            srcSet={photoSrcSet(photo.url, PHOTO_FEED_SRCSET) || undefined}
+            sizes={PHOTO_FEED_SIZES}
+            alt={photo.caption || "In-game photo"}
+            errorLabel="Photo unavailable"
+          />
+        </Link>
+      </div>
+      <div className="rn-post-actions">
+        <button
+          type="button"
+          className={`rn-post-act${cheered ? " is-on" : ""}`}
+          aria-pressed={cheered}
+          aria-label={cheered ? "Remove your cheer" : "Cheer this photo"}
+          onClick={() => void onCheer()}
+        >
+          <Heart fill={cheered ? "currentColor" : "none"} />
+          <span className="rn-post-act-label">Cheer</span>
+          {cheers !== null && cheers > 0 ? (
+            <span className="rn-post-act-count">{cheers}</span>
+          ) : null}
+        </button>
+        <Link href={photoPath(photo.id)} className="rn-post-act" style={{ textDecoration: "none" }}>
+          <MessageCircle />
+          <span className="rn-post-act-label">Comments</span>
+        </Link>
+        <button type="button" className="rn-post-act" onClick={() => void share()}>
+          <Share2 />
+          <span className="rn-post-act-label">Share</span>
+        </button>
+      </div>
+      {(photo.caption || photo.roomName) ? (
+        <div className="rn-post-body">
+          {photo.caption ? <p className="rn-post-text">{photo.caption}</p> : null}
+          {photo.roomName ? (
+            <Link href={roomPath(photo.roomName)} className="rn-post-roomchip">
+              ^{photo.roomName.replace(/^\^/, "")}
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </article>
   );
