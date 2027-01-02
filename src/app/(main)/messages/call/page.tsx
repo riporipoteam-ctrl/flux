@@ -431,7 +431,7 @@ function CallInner() {
         <button
           type="button"
           onClick={() => { setNeedsSound(false); attachStreams(); }}
-          className="relative z-20 flex w-full items-center justify-center gap-2 bg-[#f16e46] px-4 py-3 text-sm font-black text-white"
+          className="relative z-20 flex w-full items-center justify-center gap-2 bg-[#1d9bf0] px-4 py-3 text-sm font-black text-white"
         >
           <Volume2 className="h-4 w-4" /> Tap to turn on call audio
         </button>

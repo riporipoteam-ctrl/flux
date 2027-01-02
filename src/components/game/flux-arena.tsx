@@ -631,7 +631,7 @@ export function FluxArena({
         {joining && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-[#0a1020] via-[#0b1220] to-black">
             <div className="relative">
-              <div className="h-20 w-20 animate-pulse rounded-3xl bg-gradient-to-br from-[#ff6b35]/50 to-[#1d9bf0]/50" />
+              <div className="h-20 w-20 animate-pulse rounded-3xl bg-gradient-to-br from-[#1d9bf0]/50 to-[#1d9bf0]/50" />
               <div className="absolute inset-0 m-auto h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-[#1d9bf0]" />
             </div>
             <div className="text-center">

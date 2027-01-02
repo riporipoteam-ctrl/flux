@@ -41,7 +41,7 @@
   --v8-red-soft: rgba(244, 33, 46, 0.1);
   --v8-pink: #f91880;
   --v8-pink-soft: rgba(249, 24, 128, 0.1);
-  --v8-orange: #ff7a00;
+  --v8-orange: #1d9bf0;
   --v8-purple: #7856ff;
   --v8-yellow: #ffd400;
 
@@ -190,7 +190,7 @@
 [data-accent="yellow"] { --v8-accent: #ffd400; --v8-accent-2: #e6bf00; --v8-accent-3: #ccaa00; }
 [data-accent="pink"] { --v8-accent: #f91880; --v8-accent-2: #de1370; --v8-accent-3: #c00f60; }
 [data-accent="purple"] { --v8-accent: #7856ff; --v8-accent-2: #6845e6; --v8-accent-3: #5836cc; }
-[data-accent="orange"] { --v8-accent: #ff7a00; --v8-accent-2: #e66e00; --v8-accent-3: #cc6200; }
+[data-accent="orange"] { --v8-accent: #1d9bf0; --v8-accent-2: #1a8cd8; --v8-accent-3: #1470b3; }
 [data-accent="green"] { --v8-accent: #00ba7c; --v8-accent-2: #00a56e; --v8-accent-3: #009060; }
 
 [data-accent] {

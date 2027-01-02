@@ -35,7 +35,7 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import { SafeImg } from "@/components/shared/safe-img";
 import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
 import { profilePath, roomPath } from "@/lib/routes";
-import { searchFlux, type FluxSearchResult } from "@/services/flux-search";
+import { searchFluxWithStatus, type FluxSearchResult } from "@/services/flux-search";
 import { fetchFluxRecRooms, type FluxRecRoom } from "@/data/flux-rec-rooms";
 import { getEvents, type FluxEvent } from "@/services/events";
 import { eventPath } from "@/lib/routes";
@@ -231,12 +231,15 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
 }
 
 function SearchModal({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
   const [tab, setTab] = useState<SearchTab>("people");
   const [query, setQuery] = useState("");
   const [peoplePosts, setPeoplePosts] = useState<FluxSearchResult[]>([]);
   const [rooms, setRooms] = useState<FluxRecRoom[]>([]);
   const [events, setEvents] = useState<FluxEvent[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
 
@@ -252,17 +255,31 @@ function SearchModal({ onClose }: { onClose: () => void }) {
       setPeoplePosts([]);
       setRooms([]);
       setEvents([]);
+      setError(null);
       setLoading(false);
       return;
     }
     setLoading(true);
+    setError(null);
     try {
       if (activeTab === "people" || activeTab === "posts") {
-        const results = await searchFlux(clean, {
+        const outcome = await searchFluxWithStatus(clean, {
           kinds: activeTab === "people" ? ["person"] : ["post"],
           max: 20,
         });
-        if (id === requestRef.current) setPeoplePosts(results);
+        if (id === requestRef.current) {
+          setPeoplePosts(outcome.results);
+          // Empty + game backend unreachable is "unknown", not "no match".
+          if (
+            activeTab === "people" &&
+            outcome.results.length === 0 &&
+            !outcome.gameReachable
+          ) {
+            setError(
+              "Couldn't reach Flux Rec accounts right now. Check your connection and try again."
+            );
+          }
+        }
       } else if (activeTab === "rooms") {
         const all = (await fetchFluxRecRooms()) || [];
         const needle = clean.toLowerCase().replace(/^\^/, "");
@@ -286,7 +303,8 @@ function SearchModal({ onClose }: { onClose: () => void }) {
               .filter(
                 (e) =>
                   e.title.toLowerCase().includes(needle) ||
-                  e.description.toLowerCase().includes(needle),
+                  e.description.toLowerCase().includes(needle) ||
+                  (e.host?.username || "").toLowerCase().includes(needle),
               )
               .slice(0, 20),
           );
@@ -296,6 +314,7 @@ function SearchModal({ onClose }: { onClose: () => void }) {
         setPeoplePosts([]);
         setRooms([]);
         setEvents([]);
+        setError("Search couldn't load right now. Try again in a moment.");
       }
     } finally {
       if (id === requestRef.current) setLoading(false);
@@ -307,28 +326,111 @@ function SearchModal({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(t);
   }, [query, tab, run]);
 
+  const hrefs: string[] =
+    tab === "rooms"
+      ? rooms.map((room) => roomPath(room.name))
+      : tab === "events"
+        ? events.map((event) => eventPath(event.id))
+        : peoplePosts.map((result) => result.href);
+
+  // Fresh query/tab/results: highlight the first row so Enter always has
+  // a target, and keep the highlight inside the list as it shrinks.
+  useEffect(() => {
+    setActiveIndex(hrefs.length > 0 && !loading ? 0 : -1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, tab, loading, hrefs.length]);
+
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    document
+      .getElementById(`rn-search-option-${activeIndex}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
+
+  const openActive = useCallback(() => {
+    const href = hrefs[activeIndex] ?? hrefs[0];
+    if (!href) return;
+    onClose();
+    router.push(href);
+  }, [hrefs, activeIndex, onClose, router]);
+
+  const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (hrefs.length === 0) return;
+      e.preventDefault();
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      setActiveIndex((current) => {
+        const next = current < 0 ? (delta > 0 ? 0 : hrefs.length - 1) : current + delta;
+        return (next + hrefs.length) % hrefs.length;
+      });
+    } else if (e.key === "Home" && hrefs.length > 0) {
+      e.preventDefault();
+      setActiveIndex(0);
+    } else if (e.key === "End" && hrefs.length > 0) {
+      e.preventDefault();
+      setActiveIndex(hrefs.length - 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      openActive();
+    }
+  };
+
   const empty =
     !loading &&
+    !error &&
     query.trim().length >= 2 &&
-    ((tab === "people" || tab === "posts") && peoplePosts.length === 0 ||
-      tab === "rooms" && rooms.length === 0 ||
-      tab === "events" && events.length === 0);
+    hrefs.length === 0;
+
+  const rowProps = (index: number) => ({
+    id: `rn-search-option-${index}`,
+    role: "option" as const,
+    "aria-selected": index === activeIndex,
+    className: `rn-search-row${index === activeIndex ? " is-active" : ""}`,
+    onMouseEnter: () => setActiveIndex(index),
+    onClick: onClose,
+  });
 
   return (
     <div className="rn-search-backdrop" role="dialog" aria-modal="true" aria-label="Search Flux">
       <button type="button" className="rn-search-scrim" aria-label="Close search" onClick={onClose} />
       <div className="rn-search-modal">
         <div className="rn-search-head">
-          <Search size={22} />
+          <Search size={22} aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onInputKeyDown}
             placeholder="Search people, rooms, events, posts…"
             aria-label="Search query"
+            role="combobox"
+            aria-expanded={hrefs.length > 0}
+            aria-controls="rn-search-listbox"
+            aria-activedescendant={
+              activeIndex >= 0 ? `rn-search-option-${activeIndex}` : undefined
+            }
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
           />
-          <button type="button" className="rn-icon-btn" aria-label="Close search" onClick={onClose}>
-            <X size={22} />
+          {query ? (
+            <button
+              type="button"
+              className="rn-icon-btn"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+            >
+              <X size={20} />
+            </button>
+          ) : null}
+          <button type="button" className="rn-search-esc" aria-label="Close search" onClick={onClose}>
+            Esc
           </button>
         </div>
         <div className="rn-search-tabs" role="tablist" aria-label="Search type">
@@ -345,21 +447,43 @@ function SearchModal({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
-        <div className="rn-search-results">
+        <div
+          className="rn-search-results"
+          id="rn-search-listbox"
+          role="listbox"
+          aria-label={`${tab} results`}
+          aria-busy={loading}
+        >
           {loading ? (
-            <p className="rn-search-note">Searching…</p>
+            <div className="rn-search-skeletons" role="status" aria-label="Searching">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rn-search-skeleton" aria-hidden="true">
+                  <span className="rn-search-skel-avatar" />
+                  <span className="rn-search-skel-lines">
+                    <span />
+                    <span />
+                  </span>
+                </div>
+              ))}
+              <p className="rn-search-note">Searching…</p>
+            </div>
           ) : query.trim().length < 2 ? (
-            <p className="rn-search-note">Type at least 2 characters to search Flux.</p>
+            <p className="rn-search-note">
+              Type at least 2 characters. People search matches usernames from
+              the start — try “Ripo”.
+            </p>
+          ) : error ? (
+            <p className="rn-search-note rn-search-error" role="alert">{error}</p>
           ) : empty ? (
-            <p className="rn-search-note">No {tab} match “{query.trim()}”.</p>
+            <p className="rn-search-note">
+              No {tab} match “{query.trim()}”.
+              {tab === "people"
+                ? " People match by username from the start, or by display name on Flux social."
+                : ""}
+            </p>
           ) : tab === "rooms" ? (
-            rooms.map((room) => (
-              <Link
-                key={room.id}
-                href={roomPath(room.name)}
-                className="rn-search-row"
-                onClick={onClose}
-              >
+            rooms.map((room, index) => (
+              <Link key={room.id} href={roomPath(room.name)} {...rowProps(index)}>
                 {room.imageUrl ? (
                   <SafeImg src={room.imageUrl} alt="" className="rn-search-thumb" />
                 ) : (
@@ -371,12 +495,15 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                     {room.creatorName ? `@${room.creatorName} · ` : ""}
                     {room.visits.toLocaleString()} visits · {room.cheers.toLocaleString()} cheers
                   </small>
+                  {room.description ? (
+                    <small className="rn-search-desc">{room.description}</small>
+                  ) : null}
                 </span>
               </Link>
             ))
           ) : tab === "events" ? (
-            events.map((event) => (
-              <Link key={event.id} href={eventPath(event.id)} className="rn-search-row" onClick={onClose}>
+            events.map((event, index) => (
+              <Link key={event.id} href={eventPath(event.id)} {...rowProps(index)}>
                 {event.coverUrl ? (
                   <SafeImg src={event.coverUrl} alt="" className="rn-search-thumb" />
                 ) : (
@@ -392,12 +519,14 @@ function SearchModal({ onClose }: { onClose: () => void }) {
               </Link>
             ))
           ) : (
-            peoplePosts.map((result) => (
-              <Link key={result.id} href={result.href} className="rn-search-row" onClick={onClose}>
+            peoplePosts.map((result, index) => (
+              <Link key={result.id} href={result.href} {...rowProps(index)}>
                 {result.imageUrl ? (
                   <SafeImg src={result.imageUrl} alt="" className="rn-search-avatar" />
                 ) : (
-                  <span className="rn-search-avatar rn-search-thumb-empty" />
+                  <span className="rn-search-avatar rn-search-thumb-empty rn-search-initial" aria-hidden="true">
+                    {(result.title || "?").trim().charAt(0).toUpperCase()}
+                  </span>
                 )}
                 <span>
                   <b>{result.title}</b>
@@ -410,6 +539,11 @@ function SearchModal({ onClose }: { onClose: () => void }) {
               </Link>
             ))
           )}
+        </div>
+        <div className="rn-search-foot" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+          <span><kbd>Enter</kbd> open</span>
+          <span><kbd>Esc</kbd> close</span>
         </div>
       </div>
     </div>

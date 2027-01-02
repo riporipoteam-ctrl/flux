@@ -116,14 +116,17 @@ export default function EditProfilePage() {
 
     try {
       const nextUsername = formatUsername(username);
-      if (nextUsername !== profile.username) {
+      // Game usernames keep their case ("Ripo6000"); comparing against
+      // the lowercased form re-claimed (and lowercased) the handle on
+      // every save. Only claim a genuinely different handle.
+      if (nextUsername !== profile.username.toLowerCase()) {
         setSaveStage("Checking username…");
         const available = await isUsernameAvailable(nextUsername);
         if (!available) throw new Error("Username is taken");
         await claimUsername(user.uid, nextUsername);
       }
 
-      let avatarUrl = profile.avatarUrl || "/avatars/fox.png";
+      let avatarUrl: string | null = profile.avatarUrl ?? null;
       let bannerUrl = profile.bannerUrl ?? null;
 
       if (avatarFile) {

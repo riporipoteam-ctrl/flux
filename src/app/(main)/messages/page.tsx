@@ -1,82 +1,67 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+/**
+ * Messages — the SAME inbox as in-game.
+ *
+ * Threads, history, sending and read state all go through the accounts
+ * worker's /fluxsocial/messages/* routes onto the game's own chat tables
+ * (see src/services/game-messages.ts). A message sent here appears in the
+ * game (live push), a message sent in-game appears here on the next poll
+ * (3s open thread / 5s list, paused while the tab is hidden), and opening
+ * a thread here moves the same read pointer the game moves.
+ */
+
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
-import { collection, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import {
   ArrowLeft,
-  File,
-  FileImage,
-  Film,
   Loader2,
   Mail,
-  Paperclip,
-  Phone,
+  PenSquare,
   Search,
   Send,
   Users,
-  Video,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import {
-  canCallUser,
-  createGroupConversation,
-  getMyConversations,
-  getOrCreateDm,
-  markRead,
-  sendMessage,
-  subscribeMessages,
-  setTyping,
-  type ChatMessage,
-  type Conversation,
-} from "@/services/chats";
-import { uploadChatMedia } from "@/services/media";
-import { searchUsers } from "@/services/users";
-import type { UserProfile } from "@/types";
-import { UserAvatar } from "@/components/shared/user-avatar";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { EmptyState } from "@/components/shared/empty-state";
-import { GifPicker, type GifResult } from "@/components/posts/gif-picker";
-import { cn } from "@/lib/utils";
-import { assetUrl } from "@/lib/asset-url";
-import { toast } from "sonner";
+  findGamePlayerByUsername,
+  GameMessagesError,
+  getGamePlayers,
+  getGameThread,
+  isThreadUnread,
+  listGameThreads,
+  markGameThreadRead,
+  mergeMessages,
+  myGameAccountId,
+  openGameThread,
+  renderMentions,
+  searchGamePlayers,
+  sendGameMessage,
+  type GameMessage,
+  type GamePlayer,
+  type GameThread,
+} from "@/services/game-messages";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import "@/styles/flux-messages.css";
 
 /* ------------------------------------------------------------------ */
-/* Timestamp helpers                                                   */
+/* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-type TsLike = { toMillis?: () => number; toDate?: () => Date } | number | null | undefined;
-
-function toMs(ts: TsLike): number {
-  if (ts == null) return 0;
-  if (typeof ts === "number") return ts;
-  try {
-    if (typeof ts.toMillis === "function") return ts.toMillis() ?? 0;
-    if (typeof ts.toDate === "function") return ts.toDate()?.getTime() ?? 0;
-  } catch {
-    return 0;
-  }
-  return 0;
+function toMs(iso: string): number {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? 0 : ms;
 }
-
 function sameDay(a: number, b: number): boolean {
   const da = new Date(a);
   const db = new Date(b);
   return da.getFullYear() === db.getFullYear() && da.getMonth() === db.getMonth() && da.getDate() === db.getDate();
 }
-
 function formatClock(ms: number): string {
-  if (!ms) return "";
-  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return ms ? new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
 }
-
-/** Compact timestamp for the conversation list: "2:14 PM", "Yesterday", "Tue", "9/24/26". */
 function formatListTime(ms: number): string {
   if (!ms) return "";
   const now = Date.now();
@@ -84,15 +69,12 @@ function formatListTime(ms: number): string {
   if (sameDay(ms, now - 86400000)) return "Yesterday";
   if (now - ms < 7 * 86400000) return new Date(ms).toLocaleDateString([], { weekday: "short" });
   const d = new Date(ms);
-  const sameYear = d.getFullYear() === new Date(now).getFullYear();
   return d.toLocaleDateString([], {
     month: "numeric",
     day: "numeric",
-    ...(sameYear ? {} : { year: "2-digit" }),
+    ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: "2-digit" }),
   });
 }
-
-/** Day divider label: "Today", "Yesterday", "Monday", "Monday, September 22". */
 function formatDayLabel(ms: number): string {
   if (!ms) return "";
   const now = Date.now();
@@ -102,370 +84,508 @@ function formatDayLabel(ms: number): string {
   return new Date(ms).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 }
 
+function PlayerAvatar({ player, name, small }: { player?: GamePlayer | null; name: string; small?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className={`fm-avatar${small ? " sm" : ""}`} aria-hidden="true">
+      {player?.avatarUrl && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={player.avatarUrl} alt="" onError={() => setBroken(true)} />
+      ) : (
+        (name.trim()[0] || "?").toUpperCase()
+      )}
+    </span>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={<MessagesSkeleton />}>
+    <Suspense fallback={<div className="flux-messages" aria-label="Loading messages" />}>
       <MessagesInner />
     </Suspense>
   );
 }
 
-type ConversationWithUser = Conversation & { otherUser?: UserProfile | null };
-
 function MessagesInner() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const deepLink = searchParams.get("c");
+  const deepThread = Number(searchParams.get("thread")) || null;
+  const deepPlayer = Number(searchParams.get("player")) || null;
+  const deepTo = searchParams.get("to");
   const sharedPostId = searchParams.get("post");
   const sharedStoryId = searchParams.get("story");
-  const [conversations, setConversations] = useState<ConversationWithUser[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(deepLink);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [typingUids, setTypingUids] = useState<string[]>([]);
+
+  const [me, setMe] = useState<number | null>(() => myGameAccountId());
+  const [threads, setThreads] = useState<GameThread[]>([]);
+  const [players, setPlayers] = useState<Map<number, GamePlayer>>(new Map());
+  const [activeId, setActiveId] = useState<number | null>(deepThread);
+  const [messages, setMessages] = useState<GameMessage[]>([]);
+  const [hasOlder, setHasOlder] = useState(false);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [results, setResults] = useState<UserProfile[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [gifOpen, setGifOpen] = useState(false);
-  const [groupOpen, setGroupOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<GamePlayer[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composeSearch, setComposeSearch] = useState("");
+  const [composeResults, setComposeResults] = useState<GamePlayer[]>([]);
+  const [selected, setSelected] = useState<GamePlayer[]>([]);
   const [groupName, setGroupName] = useState("");
-  const [groupSearch, setGroupSearch] = useState("");
-  const [groupResults, setGroupResults] = useState<UserProfile[]>([]);
-  const [selectedMembers, setSelectedMembers] = useState<UserProfile[]>([]);
+  const [opening, setOpening] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const activeIdRef = useRef<number | null>(activeId);
+  activeIdRef.current = activeId;
+  const deepLinkHandled = useRef(false);
 
-  const active = useMemo(() => conversations.find((conversation) => conversation.id === activeId) || null, [conversations, activeId]);
-  const activeName = active?.type === "group" ? active.name || "Group chat" : active?.otherUser?.displayName || "Chat";
+  const nameOf = useCallback(
+    (id: number) => players.get(id)?.displayName || players.get(id)?.username || `Player ${id}`,
+    [players]
+  );
+  const namesMap = useMemo(
+    () => new Map([...players.values()].map((p) => [p.accountId, p.username || p.displayName])),
+    [players]
+  );
 
-  const reloadConversations = async () => {
-    if (!user) return;
-    const list = await getMyConversations(user.uid);
-    setConversations(list);
-  };
+  const threadTitle = useCallback(
+    (thread: GameThread): string => {
+      if (thread.chatThreadName.trim()) return thread.chatThreadName.trim();
+      const others = thread.playerIds.filter((id) => id !== me);
+      if (others.length === 0) return "Chat";
+      if (thread.chatThreadType === 2) return `Party · ${others.map(nameOf).join(", ")}`;
+      return others.map(nameOf).join(", ");
+    },
+    [me, nameOf]
+  );
 
-  useEffect(() => {
-    if (!user) return;
-    getMyConversations(user.uid)
-      .then((list) => {
-        setConversations(list);
-        if (deepLink) setActiveId(deepLink);
-      })
-      .finally(() => setLoading(false));
-  }, [user, deepLink]);
-
-  useEffect(() => {
-    if (!activeId) return;
-    return subscribeMessages(activeId, setMessages);
-  }, [activeId]);
-
-  /* Typing indicator: watch the conversation's typing subcollection. */
-  useEffect(() => {
-    if (!activeId || !user) {
-      setTypingUids([]);
-      return;
-    }
-    const ref = collection(db, "conversations", activeId, "typing");
-    return onSnapshot(ref, (snap) => {
-      const now = Date.now();
-      const uids: string[] = [];
-      for (const item of snap.docs) {
-        if (item.id === user.uid) continue;
-        const at = toMs(item.data()?.at);
-        if (at === 0 || now - at < 15000) uids.push(item.id);
+  const ensurePlayers = useCallback(async (ids: number[]) => {
+    const missing = [...new Set(ids.filter((id) => id > 0))];
+    if (missing.length === 0) return;
+    setPlayers((prev) => {
+      const need = missing.filter((id) => !prev.has(id));
+      if (need.length) {
+        void getGamePlayers(need).then((found) => {
+          if (found.size) setPlayers((p) => new Map([...p, ...found]));
+        });
       }
-      setTypingUids(uids);
+      return prev;
     });
-  }, [activeId, user]);
+  }, []);
 
-  /* Mark incoming messages as read while the chat is open (drives "Seen"). */
-  useEffect(() => {
-    if (!user || !activeId || messages.length === 0) return;
-    for (const message of messages) {
-      if (message.senderId !== user.uid && !(message.readBy || []).includes(user.uid)) {
-        void markRead(activeId, message.id, user.uid);
+  const refreshThreads = useCallback(async () => {
+    const { me: myId, threads: list } = await listGameThreads(50);
+    setMe(myId);
+    setThreads(list);
+    void ensurePlayers(list.flatMap((t) => t.playerIds));
+    return list;
+  }, [ensurePlayers]);
+
+  const refreshActive = useCallback(
+    async (threadId: number) => {
+      const { thread, messages: page } = await getGameThread(threadId, { limit: 50 });
+      if (activeIdRef.current !== threadId) return;
+      setThreads((prev) => {
+        const rest = prev.filter((t) => t.chatThreadId !== threadId);
+        return [thread, ...rest].sort(
+          (a, b) => (b.latestMessage?.chatMessageId ?? 0) - (a.latestMessage?.chatMessageId ?? 0)
+        );
+      });
+      setMessages((prev) => mergeMessages(prev.filter((m) => m.chatThreadId === threadId), page));
+      setHasOlder((prev) => prev || page.length >= 50);
+      void ensurePlayers([...thread.playerIds, ...page.map((m) => m.senderPlayerId)]);
+      // Opening/reading here moves the shared read pointer — the game
+      // sees this thread as read too.
+      const latest = page[page.length - 1];
+      if (latest && latest.chatMessageId > thread.lastReadMessageId) {
+        void markGameThreadRead(threadId, latest.chatMessageId).catch(() => undefined);
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.chatThreadId === threadId
+              ? { ...t, lastReadMessageId: latest.chatMessageId, unreadCount: 0 }
+              : t
+          )
+        );
       }
-    }
-  }, [user, activeId, messages]);
+    },
+    [ensurePlayers]
+  );
+
+  /* Initial load + deep links (?thread=, ?player=, ?to=). */
+  useEffect(() => {
+    if (authLoading || !user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await refreshThreads();
+        if (cancelled) return;
+        setError(null);
+        if (!deepLinkHandled.current && (deepPlayer || deepTo)) {
+          deepLinkHandled.current = true;
+          const target = deepPlayer
+            ? (await getGamePlayers([deepPlayer])).get(deepPlayer) ?? null
+            : deepTo
+              ? await findGamePlayerByUsername(deepTo)
+              : null;
+          if (cancelled) return;
+          if (target && target.accountId !== myGameAccountId()) {
+            const { thread } = await openGameThread([target.accountId]);
+            if (cancelled) return;
+            setPlayers((p) => new Map(p).set(target.accountId, target));
+            setActiveId(thread.chatThreadId);
+            router.replace(`/messages?thread=${thread.chatThreadId}`);
+            await refreshThreads();
+          } else if (deepTo) {
+            toast.error(`No Flux Rec player called @${deepTo}`);
+          }
+        }
+        if (sharedPostId || sharedStoryId) {
+          const origin = window.location.origin;
+          setText((prev) =>
+            prev ||
+            (sharedPostId
+              ? `Check this post: ${origin}/post?id=${encodeURIComponent(sharedPostId)}`
+              : "Check this story on Flux!")
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load your messages.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, authLoading]);
+
+  /* Load the open thread, then poll it (in-game messages appear here). */
+  useEffect(() => {
+    if (!activeId || !user) return;
+    setMessages([]);
+    setHasOlder(false);
+    refreshActive(activeId).catch((err) => {
+      if (err instanceof GameMessagesError && err.status === 404) {
+        setError(err.message);
+      } else {
+        toast.error(err instanceof Error ? err.message : "Could not open that conversation");
+      }
+    });
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && activeIdRef.current) {
+        void refreshActive(activeIdRef.current).catch(() => undefined);
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [activeId, user, refreshActive]);
+
+  /* Poll the list so new in-game threads/unread land without a refresh. */
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshThreads().catch(() => undefined);
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [user, refreshThreads]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, typingUids]);
+  }, [messages.length, activeId]);
 
+  /* Player search (all game accounts, game-only included). */
   useEffect(() => {
-    if (!search.trim() || !user) {
+    const query = search.trim();
+    if (!query) {
       setResults([]);
       return;
     }
+    setSearching(true);
     const timer = window.setTimeout(() => {
-      searchUsers(search).then((profiles) => setResults(profiles.filter((profile) => profile.uid !== user.uid).slice(0, 8)));
-    }, 220);
+      searchGamePlayers(query)
+        .then((found) => setResults(found.filter((p) => p.accountId !== me).slice(0, 8)))
+        .catch(() => setResults([]))
+        .finally(() => setSearching(false));
+    }, 250);
     return () => window.clearTimeout(timer);
-  }, [search, user]);
+  }, [search, me]);
 
   useEffect(() => {
-    if (!groupSearch.trim() || !user) {
-      setGroupResults([]);
+    const query = composeSearch.trim();
+    if (!query) {
+      setComposeResults([]);
       return;
     }
     const timer = window.setTimeout(() => {
-      searchUsers(groupSearch).then((profiles) => setGroupResults(profiles.filter((profile) => profile.uid !== user.uid).slice(0, 10)));
-    }, 220);
+      searchGamePlayers(query)
+        .then((found) => setComposeResults(found.filter((p) => p.accountId !== me).slice(0, 10)))
+        .catch(() => setComposeResults([]));
+    }, 250);
     return () => window.clearTimeout(timer);
-  }, [groupSearch, user]);
+  }, [composeSearch, me]);
 
-  const startDm = async (target: UserProfile) => {
-    if (!user) return;
+  const openWith = async (targets: GamePlayer[], name?: string) => {
+    if (opening || targets.length === 0) return;
+    setOpening(true);
     try {
-      const id = await getOrCreateDm(user.uid, target.uid);
-      setActiveId(id);
+      const { thread } = await openGameThread(
+        targets.map((p) => p.accountId),
+        { name }
+      );
+      setPlayers((prev) => {
+        const next = new Map(prev);
+        for (const p of targets) next.set(p.accountId, p);
+        return next;
+      });
       setSearch("");
       setResults([]);
-      await reloadConversations();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not start chat");
+      setComposeOpen(false);
+      setSelected([]);
+      setComposeSearch("");
+      setGroupName("");
+      setActiveId(thread.chatThreadId);
+      router.replace(`/messages?thread=${thread.chatThreadId}`);
+      await refreshThreads();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start that chat");
+    } finally {
+      setOpening(false);
     }
   };
 
   const onSend = async () => {
-    if (!user || !activeId || sending) return;
-    const trimmed = text.trim();
-    if (!trimmed && !sharedPostId && !sharedStoryId) return;
+    const clean = text.trim();
+    if (!clean || !activeId || sending) return;
     setSending(true);
+    const pendingId = -Date.now();
+    const optimistic: GameMessage = {
+      chatMessageId: pendingId,
+      chatThreadId: activeId,
+      senderPlayerId: me ?? 0,
+      timeSent: new Date().toISOString(),
+      contents: "",
+      moderationState: 0,
+      text: clean,
+      type: 0,
+      system: false,
+    };
+    setMessages((prev) => [...prev, optimistic]);
+    setText("");
     try {
-      await sendMessage(activeId, user.uid, {
-        text: trimmed,
-        sharedPostId,
-        sharedStoryId,
-      });
-      setText("");
-      await setTyping(activeId, user.uid, false);
-      if (sharedPostId || sharedStoryId) router.replace(`/messages?c=${activeId}`);
-      await reloadConversations();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Message failed");
+      const sent = await sendGameMessage(activeId, clean);
+      setMessages((prev) =>
+        mergeMessages(
+          prev.filter((m) => m.chatMessageId !== pendingId),
+          [sent]
+        )
+      );
+      void refreshThreads().catch(() => undefined);
+    } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.chatMessageId !== pendingId));
+      setText(clean);
+      toast.error(err instanceof Error ? err.message : "Message failed to send");
     } finally {
       setSending(false);
     }
   };
 
-  const onFile = async (file: File | null) => {
-    if (!file || !user || !activeId || uploading) return;
-    setUploading(true);
+  const loadOlder = async () => {
+    if (!activeId || messages.length === 0) return;
+    const oldest = messages.find((m) => m.chatMessageId > 0);
+    if (!oldest) return;
     try {
-      const mediaUrl = await uploadChatMedia(user.uid, activeId, file);
-      const mediaType = file.type.startsWith("image/")
-        ? file.type === "image/gif" ? "gif" : "image"
-        : file.type.startsWith("video/") ? "video" : "file";
-      await sendMessage(activeId, user.uid, {
-        text,
-        mediaUrl,
-        mediaType,
-        fileName: file.name,
-        fileSize: file.size,
+      const { messages: page } = await getGameThread(activeId, {
+        limit: 50,
+        before: oldest.chatMessageId,
       });
-      setText("");
-      await reloadConversations();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
+      setMessages((prev) => mergeMessages(prev, page));
+      setHasOlder(page.length >= 50);
+      void ensurePlayers(page.map((m) => m.senderPlayerId));
+    } catch {
+      toast.error("Could not load older messages");
     }
   };
 
-  const onGif = async (gif: GifResult) => {
-    if (!user || !activeId) return;
-    try {
-      await sendMessage(activeId, user.uid, {
-        mediaUrl: gif.url,
-        mediaType: "gif",
-        fileName: "GIF",
-      });
-      await reloadConversations();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "GIF failed to send");
-    }
-  };
+  const active = threads.find((t) => t.chatThreadId === activeId) ?? null;
+  const activeOthers = active ? active.playerIds.filter((id) => id !== me) : [];
+  const activeTitle = active ? threadTitle(active) : "Chat";
+  const activeSub = active
+    ? activeOthers.length === 1
+      ? `@${players.get(activeOthers[0])?.username || "player"} · same chat as in-game`
+      : `${active.playerIds.length} people · same chat as in-game`
+    : "";
 
-  const createGroup = async () => {
-    if (!user) return;
-    try {
-      const id = await createGroupConversation({
-        ownerId: user.uid,
-        memberIds: selectedMembers.map((profile) => profile.uid),
-        name: groupName,
-      });
-      setGroupOpen(false);
-      setGroupName("");
-      setGroupSearch("");
-      setSelectedMembers([]);
-      setActiveId(id);
-      await reloadConversations();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create group chat");
-    }
-  };
-
-  const startCall = async (mode: "voice" | "video") => {
-    if (!user || !active || active.type !== "dm" || !active.otherUser) return;
-    if (!(await canCallUser(user.uid, active.otherUser.uid))) {
-      toast.error("Calls are only available between mutual friends. Business accounts cannot call.");
-      return;
-    }
-    router.push(`/messages/call?c=${active.id}&mode=${mode}`);
-  };
-
-  /* Group consecutive messages from the same sender (within 5 minutes) so
-     bubbles stack like a real chat app instead of one bubble per row. */
   const groups = useMemo(() => {
-    const out: { senderId: string; items: ChatMessage[] }[] = [];
+    const out: { senderId: number; items: GameMessage[] }[] = [];
     for (const message of messages) {
       const last = out[out.length - 1];
-      const ms = toMs(message.createdAt);
-      const lastMs = last ? toMs(last.items[last.items.length - 1].createdAt) : 0;
-      if (last && last.senderId === message.senderId && ms - lastMs < 5 * 60 * 1000 && sameDay(ms, lastMs)) {
+      const ms = toMs(message.timeSent);
+      const lastMs = last ? toMs(last.items[last.items.length - 1].timeSent) : 0;
+      if (
+        last &&
+        !message.system &&
+        last.senderId === message.senderPlayerId &&
+        ms - lastMs < 5 * 60 * 1000 &&
+        sameDay(ms, lastMs)
+      ) {
         last.items.push(message);
       } else {
-        out.push({ senderId: message.senderId, items: [message] });
+        out.push({ senderId: message.senderPlayerId, items: [message] });
       }
     }
     return out;
   }, [messages]);
 
-  const renderItems = useMemo(() => {
-    const items: Array<{ kind: "day"; ms: number } | { kind: "group"; group: { senderId: string; items: ChatMessage[] } }> = [];
-    let lastDay = "";
-    for (const group of groups) {
-      const ms = toMs(group.items[0]?.createdAt);
-      const day = ms ? new Date(ms).toDateString() : "";
-      if (day && day !== lastDay) {
-        items.push({ kind: "day", ms });
-        lastDay = day;
-      }
-      items.push({ kind: "group", group });
-    }
-    return items;
-  }, [groups]);
-
-  /* Read receipt: for DMs, "Seen" shows when the other participant read our
-     latest message. For groups, any other reader counts. */
-  const lastOwnMessage = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].senderId === user?.uid) return messages[i];
-    }
-    return null;
-  }, [messages, user]);
-  const seenByOther = useMemo(() => {
-    if (!lastOwnMessage || !user) return false;
-    const readers = (lastOwnMessage.readBy || []).filter((id) => id !== user.uid);
-    return readers.length > 0;
-  }, [lastOwnMessage, user]);
-  const isLastOwnGroup = (group: { senderId: string; items: ChatMessage[] }) =>
-    user != null && group.senderId === user.uid && lastOwnMessage != null && group.items[group.items.length - 1]?.id === lastOwnMessage.id;
-
-  const typingNames = useMemo(() => {
-    if (!typingUids.length) return "";
-    const names = typingUids
-      .map((id) => messages.find((m) => m.senderId === id)?.sender?.displayName || "Someone")
-      .filter((name, index, list) => list.indexOf(name) === index);
-    if (names.length === 1) return `${names[0]} is typing`;
-    if (names.length === 2) return `${names[0]} and ${names[1]} are typing`;
-    return "Several people are typing";
-  }, [typingUids, messages]);
+  if (!authLoading && !user) {
+    return (
+      <main className="flux-messages">
+        <div className="fm-placeholder" style={{ flex: 1 }}>
+          <div>
+            <span className="fm-big-icon"><Mail size={30} /></span>
+            <h2>Your game messages</h2>
+            <p>Sign in with your Flux Rec account to read and send the same messages as in-game.</p>
+            <button type="button" className="fm-btn-blue" onClick={() => router.push("/login?next=/messages")}>
+              Sign in
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <main className="flux-messages flex h-[calc(100dvh_-_53px_-_58px_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] min-h-0 bg-background lg:h-[100dvh]">
-      {/* ---------------- Conversation list ---------------- */}
-      <section className={cn("flux-conversation-list flex flex-col w-full shrink-0 border-r border-border bg-background sm:w-[300px] lg:w-[320px]", activeId && "hidden sm:flex sm:flex-col")}>
-        <header className="flex h-[60px] shrink-0 items-center gap-2 px-5">
-          <h1 className="flex-1 text-[22px] font-extrabold tracking-tight">Messages</h1>
-          <button
-            type="button"
-            onClick={() => setGroupOpen(true)}
-            className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-muted"
-            aria-label="Create group chat"
-          >
-            <Users className="h-5 w-5" />
+    <main className={`flux-messages${activeId ? " has-active" : ""}`}>
+      {/* ---------------- Thread list ---------------- */}
+      <section className="fm-list" aria-label="Conversations">
+        <header className="fm-list-head">
+          <h1>Messages</h1>
+          <button type="button" className="fm-icon-btn" aria-label="New message" onClick={() => setComposeOpen(true)}>
+            <PenSquare size={21} />
           </button>
         </header>
-
-        <div className="shrink-0 px-4 pb-3">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search people"
-              className="h-10 rounded-full border-0 bg-muted pl-10 text-[15px] shadow-none focus-visible:ring-1"
-            />
-          </div>
-          {results.length ? (
-            <ul className="mt-2 overflow-hidden rounded-2xl border border-border bg-popover shadow-xl">
-              {results.map((profile) => (
-                <li key={profile.uid}>
-                  <button type="button" onClick={() => void startDm(profile)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted">
-                    <UserAvatar user={profile} size="sm" />
-                    <span className="min-w-0">
-                      <strong className="block truncate text-[15px]">{profile.displayName}</strong>
-                      <span className="block truncate text-[13px] text-muted-foreground">@{profile.username}{profile.accountType === "business" ? " · Business" : ""}</span>
+        <p className="fm-sync-note">
+          <strong>Synced with Flux Rec</strong> — same inbox as in-game, both ways.
+        </p>
+        <div className="fm-search">
+          <Search size={17} />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search players"
+            aria-label="Search players"
+          />
+        </div>
+        {search.trim() ? (
+          <ul className="fm-results">
+            {searching ? (
+              <li style={{ padding: "12px 14px", color: "#b8b8b8", fontSize: 14 }}>Searching players…</li>
+            ) : results.length === 0 ? (
+              <li style={{ padding: "12px 14px", color: "#b8b8b8", fontSize: 14 }}>
+                No Flux Rec player matches “{search.trim()}”.
+              </li>
+            ) : (
+              results.map((player) => (
+                <li key={player.accountId}>
+                  <button type="button" onClick={() => void openWith([player])} disabled={opening}>
+                    <PlayerAvatar player={player} name={player.displayName} small />
+                    <span className="fm-thread-main">
+                      <span className="fm-thread-name">{player.displayName}</span>
+                      <span className="fm-thread-preview"><span>@{player.username}</span></span>
                     </span>
                   </button>
                 </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+              ))
+            )}
+          </ul>
+        ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+        <div className="fm-scroll">
           {loading ? (
-            <ConversationSkeleton />
-          ) : conversations.length === 0 ? (
-            <div className="px-6 pt-10">
-              <EmptyState icon={Mail} title="No conversations yet" description="Message a mutual friend, or contact a business account." />
+            Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="fm-skel">
+                <div style={{ width: 48, height: 48, borderRadius: 999 }} />
+                <div style={{ flex: 1, height: 44 }} />
+              </div>
+            ))
+          ) : error ? (
+            <div className="fm-error" role="alert">
+              <strong>Messages unavailable.</strong>
+              <br />
+              {error}
+              <br />
+              <button
+                type="button"
+                className="fm-btn-blue"
+                onClick={() => {
+                  setLoading(true);
+                  refreshThreads()
+                    .then(() => setError(null))
+                    .catch((err) => setError(err instanceof Error ? err.message : "Still unavailable."))
+                    .finally(() => setLoading(false));
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          ) : threads.length === 0 ? (
+            <div className="fm-empty">
+              <span className="fm-big-icon"><Mail size={28} /></span>
+              <h2>No conversations yet</h2>
+              <p>Search for a player above, or start a new message — it lands in their game inbox too.</p>
+              <button type="button" className="fm-btn-blue" onClick={() => setComposeOpen(true)}>
+                <PenSquare size={16} /> New message
+              </button>
             </div>
           ) : (
-            conversations.map((conversation) => {
-              const isActive = activeId === conversation.id;
-              const stamp = toMs(conversation.lastMessageAt) || toMs(conversation.updatedAt);
-              const name = conversation.type === "group" ? conversation.name || "Group chat" : conversation.otherUser?.displayName || "Chat";
-              const sub = conversation.type === "group"
-                ? `${conversation.participantIds.length} people`
-                : conversation.otherUser ? `@${conversation.otherUser.username}` : "";
+            threads.map((thread) => {
+              const title = threadTitle(thread);
+              const others = thread.playerIds.filter((id) => id !== me);
+              const lead = others.length === 1 ? players.get(others[0]) : null;
+              const latest = thread.latestMessage;
+              const unread = isThreadUnread(thread, me);
+              const preview = latest
+                ? latest.system
+                  ? renderMentions(latest.text, namesMap)
+                  : `${latest.senderPlayerId === me ? "You: " : others.length > 1 ? `${nameOf(latest.senderPlayerId)}: ` : ""}${renderMentions(latest.text || "Sent something in-game", namesMap)}`
+                : "Say hello";
               return (
                 <button
-                  key={conversation.id}
+                  key={thread.chatThreadId}
                   type="button"
-                  onClick={() => setActiveId(conversation.id)}
-                  className={cn(
-                    "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors",
-                    isActive ? "bg-muted" : "hover:bg-muted/50"
-                  )}
+                  onClick={() => {
+                    setActiveId(thread.chatThreadId);
+                    router.replace(`/messages?thread=${thread.chatThreadId}`);
+                  }}
+                  className={`fm-thread${activeId === thread.chatThreadId ? " is-active" : ""}${unread ? " is-unread" : ""}`}
                 >
-                  {conversation.type === "group" ? (
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                      <Users className="h-5 w-5" />
-                    </span>
+                  {others.length > 1 ? (
+                    <span className="fm-avatar" aria-hidden="true"><Users size={21} /></span>
                   ) : (
-                    <UserAvatar user={conversation.otherUser} size="md" className="shrink-0" />
+                    <PlayerAvatar player={lead} name={title} />
                   )}
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-2">
-                      <strong className="min-w-0 flex-1 truncate text-[15px]">{name}</strong>
-                      {stamp ? <span className="shrink-0 text-xs text-muted-foreground">{formatListTime(stamp)}</span> : null}
+                  <span className="fm-thread-main">
+                    <span className="fm-thread-top">
+                      <span className="fm-thread-name">{title}</span>
+                      {thread.chatThreadType === 2 ? <span className="fm-kind">Party</span> : null}
+                      {thread.chatThreadType === 1 ? <span className="fm-kind">Club</span> : null}
+                      {latest ? <span className="fm-thread-time">{formatListTime(toMs(latest.timeSent))}</span> : null}
                     </span>
-                    <span className="mt-0.5 flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-                        {conversation.lastMessage || "Say hello"}
-                      </span>
-                      {sub && conversation.type === "group" ? <span className="shrink-0 text-xs text-muted-foreground">{sub}</span> : null}
+                    <span className="fm-thread-preview">
+                      <span>{preview}</span>
+                      {unread ? (
+                        <span className="fm-unread-badge" aria-label={`${thread.unreadCount || 1} unread`}>
+                          {thread.unreadCount > 99 ? "99+" : thread.unreadCount || ""}
+                        </span>
+                      ) : null}
                     </span>
                   </span>
                 </button>
@@ -475,384 +595,240 @@ function MessagesInner() {
         </div>
       </section>
 
-      {/* ---------------- Active chat ---------------- */}
-      <section className={cn("flux-conversation flex min-w-0 flex-1 flex-col bg-background", !activeId && "hidden sm:flex")}>
+      {/* ---------------- Conversation ---------------- */}
+      <section className="fm-conv" aria-label="Conversation">
         {!activeId ? (
-          <div className="grid flex-1 place-items-center p-8">
-            <div className="max-w-xs text-center">
-              <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-muted">
-                <Mail className="h-7 w-7 text-muted-foreground" />
-              </span>
-              <h2 className="mt-5 text-xl font-extrabold tracking-tight">Your messages</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Pick a conversation to catch up, or start a new one with a friend.
+          <div className="fm-placeholder">
+            <div>
+              <span className="fm-big-icon"><Mail size={30} /></span>
+              <h2>Your messages</h2>
+              <p>
+                Pick a conversation, or message any Flux Rec player — website and game share
+                one inbox, so they&apos;ll see it in-game and you&apos;ll see their replies here.
               </p>
-              <Button onClick={() => setGroupOpen(true)} className="mt-5 rounded-full px-6">
-                Start a group chat
-              </Button>
+              <button type="button" className="fm-btn-blue" onClick={() => setComposeOpen(true)}>
+                <PenSquare size={16} /> New message
+              </button>
             </div>
           </div>
         ) : (
           <>
-            <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
-              <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-muted sm:hidden" onClick={() => setActiveId(null)} aria-label="Back to conversations">
-                <ArrowLeft className="h-5 w-5" />
+            <header className="fm-conv-head">
+              <button
+                type="button"
+                className="fm-icon-btn fm-back"
+                aria-label="Back to conversations"
+                onClick={() => {
+                  setActiveId(null);
+                  router.replace("/messages");
+                }}
+              >
+                <ArrowLeft size={20} />
               </button>
-              {active?.type === "group" ? (
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                  <Users className="h-5 w-5" />
-                </span>
+              {activeOthers.length > 1 ? (
+                <span className="fm-avatar sm" aria-hidden="true"><Users size={18} /></span>
               ) : (
-                <UserAvatar user={active?.otherUser} size="md" className="shrink-0" />
+                <PlayerAvatar player={activeOthers[0] ? players.get(activeOthers[0]) : null} name={activeTitle} small />
               )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] font-bold leading-5">{activeName}</p>
-                <p className="truncate text-[13px] text-muted-foreground">
-                  {typingNames || (active?.type === "group" ? `${active.participantIds.length} people` : `@${active?.otherUser?.username || "user"}`)}
-                </p>
+              <div className="fm-conv-title">
+                <strong>{activeTitle}</strong>
+                <span>{activeSub}</span>
               </div>
-              {active?.type === "dm" ? (
-                <div className="flex shrink-0 items-center">
-                  <button type="button" onClick={() => void startCall("voice")} className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-muted" aria-label="Voice call">
-                    <Phone className="h-5 w-5" />
-                  </button>
-                  <button type="button" onClick={() => void startCall("video")} className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-muted" aria-label="Video call">
-                    <Video className="h-5 w-5" />
-                  </button>
-                </div>
-              ) : null}
             </header>
 
-            {(sharedPostId || sharedStoryId) ? (
-              <div className="flex shrink-0 items-center gap-3 border-b border-border bg-muted/50 px-4 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 truncate">Ready to share {sharedPostId ? "a post" : "a story"} in this chat</span>
-                <button type="button" onClick={() => router.replace(`/messages?c=${activeId}`)} className="grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-muted" aria-label="Cancel share">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ) : null}
-
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6">
+            <div className="fm-messages">
+              <div className="fm-messages-inner">
+                {hasOlder ? (
+                  <div style={{ textAlign: "center", marginBottom: 8 }}>
+                    <button type="button" className="fm-btn-blue" style={{ marginTop: 0 }} onClick={() => void loadOlder()}>
+                      Load older messages
+                    </button>
+                  </div>
+                ) : null}
                 {messages.length === 0 ? (
-                  <div className="flex flex-col items-center pt-16 text-center">
-                    {active?.type === "group" ? (
-                      <span className="grid h-16 w-16 place-items-center rounded-full bg-muted text-muted-foreground"><Users className="h-7 w-7" /></span>
-                    ) : (
-                      <UserAvatar user={active?.otherUser} size="xl" />
-                    )}
-                    <h3 className="mt-4 text-lg font-extrabold tracking-tight">{activeName}</h3>
-                    <p className="mt-1 max-w-[260px] text-sm text-muted-foreground">
-                      {active?.type === "group" ? "This is the start of your group chat." : "This is the very beginning of your conversation."}
-                    </p>
+                  <div className="fm-empty">
+                    <PlayerAvatar player={activeOthers[0] ? players.get(activeOthers[0]) : null} name={activeTitle} />
+                    <h2>{activeTitle}</h2>
+                    <p>This is the start of your conversation. Messages you send here show up in-game too.</p>
                   </div>
                 ) : (
-                  renderItems.map((item, index) => {
-                    if (item.kind === "day") {
+                  groups.map((group, index) => {
+                    const first = group.items[0];
+                    const ms = toMs(first.timeSent);
+                    const prevMs = index > 0 ? toMs(groups[index - 1].items[0].timeSent) : 0;
+                    const showDay = ms && (!prevMs || !sameDay(ms, prevMs));
+                    if (first.system) {
                       return (
-                        <div key={`day-${item.ms}`} className="my-4 flex items-center gap-3">
-                          <span className="h-px flex-1 bg-border" />
-                          <span className="text-xs font-medium text-muted-foreground">{formatDayLabel(item.ms)}</span>
-                          <span className="h-px flex-1 bg-border" />
+                        <div key={`sys-${first.chatMessageId}`}>
+                          {showDay ? <div className="fm-day">{formatDayLabel(ms)}</div> : null}
+                          {group.items.map((m) => (
+                            <p key={m.chatMessageId} className="fm-system">
+                              {renderMentions(m.text, namesMap)}
+                            </p>
+                          ))}
                         </div>
                       );
                     }
-                    const { group } = item;
-                    const mine = group.senderId === user?.uid;
-                    const showSeen = isLastOwnGroup(group);
+                    const mine = group.senderId === me;
+                    const last = group.items[group.items.length - 1];
                     return (
-                      <MessageGroup
-                        key={`g-${group.items[0]?.id ?? index}`}
-                        group={group}
-                        mine={mine}
-                        isGroupChat={active?.type === "group"}
-                        showSeen={showSeen}
-                        seen={seenByOther}
-                      />
+                      <div key={`g-${first.chatMessageId}`}>
+                        {showDay ? <div className="fm-day">{formatDayLabel(ms)}</div> : null}
+                        <div className={`fm-row${mine ? " mine" : ""}`}>
+                          {!mine ? (
+                            <PlayerAvatar player={players.get(group.senderId)} name={nameOf(group.senderId)} small />
+                          ) : null}
+                          <div className="fm-bubbles">
+                            {!mine && activeOthers.length > 1 ? (
+                              <p className="fm-sender">{nameOf(group.senderId)}</p>
+                            ) : null}
+                            {group.items.map((m) => (
+                              <div
+                                key={m.chatMessageId}
+                                className={`fm-bubble${m.chatMessageId < 0 ? " is-pending" : ""}`}
+                              >
+                                {renderMentions(m.text || "Sent something in-game", namesMap)}
+                              </div>
+                            ))}
+                            <p className="fm-meta" style={mine ? { textAlign: "right" } : undefined}>
+                              {formatClock(toMs(last.timeSent))}
+                              {mine && last.chatMessageId > 0 && active && active.otherReadMessageId >= last.chatMessageId
+                                ? " · Read"
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                     );
                   })
                 )}
-                {typingUids.length > 0 ? (
-                  <div className="mt-2 flex justify-start">
-                    <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-muted px-4 py-3.5" aria-label={typingNames}>
-                      {[0, 1, 2].map((i) => (
-                        <span
-                          key={i}
-                          className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground"
-                          style={{ animationDelay: `${i * 0.18}s` }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
                 <div ref={bottomRef} />
               </div>
             </div>
 
-            <footer className="shrink-0 border-t border-border bg-background px-3 pb-3 pt-2.5 sm:px-4 story-safe-bottom">
-              <div className="mx-auto flex max-w-3xl items-end gap-1">
+            <footer className="fm-composer">
+              <div className="fm-composer-inner">
+                <textarea
+                  value={text}
+                  rows={1}
+                  maxLength={2000}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void onSend();
+                    }
+                  }}
+                  placeholder="Write a message — they'll see it in-game"
+                  aria-label="Write a message"
+                />
                 <button
                   type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-primary transition-colors hover:bg-muted"
-                  aria-label="Attach a file"
-                  disabled={uploading}
-                >
-                  {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGifOpen(true)}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[11px] font-black tracking-wide text-primary transition-colors hover:bg-muted"
-                  aria-label="Choose a GIF"
-                >
-                  GIF
-                </button>
-                <div className="min-w-0 flex-1">
-                  <Input
-                    value={text}
-                    onChange={(event) => {
-                      setText(event.target.value);
-                      if (user && activeId) void setTyping(activeId, user.uid, event.target.value.length > 0);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        void onSend();
-                      }
-                    }}
-                    placeholder="Write a message"
-                    className="min-h-10 rounded-full border-0 bg-muted px-4 text-[15px] shadow-none focus-visible:ring-1"
-                  />
-                </div>
-                <Button
-                  size="icon"
+                  className="fm-send"
                   onClick={() => void onSend()}
-                  disabled={sending || (!text.trim() && !sharedPostId && !sharedStoryId)}
-                  className="h-10 w-10 shrink-0 rounded-full"
+                  disabled={sending || !text.trim()}
                   aria-label="Send message"
                 >
-                  {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                </Button>
-                <input ref={fileRef} type="file" className="hidden" accept="image/*,video/*,.pdf,.zip,.txt,.doc,.docx,.ppt,.pptx,.xls,.xlsx" onChange={(event) => void onFile(event.target.files?.[0] || null)} />
+                  {sending ? <Loader2 size={19} className="animate-spin" /> : <Send size={19} />}
+                </button>
               </div>
             </footer>
           </>
         )}
       </section>
 
-      <GifPicker open={gifOpen} onClose={() => setGifOpen(false)} onSelect={(gif) => void onGif(gif)} />
-
-      {/* ---------------- New group dialog ---------------- */}
-      <Dialog open={groupOpen} onOpenChange={setGroupOpen}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden p-0 sm:rounded-3xl">
-          <DialogHeader className="border-b border-border px-5 py-4">
-            <DialogTitle className="text-lg font-extrabold tracking-tight">New group chat</DialogTitle>
+      {/* ---------------- New message / group ---------------- */}
+      <Dialog open={composeOpen} onOpenChange={setComposeOpen}>
+        <DialogContent className="fm-dialog max-w-md">
+          <DialogHeader>
+            <DialogTitle>New message</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 p-5">
-            <Input
-              value={groupName}
-              onChange={(event) => setGroupName(event.target.value)}
-              placeholder="Group name (optional)"
-              className="h-11 rounded-2xl border-0 bg-muted shadow-none"
-            />
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={groupSearch}
-                onChange={(event) => setGroupSearch(event.target.value)}
-                placeholder="Search friends to add"
-                className="h-11 rounded-2xl border-0 bg-muted pl-10 shadow-none"
+          <div style={{ display: "grid", gap: 12 }}>
+            <p style={{ fontSize: 13.5, color: "#b8b8b8", margin: 0 }}>
+              Pick one player for a DM, or several for a group chat. Same inbox as in-game —
+              game-only accounts included.
+            </p>
+            {selected.length > 1 ? (
+              <input
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder="Group name (optional)"
+                aria-label="Group name"
               />
-            </div>
-            {selectedMembers.length ? (
-              <div className="flex flex-wrap gap-2">
-                {selectedMembers.map((profile) => (
+            ) : null}
+            <input
+              value={composeSearch}
+              onChange={(e) => setComposeSearch(e.target.value)}
+              placeholder="Search players by username"
+              aria-label="Search players by username"
+            />
+            {selected.length ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {selected.map((player) => (
                   <button
-                    key={profile.uid}
+                    key={player.accountId}
                     type="button"
-                    onClick={() => setSelectedMembers((list) => list.filter((item) => item.uid !== profile.uid))}
-                    className="flex items-center gap-1.5 rounded-full bg-muted py-1 pl-1 pr-2.5 text-[13px] font-semibold transition-colors hover:bg-muted/70"
+                    onClick={() => setSelected((list) => list.filter((p) => p.accountId !== player.accountId))}
+                    style={{
+                      display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999,
+                      border: "1px solid #1d9bf0", background: "rgba(29,155,240,.16)", color: "#fff",
+                      padding: "5px 11px", fontSize: 13, fontWeight: 700,
+                    }}
                   >
-                    <UserAvatar user={profile} size="xs" />
-                    <span className="max-w-[120px] truncate">{profile.displayName}</span>
-                    <X className="h-3.5 w-3.5 text-muted-foreground" />
+                    @{player.username} <X size={13} />
                   </button>
                 ))}
               </div>
             ) : null}
-            <div className="max-h-56 overflow-y-auto rounded-2xl border border-border">
-              {groupResults.length === 0 ? (
-                <p className="px-4 py-6 text-center text-sm text-muted-foreground">Search for friends to add them to the group.</p>
+            <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid #3d3d3d", borderRadius: 14 }}>
+              {composeResults.length === 0 ? (
+                <p style={{ padding: "18px 14px", textAlign: "center", fontSize: 14, color: "#b8b8b8", margin: 0 }}>
+                  {composeSearch.trim() ? "No player matches that username." : "Start typing a username."}
+                </p>
               ) : (
-                groupResults.map((profile) => {
-                  const selected = selectedMembers.some((item) => item.uid === profile.uid);
+                composeResults.map((player) => {
+                  const isSelected = selected.some((p) => p.accountId === player.accountId);
                   return (
                     <button
-                      key={profile.uid}
+                      key={player.accountId}
                       type="button"
-                      onClick={() => setSelectedMembers((list) => selected ? list.filter((item) => item.uid !== profile.uid) : [...list, profile])}
-                      className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors last:border-0 hover:bg-muted", selected && "bg-muted")}
+                      onClick={() =>
+                        setSelected((list) =>
+                          isSelected
+                            ? list.filter((p) => p.accountId !== player.accountId)
+                            : [...list, player]
+                        )
+                      }
+                      style={{
+                        display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
+                        padding: "10px 14px", border: 0, color: "#fff",
+                        background: isSelected ? "rgba(29,155,240,.16)" : "transparent",
+                      }}
                     >
-                      <UserAvatar user={profile} size="sm" />
-                      <span className="min-w-0 flex-1">
-                        <strong className="block truncate text-sm">{profile.displayName}</strong>
-                        <span className="block truncate text-xs text-muted-foreground">@{profile.username}</span>
+                      <PlayerAvatar player={player} name={player.displayName} small />
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <strong style={{ display: "block", fontSize: 14.5 }}>{player.displayName}</strong>
+                        <span style={{ display: "block", fontSize: 12.5, color: "#b8b8b8" }}>@{player.username}</span>
                       </span>
-                      <span className={cn(
-                        "grid h-6 w-6 place-items-center rounded-full border text-[11px] font-bold transition-colors",
-                        selected ? "border-primary bg-primary text-white" : "border-border text-transparent"
-                      )}>
-                        ✓
-                      </span>
+                      {isSelected ? <span style={{ color: "#1d9bf0", fontWeight: 900 }}>✓</span> : null}
                     </button>
                   );
                 })
               )}
             </div>
-            <Button onClick={() => void createGroup()} disabled={selectedMembers.length < 2} className="h-11 w-full rounded-full text-[15px] font-bold">
-              Create group
-            </Button>
+            <button
+              type="button"
+              className="fm-btn-blue"
+              style={{ justifyContent: "center", marginTop: 0 }}
+              disabled={selected.length === 0 || opening}
+              onClick={() => void openWith(selected, selected.length > 1 ? groupName : undefined)}
+            >
+              {opening ? <Loader2 size={16} className="animate-spin" /> : null}
+              {selected.length > 1 ? "Create group chat" : "Start chat"}
+            </button>
           </div>
         </DialogContent>
       </Dialog>
     </main>
   );
-}
-
-/* ------------------------------------------------------------------ */
-/* Message group: stacked bubbles from one sender                       */
-/* ------------------------------------------------------------------ */
-
-function MessageGroup({
-  group,
-  mine,
-  isGroupChat,
-  showSeen,
-  seen,
-}: {
-  group: { senderId: string; items: ChatMessage[] };
-  mine: boolean;
-  isGroupChat: boolean;
-  showSeen: boolean;
-  seen: boolean;
-}) {
-  const count = group.items.length;
-  const first = group.items[0];
-  const last = group.items[count - 1];
-  const senderName = first?.sender?.displayName || "Someone";
-
-  /** iMessage-style corner shaping: the edge facing the screen edge squares
-      off where bubbles stack. */
-  const bubbleRadius = (index: number) => {
-    if (count === 1) return mine ? "rounded-br-md" : "rounded-bl-md";
-    if (index === 0) return mine ? "rounded-br-md" : "rounded-bl-md";
-    if (index === count - 1) return mine ? "rounded-tr-md" : "rounded-tl-md";
-    return mine ? "rounded-r-md" : "rounded-l-md";
-  };
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className={cn("mt-3 flex gap-2.5 first:mt-0", mine ? "justify-end" : "justify-start")}>
-      {!mine ? (
-        <div className="w-7 shrink-0 self-end">
-          <UserAvatar user={first?.sender} size="xs" className="h-7 w-7" />
-        </div>
-      ) : null}
-      <div className={cn("flex min-w-0 max-w-[78%] flex-col sm:max-w-[70%]", mine ? "items-end" : "items-start")}>
-        {!mine && isGroupChat ? (
-          <p className="mb-1 ml-3 text-xs font-medium text-muted-foreground">{senderName}</p>
-        ) : null}
-        {group.items.map((message, index) => (
-          <div
-            key={message.id}
-            className={cn(
-              "max-w-full overflow-hidden rounded-3xl text-[15px] leading-6",
-              index > 0 && "mt-1",
-              bubbleRadius(index),
-              mine ? "bg-primary text-white" : "bg-muted text-foreground"
-            )}
-          >
-            {message.mediaUrl && (message.mediaType === "image" || message.mediaType === "gif") ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={assetUrl(message.mediaUrl)} alt={message.fileName || "Shared image"} className="max-h-[420px] w-full object-cover" />
-            ) : null}
-            {message.mediaUrl && message.mediaType === "video" ? (
-              <video src={assetUrl(message.mediaUrl)} controls playsInline className="max-h-[420px] w-full bg-black" />
-            ) : null}
-            {message.mediaUrl && message.mediaType === "file" ? (
-              <a href={assetUrl(message.mediaUrl)} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 hover:underline">
-                <File className="h-6 w-6 shrink-0" />
-                <span className="min-w-0">
-                  <strong className="block truncate">{message.fileName || "File"}</strong>
-                  <span className={cn("text-xs", mine ? "text-white/70" : "text-muted-foreground")}>{formatBytes(message.fileSize || 0)}</span>
-                </span>
-              </a>
-            ) : null}
-            {message.sharedPostId ? (
-              <Link href={`/post?id=${encodeURIComponent(message.sharedPostId)}`} className="flex items-center gap-2 px-4 py-3 font-semibold hover:underline">
-                <FileImage className="h-5 w-5 shrink-0" />View shared post
-              </Link>
-            ) : null}
-            {message.sharedStoryId ? (
-              <div className="flex items-center gap-2 px-4 py-3 font-semibold">
-                <Film className="h-5 w-5 shrink-0" />Shared a story
-              </div>
-            ) : null}
-            {message.text ? <p className="whitespace-pre-wrap break-words px-4 py-2">{message.text}</p> : null}
-          </div>
-        ))}
-        <p className={cn("mt-1 text-[11px] text-muted-foreground", mine ? "mr-1" : "ml-1")}>
-          {showSeen ? (seen ? "Seen" : formatClock(toMs(last?.createdAt))) : formatClock(toMs(last?.createdAt))}
-        </p>
-      </div>
-    </motion.div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Skeletons                                                           */
-/* ------------------------------------------------------------------ */
-
-function MessagesSkeleton() {
-  return (
-    <div className="flex h-[70vh]">
-      <div className="w-full border-r border-border p-4 sm:w-[340px]">
-        <div className="skeleton h-8 w-36 rounded-lg" />
-        <div className="skeleton mt-4 h-10 w-full rounded-full" />
-        {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="mt-5 flex gap-3">
-            <div className="skeleton h-12 w-12 rounded-full" />
-            <div className="flex-1 space-y-2">
-              <div className="skeleton h-4 w-2/3 rounded" />
-              <div className="skeleton h-3 w-full rounded" />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="hidden flex-1 sm:block" />
-    </div>
-  );
-}
-
-function ConversationSkeleton() {
-  return (
-    <div>
-      {Array.from({ length: 7 }).map((_, index) => (
-        <div key={index} className="flex gap-3 px-4 py-3">
-          <div className="skeleton h-12 w-12 rounded-full" />
-          <div className="flex-1 space-y-2 py-1">
-            <div className="skeleton h-4 w-1/2 rounded" />
-            <div className="skeleton h-3 w-4/5 rounded" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function formatBytes(bytes: number): string {
-  if (!bytes) return "File";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

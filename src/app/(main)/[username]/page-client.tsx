@@ -14,19 +14,19 @@ import {
   Send,
   MessageCircle,
   Share2,
+  UserPlus,
+  UserCheck,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
-import { getUserByUsername } from "@/services/users";
+import { getUserByUsername, isGameOnlyUid } from "@/services/users";
 import {
   fetchFluxRecRooms,
   fetchLinkedRooms,
   formatCompact,
   type FluxRecRoom,
   fetchGameTokens,
-  fetchPublicGameStats,
-  type PublicGameStats,
   fetchLinkedPhotos,
   fetchPublicPhotos,
   postPhotoToFeed,
@@ -41,7 +41,14 @@ import {
   isFollowing,
   getFollowers,
   getFollowing,
+  getFollowCounts,
 } from "@/services/follows";
+import {
+  fetchPublicGameProfile,
+  mirrorGameSocial,
+  type PublicGameProfile,
+} from "@/services/game-profile";
+import { gameImageFallbackUrl } from "@/services/fluxrec-pairing";
 import type { PostWithAuthor, UserProfile } from "@/types";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import {
@@ -65,8 +72,8 @@ import {
   getCatalogItem,
 } from "@/lib/shop-catalog";
 import { assetUrl } from "@/lib/asset-url";
-import { absoluteAppUrl, eventPath, profilePath, roomPath } from "@/lib/routes";
-import { getEvents, type FluxEvent } from "@/services/events";
+import { absoluteAppUrl, eventPath, photoPath, profilePath, roomPath } from "@/lib/routes";
+import { getEventsByHost, type FluxEvent } from "@/services/events";
 
 type ProfileTab = "feed" | "photos" | "rooms" | "events";
 
@@ -90,17 +97,20 @@ export default function ProfilePage(
   const [tab, setTab] = useState<ProfileTab>("feed");
   const [photoVisibility, setPhotoVisibility] = useState<"public" | "private">("public");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [tabLoading, setTabLoading] = useState(false);
   const [following, setFollowing] = useState(false);
   const [followsMe, setFollowsMe] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
-  const [listOpen, setListOpen] = useState<"followers" | "following" | null>(
-    null
-  );
+  const [listOpen, setListOpen] = useState<
+    "followers" | "following" | "friends" | null
+  >(null);
   const [listUsers, setListUsers] = useState<UserProfile[]>([]);
+  const [listLoading, setListLoading] = useState(false);
   const [bannerView, setBannerView] = useState(false);
   const [gameTokens, setGameTokens] = useState<number | null>(null);
-  const [gameStats, setGameStats] = useState<PublicGameStats | null>(null);
+  const [gameProfile, setGameProfile] = useState<PublicGameProfile | null>(null);
+  const [bannerFailed, setBannerFailed] = useState<string[]>([]);
   const [rooms, setRooms] = useState<FluxRecRoom[] | null>(null);
   const [events, setEvents] = useState<FluxEvent[] | null>(null);
 
@@ -108,14 +118,18 @@ export default function ProfilePage(
     const accountId = profile?.fluxRecAccountId;
     if (!accountId) {
       setGameTokens(null);
+      setGameProfile(null);
       return;
     }
     let cancelled = false;
     void fetchGameTokens(accountId).then((tokens) => {
       if (!cancelled) setGameTokens(tokens);
     });
-    void fetchPublicGameStats(accountId).then((st) => {
-      if (!cancelled) setGameStats(st);
+    // Game side of the profile: exact picture, banner/background, bio,
+    // level, friend/room/subscriber counts. Merged under the site
+    // profile (site banner/bio/custom picture win when set).
+    void fetchPublicGameProfile(accountId, { includeSubscriberCount: true }).then((game) => {
+      if (!cancelled) setGameProfile(game);
     });
     return () => {
       cancelled = true;
@@ -143,13 +157,30 @@ export default function ProfilePage(
     }
     try {
       const p = await getUserByUsername(username);
+      setLoadError(false);
       if (!p) {
         setProfile(null);
         setPosts([]);
         return;
       }
       setProfile(p);
-      if (user) {
+      // Game-only account (synthetic game:{id} uid, no Firestore doc):
+      // counts/photos/rooms come from the game profile; never read or
+      // write Firestore follows/posts under the synthetic uid.
+      const gameOnly = isGameOnlyUid(p.uid);
+      if (!gameOnly) void getFollowCounts(p.uid).then((counts) => {
+        if (counts)
+          setProfile((prev) =>
+            prev && prev.uid === p.uid
+              ? {
+                  ...prev,
+                  followersCount: counts.followers,
+                  followingCount: counts.following,
+                }
+              : prev
+          );
+      });
+      if (user && !gameOnly) {
         const [iFollow, theyFollow] = await Promise.all([
           isFollowing(user.uid, p.uid),
           isFollowing(p.uid, user.uid),
@@ -157,8 +188,8 @@ export default function ProfilePage(
         setFollowing(iFollow);
         setFollowsMe(theyFollow);
       }
-      const canSeePrivate = user?.uid === p.uid || !p.isPrivate || (user ? await isFollowing(p.uid, user.uid) : false);
-      let list = canSeePrivate
+      const canSeePrivate = user?.uid === p.uid || !p.isPrivate || (user && !gameOnly ? await isFollowing(p.uid, user.uid) : false);
+      let list = canSeePrivate && !gameOnly
         ? await getUserPosts(p.uid, "posts", user?.uid)
         : [];
       // Pin first on posts tab
@@ -179,6 +210,8 @@ export default function ProfilePage(
       setPosts(list);
     } catch (e) {
       console.error(e);
+      // A backend/network failure is not "account doesn't exist".
+      if (!profileRef.current) setLoadError(true);
     } finally {
       setLoading(false);
       setTabLoading(false);
@@ -223,9 +256,13 @@ export default function ProfilePage(
     if (!profile) return;
     let cancelled = false;
     setEvents(null);
-    void getEvents(60)
-      .then((all) => {
-        if (!cancelled) setEvents(all.filter((e) => e.hostId === profile.uid));
+    if (isGameOnlyUid(profile.uid)) {
+      setEvents([]);
+      return;
+    }
+    void getEventsByHost(profile.uid)
+      .then((hosted) => {
+        if (!cancelled) setEvents(hosted);
       })
       .catch(() => {
         if (!cancelled) setEvents([]);
@@ -237,17 +274,52 @@ export default function ProfilePage(
   const canSeePrivate = isOwn || !profile?.isPrivate || followsMe;
 
   const onFollow = async () => {
-    if (!user || !profile) return;
+    if (!profile) return;
+    if (!user) {
+      router.push("/login");
+      return;
+    }
     setFollowLoading(true);
     try {
+      if (isGameOnlyUid(profile.uid)) {
+        // No site profile to follow: subscribe in the game graph only.
+        const ok = await mirrorGameSocial(
+          following ? "unsubscribe" : "subscribe",
+          profile.fluxRecAccountId ?? 0,
+          readStoredFluxToken()
+        );
+        if (!ok) {
+          toast.error(
+            "Sign in with your Flux Rec account to subscribe to this player"
+          );
+          return;
+        }
+        setFollowing(!following);
+        toast.success(
+          following
+            ? `Unsubscribed from @${profile.username}`
+            : `Subscribed to @${profile.username} in Flux Rec`
+        );
+        return;
+      }
       if (following) {
         await unfollowUser(user.uid, profile.uid);
+        void mirrorGameSocial(
+          "unsubscribe",
+          profile.fluxRecAccountId ?? 0,
+          readStoredFluxToken()
+        );
         setFollowing(false);
         setProfile((p) =>
           p ? { ...p, followersCount: Math.max(0, p.followersCount - 1) } : p
         );
       } else {
         await followUser(user.uid, profile.uid);
+        void mirrorGameSocial(
+          "subscribe",
+          profile.fluxRecAccountId ?? 0,
+          readStoredFluxToken()
+        );
         setFollowing(true);
         setProfile((p) =>
           p ? { ...p, followersCount: p.followersCount + 1 } : p
@@ -260,14 +332,52 @@ export default function ProfilePage(
     }
   };
 
-  const openList = async (type: "followers" | "following") => {
+  const openList = async (type: "followers" | "following" | "friends") => {
     if (!profile) return;
     setListOpen(type);
-    const users =
-      type === "followers"
-        ? await getFollowers(profile.uid)
-        : await getFollowing(profile.uid);
-    setListUsers(users);
+    setListUsers([]);
+    if (type === "friends") return; // rendered from the game profile
+    if (isGameOnlyUid(profile.uid)) return; // game counts only, no site list
+    setListLoading(true);
+    try {
+      const users =
+        type === "followers"
+          ? await getFollowers(profile.uid, 200)
+          : await getFollowing(profile.uid, 200);
+      setListUsers(users);
+    } finally {
+      setListLoading(false);
+    }
+  };
+
+  // Add Friend: real friend request in the game graph when both sides
+  // have game accounts, plus the site follow that makes you friends
+  // here once they subscribe back (mutual = friends, unlocks messages).
+  const addFriend = async () => {
+    if (!profile) return;
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    const mirrored = await mirrorGameSocial(
+      "friend-request",
+      profile.fluxRecAccountId ?? 0,
+      readStoredFluxToken()
+    );
+    if (isGameOnlyUid(profile.uid)) {
+      toast[mirrored ? "success" : "error"](
+        mirrored
+          ? `Friend request sent to @${profile.username} in Flux Rec`
+          : "Sign in with your Flux Rec account to add this player"
+      );
+      return;
+    }
+    if (!following) await onFollow();
+    toast.success(
+      mirrored
+        ? `Friend request sent to @${profile.username} in Flux Rec`
+        : `Request sent — you and @${profile.username} are friends here once they subscribe back`
+    );
   };
 
   const shareProfile = async () => {
@@ -281,15 +391,15 @@ export default function ProfilePage(
     }
   };
 
-  const openDm = async () => {
+  const openDm = () => {
     if (!user || !profile) return;
-    try {
-      const { getOrCreateDm } = await import("@/services/chats");
-      const id = await getOrCreateDm(user.uid, profile.uid);
-      router.push(`/messages?c=${id}`);
-    } catch {
-      toast.error("Could not open chat");
-    }
+    // Same inbox as in-game: deep-link by game account id when known,
+    // else by username (resolved against game accounts on /messages).
+    router.push(
+      profile.fluxRecAccountId
+        ? `/messages?player=${profile.fluxRecAccountId}`
+        : `/messages?to=${encodeURIComponent(profile.username)}`
+    );
   };
 
   if (loading && !profile) {
@@ -315,6 +425,18 @@ export default function ProfilePage(
     );
   }
 
+  if (!profile && loadError) {
+    return (
+      <div className="rn-empty">
+        <h3>Couldn&apos;t load this profile</h3>
+        <p>Check your connection and try again.</p>
+        <button type="button" className="rn-btn-secondary" onClick={() => void load()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   if (!profile) {
     return (
       <div className="rn-empty">
@@ -329,12 +451,28 @@ export default function ProfilePage(
 
   const joined = profile.createdAt?.toDate
     ? format(profile.createdAt.toDate(), "MMMM yyyy")
-    : null;
+    : gameProfile?.createdAt
+      ? format(new Date(gameProfile.createdAt), "MMMM yyyy")
+      : null;
 
   const bannerDeco = getCatalogItem(profile.decorations?.bannerDecorationId);
   const shopFlair = flairForDecoration(profile.decorations?.badgeId);
   const isBusiness = profile.accountType === "business";
-  const bannerSrc = profile.bannerUrl ? assetUrl(profile.bannerUrl) : bannerDeco?.imageUrl ? assetUrl(bannerDeco.imageUrl) : null;
+  // Banner priority: site banner the user set > in-game profile
+  // background (bannerImage — never wired before, hence "background
+  // from game doesn't load") > shop decoration > Flux blue pattern.
+  const bannerPrimary = profile.bannerUrl
+    ? assetUrl(profile.bannerUrl)
+    : gameProfile?.bannerUrl ?? (bannerDeco?.imageUrl ? assetUrl(bannerDeco.imageUrl) : null);
+  const bannerFallback = bannerPrimary ? gameImageFallbackUrl(bannerPrimary) : null;
+  const bannerSrc =
+    bannerPrimary && !bannerFailed.includes(bannerPrimary)
+      ? bannerPrimary
+      : bannerFallback && !bannerFailed.includes(bannerFallback)
+        ? bannerFallback
+        : null;
+  const failBanner = (src: string) =>
+    setBannerFailed((prev) => (prev.includes(src) ? prev : [...prev, src]));
 
   const lastActive = profile.lastActiveAt?.toDate?.();
   const onlineNow = followsMe && lastActive ? Date.now() - lastActive.getTime() < 120000 : false;
@@ -348,10 +486,22 @@ export default function ProfilePage(
         type="button"
         className="rn-profile-banner"
         onClick={() => { if (bannerSrc) setBannerView(true); }}
+        disabled={!bannerSrc}
         aria-label={bannerSrc ? "View banner" : undefined}
         style={bannerSrc ? { cursor: "zoom-in" } : undefined}
       >
-        {bannerSrc ? <SafeImg src={bannerSrc} alt="" loading="eager" /> : null}
+        {bannerSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={bannerSrc}
+            alt=""
+            loading="eager"
+            onError={() => failBanner(bannerSrc)}
+            onLoad={(e) => {
+              if (e.currentTarget.naturalWidth <= 2) failBanner(bannerSrc);
+            }}
+          />
+        ) : null}
       </button>
 
       <div className="rn-profile-body">
@@ -359,7 +509,16 @@ export default function ProfilePage(
         <aside className="rn-identity">
           <div className="rn-identity-avatar">
             <UserAvatar
-              user={profile}
+              user={{
+                ...profile,
+                avatarUrl:
+                  gameProfile?.avatarUrl &&
+                  (!profile.avatarUrl ||
+                    profile.avatarUrl.startsWith("/avatars/") ||
+                    profile.avatarUrl.includes(".workers.dev/"))
+                    ? gameProfile.avatarUrl
+                    : profile.avatarUrl,
+              }}
               size="xl"
               decorations={profile.decorations}
               clickable={false}
@@ -379,12 +538,27 @@ export default function ProfilePage(
           </p>
           <p className="rn-subscribers">
             <button type="button" onClick={() => openList("followers")}>
-              <b>{formatCount(profile.followersCount)}</b> <span>Subscribers</span>
+              <b>
+                {formatCount(
+                  gameProfile?.subscriberCount ?? profile.followersCount
+                )}
+              </b>{" "}
+              <span>Subscribers</span>
             </button>
             {"  ·  "}
             <button type="button" onClick={() => openList("following")}>
               <b>{formatCount(profile.followingCount)}</b> <span>Subscribed</span>
             </button>
+            {gameProfile?.friendCount !== null &&
+            gameProfile?.friendCount !== undefined ? (
+              <>
+                {"  ·  "}
+                <button type="button" onClick={() => openList("friends")}>
+                  <b>{formatCount(gameProfile.friendCount)}</b>{" "}
+                  <span>Friends</span>
+                </button>
+              </>
+            ) : null}
           </p>
 
           <div className="rn-profile-actions">
@@ -401,7 +575,7 @@ export default function ProfilePage(
               <>
                 <button
                   type="button"
-                  disabled={followLoading || !user}
+                  disabled={followLoading}
                   onClick={onFollow}
                   className={following ? "rn-btn-secondary" : "rn-btn-primary"}
                 >
@@ -411,6 +585,27 @@ export default function ProfilePage(
                     "Subscribed"
                   ) : (
                     "Subscribe"
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="rn-btn-secondary"
+                  onClick={addFriend}
+                  disabled={following && followsMe}
+                  title={
+                    following && followsMe
+                      ? "You are friends"
+                      : following
+                        ? "Request sent — friends once they subscribe back"
+                        : "Send a friend request"
+                  }
+                >
+                  {following && followsMe ? (
+                    <><UserCheck size={17} /> Friends</>
+                  ) : following ? (
+                    <><UserPlus size={17} /> Request sent</>
+                  ) : (
+                    <><UserPlus size={17} /> Add Friend</>
                   )}
                 </button>
                 <button type="button" className="rn-btn-secondary" onClick={openDm} disabled={!user}>
@@ -424,7 +619,9 @@ export default function ProfilePage(
           </div>
 
           <hr />
-          {profile.bio ? <p className="rn-bio">{profile.bio}</p> : null}
+          {profile.bio || gameProfile?.bio ? (
+            <p className="rn-bio">{profile.bio || gameProfile?.bio}</p>
+          ) : null}
           <div className="rn-identity-meta">
             {joined ? (
               <span><Calendar size={17} /> Joined {joined}</span>
@@ -447,10 +644,13 @@ export default function ProfilePage(
                 Online now
               </span>
             ) : null}
-            {gameStats ? (
+            {gameProfile?.level !== null && gameProfile?.level !== undefined ? (
               <span>
-                Level {gameStats.level} in Flux Rec · {formatCount(gameStats.roomCount)} rooms ·{" "}
-                {formatCount(gameStats.friendCount)} friends
+                Level {gameProfile.level} in Flux Rec
+                {gameProfile.roomCount !== null
+                  ? ` · ${formatCount(gameProfile.roomCount)} rooms`
+                  : ""}
+                {gameProfile.hasPlus ? " · Flux Rec+" : ""}
               </span>
             ) : null}
             {gameTokens !== null ? (
@@ -566,6 +766,11 @@ export default function ProfilePage(
                   isOwn={isOwn}
                   authorId={user?.uid ?? null}
                   accountId={profile.fluxRecAccountId ?? null}
+                  postMedia={posts.flatMap((post) =>
+                    (post.media || [])
+                      .filter((m) => m.type === "image" && m.url)
+                      .map((m) => ({ id: post.id, url: m.url }))
+                  )}
                 />
               ) : tab === "rooms" ? (
                 rooms === null ? (
@@ -665,16 +870,61 @@ export default function ProfilePage(
       />
 
       <Dialog open={!!listOpen} onOpenChange={() => setListOpen(null)}>
-        <DialogContent className="overflow-hidden rounded-2xl p-0 sm:max-w-md">
+        <DialogContent className="rn-profile-dialog overflow-hidden rounded-2xl p-0 sm:max-w-md">
           <DialogHeader className="px-4 py-3" style={{ borderBottom: "1px solid var(--xx-line)" }}>
             <DialogTitle className="text-left text-[17px] font-extrabold">
-              {listOpen === "followers" ? "Subscribers" : "Subscribed"}
+              {listOpen === "followers"
+                ? "Subscribers"
+                : listOpen === "friends"
+                  ? "Friends in Flux Rec"
+                  : "Subscribed"}
             </DialogTitle>
           </DialogHeader>
           <div className="max-h-96 overflow-y-auto py-2">
-            {listUsers.length === 0 ? (
+            {listOpen === "friends" ? (
+              gameProfile?.friends?.length ? (
+                gameProfile.friends.map((f) => (
+                  <Link
+                    key={f.accountId ?? f.username}
+                    href={profilePath(f.username)}
+                    onClick={() => setListOpen(null)}
+                    className="flex items-center gap-3 px-4 py-2.5 transition"
+                    style={{ textDecoration: "none", color: "inherit" }}
+                  >
+                    <UserAvatar
+                      user={{
+                        displayName: f.displayName,
+                        username: f.username,
+                        avatarUrl: f.avatarUrl,
+                      }}
+                      size="md"
+                      clickable={false}
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-bold leading-tight">
+                        {f.displayName}
+                      </p>
+                      <p className="truncate text-sm" style={{ color: "var(--xx-gray)" }}>
+                        @{f.username}
+                      </p>
+                    </div>
+                  </Link>
+                ))
+              ) : (
+                <p className="px-4 py-8 text-center text-sm" style={{ color: "var(--xx-gray)" }}>
+                  {formatCount(gameProfile?.friendCount ?? 0)} friends in Flux
+                  Rec — the friend list itself isn&apos;t public yet.
+                </p>
+              )
+            ) : listLoading ? (
+              <p className="flex items-center justify-center gap-2 py-8 text-sm" style={{ color: "var(--xx-gray)" }}>
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+              </p>
+            ) : listUsers.length === 0 ? (
               <p className="py-8 text-center text-sm" style={{ color: "var(--xx-gray)" }}>
-                No users yet
+                {profile && isGameOnlyUid(profile.uid)
+                  ? "This player is in Flux Rec — their subscriber list lives in the game."
+                  : "No users yet"}
               </p>
             ) : (
               listUsers.map((u) => (
@@ -712,12 +962,14 @@ function PhotosPanel({
   isOwn,
   authorId,
   accountId,
+  postMedia,
 }: {
   visibility: "public" | "private";
   onVisibilityChange: (v: "public" | "private") => void;
   isOwn: boolean;
   authorId: string | null;
   accountId: number | null;
+  postMedia: { id: string; url: string }[];
 }) {
   const [photos, setPhotos] = useState<FluxRecPhoto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -745,7 +997,13 @@ function PhotosPanel({
     };
   }, [isOwn, accountId]);
 
-  const shown = photos.filter((p) => p.visibility === visibility);
+  // Private is owner-only: other viewers never get the toggle or tab.
+  const effectiveVisibility = isOwn ? visibility : "public";
+  const shown = photos.filter((p) => p.visibility === effectiveVisibility);
+  // Site-only accounts have no game photos; their post pictures are
+  // their photos instead of an empty tab.
+  const sitePhotos =
+    !accountId && effectiveVisibility === "public" ? postMedia : [];
 
   const toggle = async (photo: FluxRecPhoto) => {
     const token = readStoredFluxToken();
@@ -776,6 +1034,7 @@ function PhotosPanel({
 
   return (
     <div>
+      {isOwn ? (
       <div
         className="rn-vis-toggle"
         role="tablist"
@@ -801,6 +1060,13 @@ function PhotosPanel({
           Private
         </button>
       </div>
+      ) : null}
+      {isOwn && accountId && !readStoredFluxToken() ? (
+        <p className="rn-photo-note">
+          Showing public photos only — sign in with your Flux Rec account
+          to see and manage your private in-game photos.
+        </p>
+      ) : null}
       {loading ? (
         <div aria-label="Loading photos">
           <div className="rn-photo-grid">
@@ -809,20 +1075,34 @@ function PhotosPanel({
             ))}
           </div>
         </div>
-      ) : shown.length > 0 ? (
+      ) : shown.length > 0 || sitePhotos.length > 0 ? (
         <div className="rn-photo-grid">
+          {sitePhotos.map((photo, i) => (
+            <figure key={`${photo.id}-${i}`} className="rn-photo-cell">
+              <SafeImg src={photo.url} alt="Post photo" />
+            </figure>
+          ))}
           {shown.map((photo, photoIndex) => (
             <figure key={photo.id} className="rn-photo-cell">
-              <button
-                type="button"
-                onClick={() => setViewIndex(photoIndex)}
-                aria-label="View photo"
-              >
-                <SafeImg
-                  src={photo.url}
-                  alt={photo.caption || "Flux Rec photo"}
-                />
-              </button>
+              {photo.visibility === "public" && /^\d+$/.test(photo.id) ? (
+                <Link href={photoPath(photo.id)} aria-label="View photo">
+                  <SafeImg
+                    src={photo.url}
+                    alt={photo.caption || "Flux Rec photo"}
+                  />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setViewIndex(photoIndex)}
+                  aria-label="View photo"
+                >
+                  <SafeImg
+                    src={photo.url}
+                    alt={photo.caption || "Flux Rec photo"}
+                  />
+                </button>
+              )}
               {isOwn ? (
                 <button
                   type="button"
@@ -837,9 +1117,9 @@ function PhotosPanel({
         </div>
       ) : (
         <div className="rn-empty">
-          <h3>{visibility === "public" ? "No public photos yet" : "No private photos yet"}</h3>
+          <h3>{effectiveVisibility === "public" ? "No public photos yet" : "No private photos yet"}</h3>
           <p>
-            {visibility === "public"
+            {effectiveVisibility === "public"
               ? isOwn
                 ? "Photos marked Public in Flux Rec will appear here for everyone to see."
                 : "Public Flux Rec photos will appear here."

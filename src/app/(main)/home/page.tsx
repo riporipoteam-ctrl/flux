@@ -103,13 +103,22 @@ export default function HomePage() {
       if (!user) {
         // Public home like rec.net: feed is public-read, no composer.
         setLoading(true);
+        setError(null);
         try {
           const page = await withTimeout(getForYouFeed(null, 20), 12_000);
           setPosts(page.posts);
           cursorRef.current = page.lastDoc;
           hasMoreRef.current = page.hasMore;
-        } catch {
+        } catch (cause) {
+          // Honest error state — a swallowed failure looked like an
+          // empty feed with no way to retry.
+          console.error(cause);
           setPosts([]);
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load the timeline",
+          );
         } finally {
           setLoading(false);
         }
@@ -255,11 +264,12 @@ export default function HomePage() {
       {/* 3 hero/banner cards, rec.net home structure */}
       <section className="rn-hero-row" aria-label="Highlights">
         <Link href="/creators" className="rn-hero-card">
-          {featuredRooms[1]?.imageUrl ? (
-            <SafeImg src={featuredRooms[1].imageUrl} alt="" className="rn-hero-art" />
-          ) : (
-            <span className="rn-hero-fallback" aria-hidden="true" />
-          )}
+          <SafeImg
+            src={featuredRooms[1]?.imageUrl || assetUrl("/game-thumbs/22eefa3219f046fd9e2090814650ede3.png")}
+            fallbackSrc="/game-thumbs/22eefa3219f046fd9e2090814650ede3.png"
+            alt=""
+            className="rn-hero-art"
+          />
           <span className="rn-hero-label">
             <b>View Creator Hub</b> <ChevronRight size={18} />
           </span>
@@ -267,6 +277,7 @@ export default function HomePage() {
         <Link href="/download/" className="rn-hero-card">
           <SafeImg
             src={heroRoom?.imageUrl || assetUrl("/game-thumbs/FluxRecPoster.jpg")}
+            fallbackSrc="/game-thumbs/FluxRecPoster.jpg"
             alt=""
             className="rn-hero-art"
           />
@@ -275,11 +286,12 @@ export default function HomePage() {
           </span>
         </Link>
         <Link href="/events" className="rn-hero-card">
-          {featuredRooms[2]?.imageUrl ? (
-            <SafeImg src={featuredRooms[2].imageUrl} alt="" className="rn-hero-art" />
-          ) : (
-            <span className="rn-hero-fallback is-promo" aria-hidden="true" />
-          )}
+          <SafeImg
+            src={featuredRooms[2]?.imageUrl || assetUrl("/game-thumbs/93a53ced93a04f658795a87f4a4aab85.png")}
+            fallbackSrc="/game-thumbs/93a53ced93a04f658795a87f4a4aab85.png"
+            alt=""
+            className="rn-hero-art"
+          />
           <span className="rn-hero-label">
             <b>Flux Rec Events</b> <ChevronRight size={18} />
           </span>
@@ -321,11 +333,11 @@ export default function HomePage() {
                   href={roomPath(room.name)}
                   className="rn-room-card"
                 >
-                  {room.imageUrl ? (
-                    <SafeImg src={room.imageUrl} alt="" />
-                  ) : (
-                    <span className="rn-room-art" aria-hidden="true" />
-                  )}
+                  <SafeImg
+                    src={room.imageUrl || assetUrl("/game-thumbs/DefaultRoomImage.png")}
+                    fallbackSrc="/game-thumbs/DefaultRoomImage.png"
+                    alt=""
+                  />
                   <span className="rn-room-foot">
                     <b>^{room.name}</b>
                     <small>
@@ -411,7 +423,7 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
-          ) : posts.length === 0 ? (
+          ) : posts.length === 0 && error ? null : posts.length === 0 ? (
             <div className="rn-empty">
               <h3>
                 {tab === "following"

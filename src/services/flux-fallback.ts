@@ -478,6 +478,9 @@ export async function probeCmoHealth(
  * fallback may use.
  */
 const CMO_READ_EXACT_PATHS: ReadonlySet<string> = new Set([
+  // Public game-account username prefix search (People search); same
+  // public DTOs Cloudflare serves, no auth, no private fields.
+  "/account/search",
   "/fluxsocial/stats",
   "/fluxsocial/rooms/public",
   "/fluxsocial/creators/public",

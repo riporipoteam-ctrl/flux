@@ -2,7 +2,7 @@
 
 /**
  * Room page — rec.net /room/{name} structure, static-export-safe as
- * /room/?name=. Full-width banner, ^Name in orange, @creator,
+ * /room/?name=. Full-width banner, ^Name in Flux blue, @creator,
  * description, tag chips, stats row (only real data shown), Play /
  * Cheer / Favourite / Subscribe / share actions, Photos-in-this-room
  * grid (real feed posts tagged with the room), Events section.
@@ -18,6 +18,7 @@ import {
   Camera,
   Download,
   Heart,
+  MessageCircle,
   Play,
   Share2,
   Star,
@@ -332,6 +333,14 @@ export default function RoomPage() {
               <Users size={19} />
               {subscribed ? "Subscribed" : `Subscribe to @${creator.username}`}
             </button>
+          ) : null}
+          {room.creatorName ? (
+            <Link
+              href={creator?.fluxRecAccountId ? `/messages?player=${creator.fluxRecAccountId}` : `/messages?to=${encodeURIComponent(room.creatorName)}`}
+              className="rn-btn-secondary"
+            >
+              <MessageCircle size={19} /> Message creator
+            </Link>
           ) : null}
           <button type="button" className="rn-btn-secondary" onClick={() => void onShare()}>
             <Share2 size={19} /> Share

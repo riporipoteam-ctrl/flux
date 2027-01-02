@@ -237,7 +237,7 @@ export default function EventsPage() {
               <article key={event.id} className="rn-event-card">
                 <Link href={eventPath(event.id)}>
                   {event.coverUrl ? (
-                    <SafeImg src={event.coverUrl} alt="" />
+                    <SafeImg src={event.coverUrl} fallbackSrc="/game-thumbs/FluxRecPoster.png" alt="" />
                   ) : (
                     <span className="rn-event-art" aria-hidden="true">
                       <CalendarDays size={44} />

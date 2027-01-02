@@ -264,8 +264,8 @@
 .askx-note-action:hover,
 .askx-card-action:hover { border-color: var(--ask-blue); background: color-mix(in srgb, var(--ask-blue) 10%, transparent); }
 .askx-card-action { margin-top: 10px; }
-.askx-model-note[data-tone="warn"] { background: color-mix(in srgb, var(--v8-orange, #ff7a00) 10%, transparent); color: var(--ask-text); }
-.askx-model-note[data-tone="warn"] svg { color: var(--v8-orange, #ff7a00); }
+.askx-model-note[data-tone="warn"] { background: color-mix(in srgb, var(--v8-orange, #1d9bf0) 10%, transparent); color: var(--ask-text); }
+.askx-model-note[data-tone="warn"] svg { color: var(--v8-orange, #1d9bf0); }
 
 .askx-sheet-backdrop {
   position: fixed;

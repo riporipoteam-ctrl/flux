@@ -1,0 +1,113 @@
+/* Lane C (2027-01-02): global Flux blue + rec.net section sidebar +
+   every-page internal quality. Imported last. Accent #1d9bf0 everywhere
+   (logo snow mark dominant #08aeff); layout/type/spacing stay measured
+   rec.net: sidebar 215px, Noto Sans 16/600, 56px rows, active blue. */
+
+/* ---- Focus rings blue everywhere in shell/auth ---- */
+.rn-shell :focus-visible, .flux-auth-layout :focus-visible {
+  outline: 2px solid #1d9bf0; outline-offset: 2px;
+}
+
+/* ---- Section layout: sidebar + content (shop/creator geometry) ---- */
+.rn-shell .rn-section {
+  display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 32px;
+  max-width: 1582px; margin: 0 auto; padding: 32px; align-items: start;
+}
+.rn-shell .rn-side { position: sticky; top: 112px; }
+.rn-shell .rn-side-title {
+  font-family: Jost, Roboto, sans-serif; font-size: 24px; font-weight: 700;
+  color: #fff; margin: 0 0 8px 8px;
+}
+.rn-shell .rn-section-nav { display: flex; flex-direction: column; gap: 0; }
+.rn-shell .rn-section-nav a {
+  display: flex; align-items: center; gap: 12px; min-height: 56px;
+  padding: 16px 8px; border-radius: 0; font-family: "Noto Sans", Roboto, sans-serif;
+  font-size: 16px; font-weight: 600; line-height: 24px; color: #fff;
+}
+.rn-shell .rn-section-nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
+.rn-shell .rn-section-nav a.is-active { background: transparent; color: #1d9bf0; }
+.rn-shell .rn-section-main { min-width: 0; }
+@media (max-width: 900px) {
+  .rn-shell .rn-section { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
+  .rn-shell .rn-side { position: static; }
+  .rn-shell .rn-side-title { font-size: 20px; margin-left: 0; }
+  .rn-shell .rn-section-nav {
+    flex-direction: row; overflow-x: auto; gap: 8px; padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .rn-shell .rn-section-nav::-webkit-scrollbar { display: none; }
+  .rn-shell .rn-section-nav a {
+    flex: none; min-height: 44px; padding: 10px 14px; font-size: 15px;
+    background: #303030; border: 1px solid #616161; border-radius: 8px;
+  }
+  .rn-shell .rn-section-nav a.is-active { color: #1d9bf0; border-color: #1d9bf0; }
+}
+
+/* ---- Internal pages: legacy light/Tailwind surfaces -> rec.net tokens ----
+   Scoped to .rn-internal (sidebar sections only) so home/profile/room
+   measured surfaces are untouched. */
+.rn-shell .rn-internal { color: #fff; font-family: Roboto, Arial, sans-serif; }
+.rn-shell .rn-internal h1, .rn-shell .rn-internal h2, .rn-shell .rn-internal h3 {
+  font-family: Jost, Roboto, sans-serif; font-weight: 700; color: #fff;
+}
+.rn-shell .rn-internal [class~="bg-white"],
+.rn-shell .rn-internal [class~="bg-card"],
+.rn-shell .rn-internal [class~="bg-[#101114]"],
+.rn-shell .rn-internal [class~="dark:bg-[#101114]"] { background: #303030 !important; }
+.rn-shell .rn-internal [class~="bg-[#f4f5f7]"],
+.rn-shell .rn-internal [class~="bg-[#f5f6f8]"],
+.rn-shell .rn-internal [class~="bg-[#000000]"] { background: transparent !important; }
+.rn-shell .rn-internal [class~="text-[#111216]"],
+.rn-shell .rn-internal [class~="text-black"] { color: #fff !important; }
+.rn-shell .rn-internal [class~="text-muted-foreground"] { color: #bdbdbd !important; }
+.rn-shell .rn-internal [class~="bg-muted"] { background: #424242 !important; }
+.rn-shell .rn-internal [class~="bg-muted/60"] { background: #383838 !important; }
+.rn-shell .rn-internal [class~="border-border"],
+.rn-shell .rn-internal [class~="border-black/7"],
+.rn-shell .rn-internal [class~="border-black/6"],
+.rn-shell .rn-internal [class~="dark:border-white/10"] { border-color: #616161 !important; }
+.rn-shell .rn-internal [class~="rounded-[28px]"],
+.rn-shell .rn-internal [class~="rounded-[24px]"] { border-radius: 16px !important; }
+.rn-shell .rn-internal button[class~="rounded-full"],
+.rn-shell .rn-internal a[class~="rounded-full"] { border-radius: 8px !important; }
+.rn-shell .rn-internal [class~="bg-foreground"] { background: #1d9bf0 !important; color: #fff !important; }
+.rn-shell .rn-internal [class~="text-background"] { color: #fff !important; }
+.rn-shell .rn-internal [class~="bg-primary"] { background: #1d9bf0 !important; color: #fff !important; }
+.rn-shell .rn-internal [class~="text-primary"] { color: #1d9bf0 !important; }
+.rn-shell .rn-internal [class~="bg-violet-500"] { background: #1d9bf0 !important; }
+.rn-shell .rn-internal [class~="bg-violet-500/12"] { background: rgba(29,155,240,.14) !important; }
+.rn-shell .rn-internal [class~="text-violet-600"],
+.rn-shell .rn-internal [class~="dark:text-violet-300"] { color: #1d9bf0 !important; }
+.rn-shell .rn-internal input, .rn-shell .rn-internal textarea, .rn-shell .rn-internal select {
+  background: #262626; border: 1px solid #616161; border-radius: 8px; color: #fff;
+}
+.rn-shell .rn-internal input:focus, .rn-shell .rn-internal textarea:focus,
+.rn-shell .rn-internal select:focus { border-color: #1d9bf0; outline: 2px solid rgba(29,155,240,.35); }
+.rn-shell .rn-internal table { width: 100%; border-collapse: collapse; }
+.rn-shell .rn-internal th {
+  font-family: "Noto Sans", sans-serif; font-size: 12px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em; color: #bdbdbd;
+  text-align: left; padding: 10px 12px; border-bottom: 1px solid #616161;
+}
+.rn-shell .rn-internal td { padding: 10px 12px; border-bottom: 1px solid #444; color: #fff; }
+.rn-shell .rn-internal [class~="x-card"], .rn-shell .rn-internal [class~="x-hero"] {
+  background: #303030; border: 1px solid #616161; border-radius: 16px; color: #fff;
+}
+/* Admin command center: full-bleed light page -> panel inside section */
+.rn-shell .rn-internal main[class~="min-h-screen"] { min-height: 0 !important; padding-bottom: 0 !important; }
+.rn-shell .rn-internal main > header[class~="bg-[#0c0e12]"] {
+  background: #303030; border: 1px solid #616161; border-radius: 16px; padding: 24px;
+}
+.rn-shell .rn-internal main > header h1 { font-size: 32px; letter-spacing: 0; }
+.rn-shell .rn-internal main > div[class~="max-w-7xl"] { max-width: none; padding-left: 0; padding-right: 0; }
+/* Messages: height against rec.net chrome (96 desktop), not old X chrome */
+.rn-shell .rn-internal .flux-messages { height: calc(100dvh - 160px) !important; }
+@media (max-width: 900px) {
+  .rn-shell .rn-internal .flux-messages { height: calc(100dvh - 220px) !important; }
+  .rn-shell .rn-internal main > header[class~="bg-[#0c0e12]"] { padding: 16px; }
+  .rn-shell .rn-internal main > header h1 { font-size: 24px; }
+}
+/* Studio music page header sits under shell chrome, not viewport top */
+.rn-shell .rn-internal [class~="sticky"][class~="top-0"] { top: 96px; }
+/* No white flash: dark body behind shell/loading/popup on every route */
+html, body { background: #1d1d1d; }

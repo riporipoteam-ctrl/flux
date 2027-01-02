@@ -33,6 +33,8 @@ import "@/styles/flux-download-rockstar.css";
 /* RecNet-style social shell (slice 1): final layer, scoped under .rn-shell. */
 import "@/styles/flux-recnet.css";
 import "@/styles/flux-recnet-final.css";
+/* Lane C: global Flux blue, section sidebar, internal-page quality. */
+import "@/styles/flux-recnet-admin.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";

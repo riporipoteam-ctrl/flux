@@ -1512,7 +1512,7 @@ html[data-accent="blue"]   { --xx-blue: #1d9bf0; --xx-blue-hover: #1a8cd8; }
 html[data-accent="yellow"] { --xx-blue: #ffd400; --xx-blue-hover: #e6bf00; }
 html[data-accent="pink"]   { --xx-blue: #f91880; --xx-blue-hover: #de1370; }
 html[data-accent="purple"] { --xx-blue: #7856ff; --xx-blue-hover: #6845e6; }
-html[data-accent="orange"] { --xx-blue: #f57419; --xx-blue-hover: #de6410; }
+html[data-accent="orange"] { --xx-blue: #1d9bf0; --xx-blue-hover: #1470b3; }
 html[data-accent="green"]  { --xx-blue: #00a873; --xx-blue-hover: #008f62; }
 html[data-accent] {
   --flux-brand: var(--xx-blue);

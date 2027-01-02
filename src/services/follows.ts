@@ -1,5 +1,6 @@
 import {
   collection,
+  getCountFromServer,
   doc,
   getDoc,
   getDocs,
@@ -113,4 +114,30 @@ export async function getFollowing(
   );
   const users = await Promise.all(snap.docs.map((d) => getUser(d.id)));
   return users.filter(Boolean) as UserProfile[];
+}
+
+/**
+ * Exact subscriber counts from the followers/following subcollections.
+ * The denormalized followersCount/followingCount on the user doc drift
+ * (increment batches from older clients, manual edits, partial writes),
+ * which is why profile pages showed wrong subscriber numbers while the
+ * clickable list showed the real people. The subcollections are the
+ * source of truth; null means the count read failed and the caller
+ * should keep the stored number.
+ */
+export async function getFollowCounts(
+  uid: string
+): Promise<{ followers: number; following: number } | null> {
+  try {
+    const [followers, following] = await Promise.all([
+      getCountFromServer(collection(db, "users", uid, "followers")),
+      getCountFromServer(collection(db, "users", uid, "following")),
+    ]);
+    return {
+      followers: followers.data().count,
+      following: following.data().count,
+    };
+  } catch {
+    return null;
+  }
 }

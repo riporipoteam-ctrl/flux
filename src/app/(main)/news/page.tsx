@@ -128,7 +128,7 @@ export default function NewsPage() {
                 rel="noopener noreferrer"
                 className="rn-news-video"
               >
-                {thumb ? <SafeImg src={thumb} alt="" /> : null}
+                {thumb ? <SafeImg src={thumb} fallbackSrc="/game-thumbs/FluxRecPoster.png" alt="" /> : null}
                 <span>Watch on YouTube</span>
               </a>
             );
@@ -143,7 +143,7 @@ export default function NewsPage() {
               onClick={() => setSelectedId(hero.id)}
             >
               {hero.youtubeUrls[0] && youtubeThumb(hero.youtubeUrls[0]) ? (
-                <SafeImg src={youtubeThumb(hero.youtubeUrls[0])!} alt="" />
+                <SafeImg src={youtubeThumb(hero.youtubeUrls[0])!} fallbackSrc="/game-thumbs/FluxRecPoster.png" alt="" />
               ) : (
                 <span className="rn-news-hero-fallback" aria-hidden="true" />
               )}
@@ -168,7 +168,7 @@ export default function NewsPage() {
                     onClick={() => setSelectedId(item.id)}
                   >
                     {thumb ? (
-                      <SafeImg src={thumb} alt="" />
+                      <SafeImg src={thumb} fallbackSrc="/game-thumbs/FluxRecPoster.png" alt="" />
                     ) : (
                       <span className="rn-news-card-art" aria-hidden="true" />
                     )}

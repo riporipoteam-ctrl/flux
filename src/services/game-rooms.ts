@@ -266,25 +266,48 @@ export async function publishUserRoom(
   return id;
 }
 
-/** Resolve room thumbnail — always prefer static /game-thumbs (works online + offline) */
-export function roomThumbUrl(room: PublishedRoom): string {
-  if (room.imageUrl) {
-    // Absolute or site-relative
-    if (room.imageUrl.startsWith("http") || room.imageUrl.startsWith("/")) {
-      return assetUrl(room.imageUrl);
-    }
+const IMG_API = "https://img.ripo-ripoteam.workers.dev";
+
+/** Basenames that really exist in public/game-thumbs/ (seed/official art).
+ *  Anything else is a game-backend object key — rewriting it to a local
+ *  /game-thumbs/<name>.png invented a file that 404s. */
+const LOCAL_GAME_THUMBS = new Set([
+  "22eefa3219f046fd9e2090814650ede3",
+  "38e9d0d4eff94556a0b106508249dcf9",
+  "3e8c2458f1e542ab8aa275e4083ee47a",
+  "4d143a3359e8483e8d48116ab6cacecb",
+  "51c6f5ac5e6f4777b573e7e43f8a85ea",
+  "52cf6c3271894ecd95fb0c9b2d2209a7",
+  "57c0a08d2d074cd0ad499bb74cae197f",
+  "6d5c494668784816bbc41d9b870e5003",
+  "79ee7af2532247f397867e48daa9d264",
+  "93a53ced93a04f658795a87f4a4aab85",
+  "DefaultRoomImage",
+  "DormRoomBucket",
+  "FluxRecPoster",
+  "TE4HqcYfvEyd30tWPteUYQ",
+  "a446d5808ed14401a27f53e631c31b93",
+  "c5a72193d6904811b2d0195a6deb3125",
+  "fc9a1acc47514b64a30d199d5ccdeca9",
+  "ffdca6ed8bd94631ac15e3e894acb6c6",
+  "flux-farming-hero",
+]);
+
+/**
+ * Resolve room thumbnail. Absolute/site-relative URLs pass through;
+ * known local seed art resolves to /game-thumbs; any other bare name is
+ * a game-backend object key and resolves against the img worker (SafeImg
+ * then falls back to the CMO /img mirror). No image at all -> null, so
+ * callers render their own plain art — never an external avatar service.
+ */
+export function roomThumbUrl(room: PublishedRoom): string | null {
+  const raw = (room.imageUrl || room.imageName || "").trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw) || raw.startsWith("/")) return assetUrl(raw);
+  const base = raw.replace(/\.(png|jpe?g)$/i, "").split("/").pop() || "";
+  if (LOCAL_GAME_THUMBS.has(base)) {
+    return assetUrl(`/game-thumbs/${encodeURIComponent(base)}.png`);
   }
-  const raw = (room.imageName || room.imageUrl || "").trim();
-  if (raw) {
-    const base = raw
-      .replace(/\.(png|jpg|jpeg)$/i, "")
-      .replace(/[^a-zA-Z0-9._-]/g, "");
-    if (base) {
-      // 1) Static public copy  2) API route that also reads RecNet cache
-      return assetUrl(`/game-thumbs/${encodeURIComponent(base)}.png`);
-    }
-  }
-  // Deterministic gradient avatar fallback (no external dependency)
-  const label = encodeURIComponent((room.name || "Room").slice(0, 18));
-  return `https://ui-avatars.com/api/?name=${label}&background=0f172a&color=38bdf8&size=256&bold=true&format=png`;
+  const key = raw.replace(/^\/+/, "");
+  return `${IMG_API}/${key.split("/").map(encodeURIComponent).join("/")}`;
 }

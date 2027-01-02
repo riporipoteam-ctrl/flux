@@ -19,7 +19,7 @@ export default function AskAIRemovedPage() {
         <p className="mt-2 text-sm opacity-70">
           This page is offline for now.
         </p>
-        <Link href="/home" className="mt-5 inline-block font-bold text-[#f16e46]">
+        <Link href="/home" className="mt-5 inline-block font-bold text-[#1d9bf0]">
           Go to Home
         </Link>
       </div>

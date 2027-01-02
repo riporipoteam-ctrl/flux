@@ -75,6 +75,20 @@ export interface FluxRecPhoto {
 const ROOMS_API = "https://rooms.ripo-ripoteam.workers.dev";
 const IMG_API = "https://img.ripo-ripoteam.workers.dev";
 
+/**
+ * Resolve a game image value to a loadable URL. The backend sometimes
+ * sends a bare object key ("profile/…/x.jpg", "abc123.png") instead of a
+ * URL — used raw it resolves relative to the page and 404s. Absolute,
+ * site-relative and data/blob values pass through untouched.
+ */
+export function resolveGameImage(value?: string | null): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  if (/^(https?:|data:|blob:)/i.test(raw) || raw.startsWith("/")) return raw;
+  const key = raw.replace(/^\/+/, "");
+  return `${IMG_API}/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 function toRoom(r: Record<string, unknown>): FluxRecRoom {
   const roomId = Number(r.RoomId ?? r.roomId ?? r.id ?? 0);
   const imageName = String(r.ImageName ?? r.imageName ?? "");
@@ -91,7 +105,7 @@ function toRoom(r: Record<string, unknown>): FluxRecRoom {
     roomId,
     name: String(r.Name ?? r.name ?? "Untitled room"),
     description: String(r.Description ?? r.description ?? ""),
-    imageUrl: directImage ?? (imageName ? `${IMG_API}/${imageName}` : null),
+    imageUrl: resolveGameImage(directImage) ?? resolveGameImage(imageName),
     maxPlayers: Number(r.MaxPlayers ?? r.maxPlayers ?? 0),
     isRRO: Boolean(r.IsRRO ?? r.isRRO ?? false),
     tags,
@@ -104,9 +118,12 @@ function toRoom(r: Record<string, unknown>): FluxRecRoom {
     creatorAccountId: creatorId > 0 ? creatorId : null,
     creatorName:
       typeof r.creatorName === "string" && r.creatorName ? r.creatorName : null,
+    // Through gameAvatarUrl, not raw: bare keys expand to the img worker
+    // and the DefaultProfileImage placeholder resolves to null instead
+    // of rendering as a blank circle.
     creatorAvatarUrl:
-      typeof r.creatorAvatarUrl === "string" && r.creatorAvatarUrl
-        ? r.creatorAvatarUrl
+      typeof r.creatorAvatarUrl === "string"
+        ? gameAvatarUrl(r.creatorAvatarUrl)
         : null,
     // RoomAccessibility: Private=0, Public=1, Unlisted=2.
     isPrivate: r.isPrivate === true || accessibility === 0,
@@ -415,9 +432,13 @@ function toPhotos(data: unknown): FluxRecPhoto[] {
         // The server sends `imageId` / `takenAt` (see accounts worker
         // /fluxsocial/photos); older shapes fall back to id / createdAt.
         id: String(p.imageId ?? p.ImageId ?? p.id ?? p.Id ?? p.photoId ?? `photo-${i}`),
-        url: String(
-          p.url ?? p.Url ?? p.imageUrl ?? p.ImageUrl ?? p.src ?? ""
-        ),
+        url:
+          resolveGameImage(
+            String(
+              p.url ?? p.Url ?? p.imageUrl ?? p.ImageUrl ?? p.src ??
+                p.imageName ?? p.ImageName ?? ""
+            )
+          ) ?? "",
         caption: String(p.caption ?? p.Caption ?? p.title ?? p.Title ?? ""),
         createdAt: (p.takenAt ?? p.TakenAt ?? p.createdAt ?? p.CreatedAt ?? null) as string | null,
         // Default private: an in-game photo stays owner-only until the

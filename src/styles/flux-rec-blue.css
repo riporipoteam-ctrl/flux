@@ -32,6 +32,8 @@ html:not([data-accent]) {
   --xx-blue-hover: var(--flux-rec-blue-hover);
   --link: var(--flux-rec-blue);
   --ring: var(--flux-rec-blue);
+  /* Legacy token name, Flux blue value — no orange anywhere. */
+  --v8-orange: var(--flux-rec-blue);
 }
 
 html.dim[data-accent],

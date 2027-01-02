@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FileText, Hash, Search, Users, X } from "lucide-react";
+import { FileText, Hash, MessageCircle, Search, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PostCard } from "@/components/posts/post-card";
 import { UserAvatar } from "@/components/shared/user-avatar";
@@ -71,6 +71,14 @@ function PersonRow({
         <span className="follow-name">{person.displayName}</span>
         <span className="follow-handle">@{person.username}</span>
         {person.bio ? <span className="follow-bio">{person.bio}</span> : null}
+      </Link>
+      <Link
+        href={person.fluxRecAccountId ? `/messages?player=${person.fluxRecAccountId}` : `/messages?to=${encodeURIComponent(person.username)}`}
+        className="flex-none"
+        aria-label={`Message @${person.username} (same inbox as in-game)`}
+        style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 999, color: "#1d9bf0" }}
+      >
+        <MessageCircle size={20} />
       </Link>
       <FollowButton target={person} following={following} onToggle={onToggle} />
     </div>

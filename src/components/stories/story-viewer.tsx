@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { StoryLayerRenderer } from "@/components/stories/story-layer-renderer";
 import { assetUrl } from "@/lib/asset-url";
+import { SafeImg } from "@/components/shared/safe-img";
 import { profilePath } from "@/lib/routes";
 import { startStoryMusic, STORY_MUSIC } from "@/lib/story-music";
 import {
@@ -194,7 +195,7 @@ export function StoryViewer({ groups, initialGroup, onClose }: { groups: StoryGr
 
   return createPortal(
     <div className="fixed inset-0 z-[2147483600] overflow-hidden bg-[#070707] text-white">
-      {!textOnly && story.mediaType === "image" ? <div className="absolute inset-0 opacity-25 blur-3xl" aria-hidden><img src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full scale-125 object-cover" /></div> : null}
+      {!textOnly && story.mediaType === "image" ? <div className="absolute inset-0 opacity-25 blur-3xl" aria-hidden><SafeImg hideOnError src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full scale-125 object-cover" /></div> : null}
       <div className="absolute inset-0 bg-black/58" />
 
       <button type="button" onClick={onClose} className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-50 grid h-11 w-11 place-items-center rounded-full bg-black/45 backdrop-blur-xl hover:bg-black/70" aria-label="Close Stories"><X className="h-5 w-5" /></button>
@@ -218,7 +219,7 @@ export function StoryViewer({ groups, initialGroup, onClose }: { groups: StoryGr
           onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)}
           onTouchEnd={(event) => handleTouchEnd(event.changedTouches[0]?.clientX ?? 0)}
         >
-          {!textOnly && story.mediaType === "image" ? <><div className="absolute inset-0 overflow-hidden opacity-50" aria-hidden><img src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full scale-110 object-cover blur-2xl" /></div><img src={assetUrl(story.mediaUrl)} alt="Story" className="relative z-10 max-h-full w-full object-contain" onError={() => setMediaFailed(true)} /></> : null}
+          {!textOnly && story.mediaType === "image" ? <><div className="absolute inset-0 overflow-hidden opacity-50" aria-hidden><SafeImg hideOnError src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full scale-110 object-cover blur-2xl" /></div><img src={assetUrl(story.mediaUrl)} alt="Story" className="relative z-10 max-h-full w-full object-contain" onError={() => setMediaFailed(true)} /></> : null}
           {story.mediaType === "video" ? <video ref={videoRef} src={assetUrl(story.mediaUrl)} className="relative z-10 h-full w-full object-contain" playsInline autoPlay muted={muted} onLoadedMetadata={() => setMediaFailed(false)} onError={() => setMediaFailed(true)} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration); }} onEnded={goNext} /> : null}
 
           {mediaFailed ? <div className="absolute inset-0 z-40 grid place-items-center bg-[#111] p-8 text-center"><div><X className="mx-auto h-7 w-7 text-white/35" /><p className="mt-4 font-black">Story media could not load</p><p className="mt-1 text-xs text-white/38">The upload may have expired or Storage permissions still need updating.</p><button type="button" onClick={goNext} className="mt-4 rounded-full bg-white px-4 py-2 text-xs font-black text-black">Next Story</button></div></div> : null}

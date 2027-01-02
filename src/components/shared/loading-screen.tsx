@@ -3,7 +3,7 @@
 import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
 
 /** Rec.net-style loading skeleton: top bar, grey strip, hero cards,
- *  section pills, featured panel + feed cards. Dark paper, orange accent. */
+ *  section pills, featured panel + feed cards. Dark paper, Flux blue accent. */
 export function LoadingScreen({ label = "Loading Flux" }: { label?: string }) {
   return (
     <div
