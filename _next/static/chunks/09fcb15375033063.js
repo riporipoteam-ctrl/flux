@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,72227,e=>{"use strict";e.s(["default",()=>l]);var t=e.i(843476),u=e.i(271645),c=e.i(618566),i=e.i(269185);function l(){let e=(0,c.useRouter)();return(0,u.useEffect)(()=>{e.replace("/clubs")},[e]),(0,t.jsx)(i.LoadingScreen,{label:"Opening clubs…"})}}]);
