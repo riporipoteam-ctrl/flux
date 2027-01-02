@@ -88,9 +88,18 @@ export default function AdminCommandCenter() {
     user?.email?.toLowerCase().trim() === "ripo.ripoteam@gmail.com" ||
     profile?.email?.toLowerCase().trim() === "ripo.ripoteam@gmail.com"
   );
-  const [tab, setTab] = useState<AdminTab>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "newaccounts"
-      ? "newaccounts" : "overview");
+  const [tab, setTab] = useState<AdminTab>(() => {
+    if (typeof window === "undefined") return "overview";
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return (["overview", "fluxrec", "newaccounts", "users", "reports", "content", "logs"] as const)
+      .includes(t as AdminTab) ? (t as AdminTab) : "overview";
+  });
+  // Section sidebar drives tabs without a remount.
+  useEffect(() => {
+    const onTab = (e: Event) => setTab((e as CustomEvent<AdminTab>).detail);
+    window.addEventListener("flux-admin-tab", onTab);
+    return () => window.removeEventListener("flux-admin-tab", onTab);
+  }, []);
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [reportCategory, setReportCategory] = useState<"flux" | "fluxrec">("flux");

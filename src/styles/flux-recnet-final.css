@@ -1,11 +1,11 @@
 /* Final rec.net layer (2027-01-02): logo lockup, auth, onboarding, profile.
-   Measured tokens: primary #f16e46, bg #1d1d1d, paper #303030, band #424242,
+   Measured tokens: primary #1d9bf0, bg #1d1d1d, paper #303030, band #424242,
    border #616161, secondary #bdbdbd. Jost headings, Roboto body, Noto labels. */
 
 /* ---- Logo lockup ---- */
 .rn-lockup{display:inline-flex;align-items:center;gap:8px;line-height:1}
 .rn-lockup-mark{display:block;object-fit:contain}
-.rn-lockup-word{display:flex;flex-direction:column;font-family:Jost,Roboto,Arial,sans-serif;font-weight:700;font-size:21px;letter-spacing:.02em;color:#f16e46;line-height:.92;text-transform:uppercase}
+.rn-lockup-word{display:flex;flex-direction:column;font-family:Jost,Roboto,Arial,sans-serif;font-weight:700;font-size:21px;letter-spacing:.02em;color:#1d9bf0;line-height:.92;text-transform:uppercase}
 .rn-shell .rn-logo{display:inline-flex;align-items:center;background:transparent!important;box-shadow:none!important;border:0!important;padding:4px 0}
 .rn-footer .rn-lockup-word{font-size:15px}
 @media(max-width:640px){.rn-lockup-word{font-size:16px}.rn-shell .rn-logo .rn-lockup-mark{width:40px;height:43px}}
@@ -15,19 +15,19 @@
 .flux-auth-layout .flux-auth-hero{background:#424242!important;color:#fff}
 .flux-auth-layout .flux-auth-identity-art h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:#fff}
 .flux-auth-layout .flux-auth-panel{background:#1d1d1d!important}
-.flux-auth-form .flux-auth-eyebrow{color:#f16e46!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.flux-auth-form .flux-auth-eyebrow{color:#1d9bf0!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .flux-auth-form .flux-auth-title{font-family:Jost,Roboto,sans-serif!important;font-weight:700!important;color:#fff!important}
 .flux-auth-form .flux-auth-subtitle{color:#bdbdbd!important}
 .flux-auth-form .flux-field-label{font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;color:#fff}
 .flux-auth-form .flux-auth-input{background:#303030!important;border:1px solid #616161!important;border-radius:8px!important;color:#fff!important}
-.flux-auth-form .flux-auth-input:focus{border-color:#f16e46!important;outline:2px solid rgba(241,110,70,.35);box-shadow:none!important}
+.flux-auth-form .flux-auth-input:focus{border-color:#1d9bf0!important;outline:2px solid rgba(29,155,240,.35);box-shadow:none!important}
 .flux-auth-form .flux-auth-input::placeholder{color:#bdbdbd}
-.flux-auth-form .xxauth-submit,.flux-auth-form .flux-auth-submit{background:#f16e46!important;color:#fff!important;border-radius:8px!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;border:0!important;box-shadow:none!important}
-.flux-auth-form .xxauth-submit:hover,.flux-auth-form .flux-auth-submit:hover{background:#a84d31!important}
+.flux-auth-form .xxauth-submit,.flux-auth-form .flux-auth-submit{background:#1d9bf0!important;color:#fff!important;border-radius:8px!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;border:0!important;box-shadow:none!important}
+.flux-auth-form .xxauth-submit:hover,.flux-auth-form .flux-auth-submit:hover{background:#1470b3!important}
 .flux-auth-form .flux-auth-google{background:#303030!important;border:1px solid #616161!important;border-radius:8px!important;color:#fff!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;box-shadow:none!important}
-.flux-auth-form .flux-auth-error{background:rgba(241,110,70,.14)!important;border:1px solid #f16e46!important;color:#ffb59d!important;border-radius:8px}
+.flux-auth-form .flux-auth-error{background:rgba(29,155,240,.14)!important;border:1px solid #1d9bf0!important;color:#a8d8f8!important;border-radius:8px}
 .flux-auth-form .flux-auth-switch{color:#bdbdbd}
-.flux-auth-form .flux-auth-switch a,.flux-auth-form a{color:#f16e46!important}
+.flux-auth-form .flux-auth-switch a,.flux-auth-form a{color:#1d9bf0!important}
 .flux-auth-form .flux-auth-terms{color:#bdbdbd}
 .flux-auth-layout .xxauth-footer{color:#bdbdbd}
 .rn-auth-brand{display:flex;justify-content:center;padding:28px 16px 4px}
@@ -38,11 +38,37 @@ body:has(.flux-onboarding){background:#1d1d1d}
 .flux-onboarding{background:#1d1d1d!important;color:#fff;font-family:Roboto,Arial,sans-serif}
 .flux-onboarding h1,.flux-onboarding h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:#fff}
 .flux-onboarding button{border-radius:8px}
-.flux-onboarding [class*="bg-primary"],.flux-onboarding .bg-primary{background:#f16e46!important;color:#fff!important}
+.flux-onboarding [class*="bg-primary"],.flux-onboarding .bg-primary{background:#1d9bf0!important;color:#fff!important}
 
 /* ---- Profile polish ---- */
-.rn-shell .rn-profile-banner{background:#f16e46}
-.rn-shell .rn-profile-tabs a.is-active,.rn-shell .rn-profile-tabs button.is-active{color:#f16e46!important;border-bottom:2px solid #f16e46}
+.rn-shell .rn-profile-banner{background:#1d9bf0}
+.rn-shell .rn-profile-tabs a.is-active,.rn-shell .rn-profile-tabs button.is-active{color:#1d9bf0!important;border-bottom:2px solid #1d9bf0}
 .flux-auth-layout *{animation-duration:.01s!important}
-.flux-auth-form .xxauth-submit:disabled{background:#a84d31!important;color:#ffd9cc!important;opacity:.75}
+.flux-auth-form .xxauth-submit:disabled{background:#1470b3!important;color:#d6ecfd!important;opacity:.75}
 @media(max-width:900px){.flux-auth-layout .flux-auth-hero{display:none!important}}
+
+/* Lockup wordmark is Flux blue (beats generic shell link colour). */
+.rn-shell .rn-lockup-word,.rn-footer .rn-lockup-word{color:#1d9bf0}
+/* ---- Profile: Flux blue accent (2027-01-02 colour order) ----
+   Token-scoped to profile surfaces; coordinator swaps the global
+   --rn-accent. Layout/type stay exact rec.net. */
+.rn-profile,.rn-profile-dialog{--rn-accent:#1d9bf0;--rn-accent-hover:#1a8cd8}
+.rn-shell .rn-profile .rn-profile-banner{
+  background:
+    radial-gradient(circle at 18% 30%, rgba(255,255,255,.16) 0 90px, transparent 91px),
+    radial-gradient(circle at 82% 18%, rgba(0,0,0,.16) 0 130px, transparent 131px),
+    linear-gradient(120deg, var(--rn-accent), #0f7fd0 55%, #0b5fa5);
+}
+.rn-shell .rn-profile .rn-profile-tabs button.is-active{color:var(--rn-accent)!important;border-bottom:2px solid var(--rn-accent)}
+.rn-shell .rn-profile .rn-btn-primary{background:var(--rn-accent);border-color:var(--rn-accent)}
+.rn-shell .rn-profile .rn-btn-primary:hover{background:var(--rn-accent-hover)}
+.rn-shell .rn-profile .rn-btn-secondary{border-color:#616161;color:#fff}
+.rn-shell .rn-profile .rn-btn-secondary:hover{border-color:var(--rn-accent)}
+.rn-shell .rn-profile .rn-identity-meta a{color:var(--rn-accent)}
+.rn-shell .rn-profile .rn-vis-toggle button{color:var(--rn-accent);border-color:rgba(29,155,240,.5)}
+.rn-shell .rn-profile .rn-vis-toggle button.is-active{background:var(--rn-accent);color:#fff}
+.rn-shell .rn-profile .rn-photo-cell .rn-photo-toggle{color:var(--rn-accent)}
+.rn-shell .rn-profile .rn-empty a{color:var(--rn-accent)}
+.rn-shell .rn-profile .rn-subscribers button:hover b{color:var(--rn-accent)}
+.rn-profile .rn-photo-note{color:#bdbdbd;font-size:14px;margin:0 0 16px}
+.rn-profile .rn-photo-cell>a{display:block}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SafeImg } from "@/components/shared/safe-img";
 import Link from "next/link";
 import { AlertCircle, ChevronRight, Plus, RefreshCw, Video } from "lucide-react";
 import { UserAvatar } from "@/components/shared/user-avatar";
@@ -139,13 +140,13 @@ function CardPreview({ story, group }: { story: FluxStory; group: StoryGroup }) 
   if (isTextOnlyStory(story)) {
     return <span className={cn("absolute inset-0 flex items-center justify-center p-4 text-center", storyDesignClass(story.designId))}><span className="line-clamp-6 text-base font-black leading-tight text-white drop-shadow-md">{story.text || story.stickers[0]?.value || "Story"}</span></span>;
   }
-  if (story.mediaType === "image") return <img src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />;
+  if (story.mediaType === "image") return <SafeImg src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />;
   return <><UserAvatar user={group.author} size="xl" clickable={false} className="h-full w-full rounded-none object-cover" /><span className="absolute inset-0 bg-gradient-to-br from-black/5 to-black/35" /></>;
 }
 
 function CompactPreview({ story, group }: { story: FluxStory; group: StoryGroup }) {
   if (isTextOnlyStory(story)) return <span className={cn("grid h-full w-full place-items-center p-1 text-center", storyDesignClass(story.designId))}><span className="line-clamp-3 text-[8px] font-black leading-none text-white">{story.text || story.stickers[0]?.value || "Story"}</span></span>;
-  if (story.mediaType === "image") return <img src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full object-cover" />;
+  if (story.mediaType === "image") return <SafeImg src={assetUrl(story.mediaUrl)} alt="" className="h-full w-full object-cover" />;
   return <UserAvatar user={group.author} size="lg" clickable={false} className="h-full w-full" />;
 }
 

@@ -10,6 +10,7 @@
  * buying prompts sign-in.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SafeImg } from "@/components/shared/safe-img";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Coins, Flame, Gift, Star, Trophy } from "lucide-react";
@@ -507,7 +508,7 @@ export default function ShopPage() {
                     <span className="rn-shop-art">
                       {item.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={assetUrl(item.imageUrl)} alt={item.name} />
+                        <SafeImg src={assetUrl(item.imageUrl)} alt={item.name} />
                       ) : (
                         <span className="rn-shop-emoji" aria-hidden="true">{item.previewUrl}</span>
                       )}

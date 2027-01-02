@@ -6,6 +6,7 @@ import {
   getDocs,
   updateDoc,
   query,
+  where,
   orderBy,
   limit,
   serverTimestamp,
@@ -96,6 +97,7 @@ export async function getEvents(max = 40): Promise<FluxEvent[]> {
 }
 
 export async function getEvent(id: string): Promise<FluxEvent | null> {
+  if (!id) return null; // empty segment = invalid Firestore doc ref
   const snap = await getDoc(doc(db, "events", id));
   if (!snap.exists()) return null;
   const e = mapEvent(snap.id, snap.data());
@@ -131,12 +133,33 @@ export async function isAttending(
   eventId: string,
   uid: string
 ): Promise<boolean> {
+  if (!eventId || !uid) return false;
   const att = await getDoc(doc(db, "events", eventId, "attendees", uid));
   return att.exists();
 }
 
 export async function getAttendees(eventId: string): Promise<UserProfile[]> {
+  if (!eventId) return [];
   const snap = await getDocs(collection(db, "events", eventId, "attendees"));
   const users = await Promise.all(snap.docs.map((d) => getUser(d.id)));
   return users.filter(Boolean) as UserProfile[];
+}
+
+/** Events hosted by one user (profile Events tab) — direct host query
+ *  instead of scanning the next 60 events and filtering, which hid a
+ *  host's events whenever 60 sooner events existed. */
+export async function getEventsByHost(
+  hostId: string,
+  max = 60
+): Promise<FluxEvent[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, "events"), where("hostId", "==", hostId), limit(max))
+    );
+    return snap.docs
+      .map((d) => mapEvent(d.id, d.data()))
+      .sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
+  } catch {
+    return [];
+  }
 }

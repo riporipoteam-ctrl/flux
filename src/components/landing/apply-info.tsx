@@ -7,7 +7,7 @@ export const MODERATOR_FORM_URL =
   "https://docs.google.com/forms/d/e/1FAIpQLSeKBJFKwwgEqlBhNT-BAvqRj7I1UseH5lBpo2B3gFXkngT25A/viewform?hl=en";
 
 /* Shared look for the public Creator / Moderator info pages.
-   Rec.net exact UI: dark charcoal cards, orange accent. Exact Flux
+   Rec.net exact UI: dark charcoal cards, Flux blue accent. Exact Flux
    Rec snow logo sits directly on the page — no tile, plate or glow. */
 export const APPLY_CSS = `
 .flux-apply{min-height:100dvh;width:100%;max-width:100vw;overflow-x:hidden;box-sizing:border-box;background:#1b1b1b;color:#ffffff}
@@ -16,15 +16,15 @@ export const APPLY_CSS = `
 @media(max-width:720px){.flux-apply-hero{grid-template-columns:minmax(0,1fr);text-align:center;justify-items:center}.flux-apply-hero>*{min-width:0;max-width:100%}.flux-apply-kicker{letter-spacing:.08em;overflow-wrap:break-word}.flux-apply-btn{width:100%;padding:15px 16px}}
 .flux-apply-logo{width:clamp(140px,22vw,210px);height:clamp(140px,22vw,210px);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .flux-apply-logo img{width:100%;height:100%;object-fit:contain;display:block;background:transparent!important;border-radius:0!important;box-shadow:none!important}
-.flux-apply-kicker{color:#f26a2e;font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:13px;margin:0 0 8px}
+.flux-apply-kicker{color:#1d9bf0;font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:13px;margin:0 0 8px}
 .flux-apply-hero h1{font-size:clamp(34px,5.6vw,58px);line-height:1.03;margin:0 0 12px;font-weight:900}
-.flux-apply-hero h1 span{color:#f26a2e}
+.flux-apply-hero h1 span{color:#1d9bf0}
 .flux-apply-hero p{font-size:clamp(16px,2vw,19px);line-height:1.55;color:#d8d8d8;margin:0 0 22px;max-width:38em}
 @media(max-width:720px){.flux-apply-hero p{margin-inline:auto}}
-.flux-apply-btn{max-width:100%;box-sizing:border-box;text-align:center;display:inline-flex;flex-direction:column;align-items:center;gap:1px;background:#f26a2e;color:#fff!important;text-decoration:none;font-weight:900;font-size:19px;padding:15px 34px;border-radius:12px;transition:background .15s ease}
-.flux-apply-btn:hover{background:#ff7c3f}
+.flux-apply-btn{max-width:100%;box-sizing:border-box;text-align:center;display:inline-flex;flex-direction:column;align-items:center;gap:1px;background:#1d9bf0;color:#fff!important;text-decoration:none;font-weight:900;font-size:19px;padding:15px 34px;border-radius:12px;transition:background .15s ease}
+.flux-apply-btn:hover{background:#4db2f5}
 .flux-apply-btn small{font-weight:600;font-size:12.5px;opacity:.92}
-.flux-apply-btn:focus-visible,.flux-apply-card a:focus-visible{outline:3px solid #ffb38a;outline-offset:3px}
+.flux-apply-btn:focus-visible,.flux-apply-card a:focus-visible{outline:3px solid #a8d8f8;outline-offset:3px}
 .flux-apply-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:22px 0}
 .flux-apply-card{padding:20px;border-radius:14px;border:1px solid #444444;background:#2a2a2a}
 .flux-apply-card h2,.flux-apply-card h3{margin:0 0 8px;font-size:19px}
@@ -34,13 +34,13 @@ export const APPLY_CSS = `
 .flux-apply-section{margin:34px 0 0}
 .flux-apply-section>h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 12px;font-weight:900}
 .flux-apply-section>p{color:#d8d8d8;line-height:1.65;font-size:16.5px;max-width:52em}
-.flux-apply-section a{color:#f26a2e}
+.flux-apply-section a{color:#1d9bf0}
 .flux-apply-cta{margin-top:38px;text-align:center;padding:clamp(24px,4vw,40px);border-radius:14px;border:1px solid #444444;background:#2a2a2a}
 .flux-apply-cta h2{margin:0 0 10px;font-size:clamp(26px,4vw,38px);font-weight:900}
 .flux-apply-cta p{color:#d8d8d8;line-height:1.6;margin:0 auto 22px;max-width:40em}
 .flux-apply-other{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:22px}
 .flux-apply-other a{display:block;padding:20px;border-radius:14px;border:1px solid #444444;background:#2a2a2a;color:#ffffff;text-decoration:none;transition:border-color .15s ease}
-.flux-apply-other a:hover{border-color:#f26a2e}
+.flux-apply-other a:hover{border-color:#1d9bf0}
 .flux-apply-other strong{display:block;font-size:18px;margin-bottom:6px}
 .flux-apply-other span{color:#b8b8b8;font-size:14.5px;line-height:1.5}
 `;

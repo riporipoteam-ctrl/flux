@@ -124,7 +124,7 @@ export function StreamPlayer({
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff6b35] to-[#1d9bf0] shadow-lg shadow-[#1d9bf0]/20">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1d9bf0] to-[#1d9bf0] shadow-lg shadow-[#1d9bf0]/20">
             <Cast className="h-4 w-4 text-white" />
           </div>
           <div className="min-w-0">
@@ -186,7 +186,7 @@ export function StreamPlayer({
         {loading && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#050508]/85">
             <div className="relative">
-              <div className="h-14 w-14 animate-pulse rounded-2xl bg-gradient-to-br from-[#ff6b35]/40 to-[#1d9bf0]/40" />
+              <div className="h-14 w-14 animate-pulse rounded-2xl bg-gradient-to-br from-[#1d9bf0]/40 to-[#1d9bf0]/40" />
               <Loader2 className="absolute inset-0 m-auto h-7 w-7 animate-spin text-white" />
             </div>
             <p className="text-sm font-medium text-white/70">Connecting stream…</p>

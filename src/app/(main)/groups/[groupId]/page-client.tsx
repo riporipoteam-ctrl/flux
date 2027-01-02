@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { SafeImg } from "@/components/shared/safe-img";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -221,7 +222,7 @@ export default function GroupDetailPage(
           <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-background bg-muted text-2xl font-bold">
             {group.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={assetUrl(group.avatarUrl)} alt="" className="h-full w-full object-cover" />
+              <SafeImg src={assetUrl(group.avatarUrl)} alt="" className="h-full w-full object-cover" />
             ) : (
               group.name.slice(0, 1).toUpperCase()
             )}

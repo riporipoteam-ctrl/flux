@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SafeImg } from "@/components/shared/safe-img";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Loader2, Plus, Users, Lock, Globe, Camera, ImageIcon } from "lucide-react";
@@ -92,7 +93,7 @@ export default function GroupsPage() {
         bannerUrl,
         rules,
         extraRanks: extraRank.trim()
-          ? [{ name: extraRank.trim(), color: "#f16e46" }]
+          ? [{ name: extraRank.trim(), color: "#1d9bf0" }]
           : [],
       });
       toast.success("Group created");
@@ -168,7 +169,7 @@ export default function GroupsPage() {
                 <label className="relative flex h-28 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-border bg-muted/40">
                   {bannerPrev ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={assetUrl(bannerPrev)} alt="" className="h-full w-full object-cover" />
+                    <SafeImg src={assetUrl(bannerPrev)} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <span className="flex items-center gap-2 text-sm text-muted-foreground">
                       <ImageIcon className="h-4 w-4" /> Banner
@@ -190,7 +191,7 @@ export default function GroupsPage() {
                   <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-muted">
                     {avatarPrev ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={assetUrl(avatarPrev)} alt="" className="h-full w-full object-cover" />
+                      <SafeImg src={assetUrl(avatarPrev)} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <Camera className="h-5 w-5 text-muted-foreground" />
                     )}
@@ -264,7 +265,7 @@ export default function GroupsPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-[#f16e46]" />
+          <Loader2 className="h-6 w-6 animate-spin text-[#1d9bf0]" />
         </div>
       ) : groups.length === 0 ? (
         <EmptyState
@@ -283,7 +284,7 @@ export default function GroupsPage() {
                 <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-muted text-lg font-bold">
                   {g.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={assetUrl(g.avatarUrl)} alt="" className="h-full w-full object-cover" />
+                    <SafeImg src={assetUrl(g.avatarUrl)} alt="" className="h-full w-full object-cover" />
                   ) : (
                     g.name.slice(0, 1).toUpperCase()
                   )}

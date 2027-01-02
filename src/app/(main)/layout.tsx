@@ -10,6 +10,7 @@ import {
 } from "@/lib/onboarding-state";
 import { LoadingScreen } from "@/components/shared/loading-screen";
 import { RecNetShell } from "@/components/layout/recnet-shell";
+import { SectionSidebarLayout } from "@/components/layout/section-sidebar";
 import { IncomingCallBanner } from "@/components/messages/incoming-call-banner";
 import { RouteProgress } from "@/components/layout/route-progress";
 
@@ -59,7 +60,7 @@ export default function MainLayout({
   const isPublicInfo = PUBLIC_INFO_PATHS.has(routePath);
   const isCall = pathname?.startsWith("/messages/call");
   const isArcade = pathname?.startsWith("/games/arcade");
-  const isStudio = pathname?.startsWith("/studio");
+  const isStudio = routePath === "/studio" || routePath === "/studio/play";
   const isLiveRoom = pathname?.startsWith("/live/create") || isPublicLiveViewer;
   const isImmersive = isCall || isLiveRoom || isArcade;
   const profileCompleted = Boolean(
@@ -116,7 +117,7 @@ export default function MainLayout({
     return (
       <RecNetShell>
         <RouteProgress />
-        {children}
+        <SectionSidebarLayout>{children}</SectionSidebarLayout>
       </RecNetShell>
     );
   }
@@ -202,7 +203,7 @@ export default function MainLayout({
     <RecNetShell>
       <RouteProgress />
       <IncomingCallBanner />
-      {children}
+      <SectionSidebarLayout>{children}</SectionSidebarLayout>
     </RecNetShell>
   );
 }

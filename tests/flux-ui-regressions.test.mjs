@@ -24,11 +24,11 @@ test("mobile visitors can reach messages and notifications and still create post
   assert.match(nav, /setComposeOpen\(true\)/);
 });
 
-test("light is the default; saved dark and dim selections are preserved", () => {
+test("system is the default; saved dark and dim selections are preserved", () => {
   const layout = source("src/app/layout.tsx");
   const provider = source("src/contexts/theme-context.tsx");
   assert.match(layout, /className="light"/);
-  assert.match(provider, /useState<ThemeMode>\("light"\)/);
+  assert.match(provider, /useState<ThemeMode>\("system"\)/);
   assert.match(provider, /\["light", "dim", "dark", "system"\]/);
 });
 

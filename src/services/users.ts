@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  documentId,
   getDoc,
   getDocFromServer,
   getDocs,
@@ -12,6 +13,7 @@ import {
   serverTimestamp,
   runTransaction,
   orderBy,
+  Timestamp,
   type DocumentData,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -25,8 +27,12 @@ import { formatUsername } from "@/lib/utils";
 import { cleanSocialLinks, stripUndefined } from "@/lib/firestore-safe";
 import { COIN_REWARDS } from "@/lib/constants";
 import { DEFAULT_AVATARS } from "@/lib/default-avatars";
-import { fetchCmoRead } from "@/services/flux-fallback";
 import { gameAvatarUrl, isDefaultGameProfileImage } from "@/services/fluxrec-pairing";
+import {
+  fetchGameAccountBio,
+  findGameAccountExact,
+  type GameAccount,
+} from "@/services/game-accounts";
 
 const OWNER_EMAILS = ["ripo.ripoteam@gmail.com"];
 const DEFAULT_AI_LIMIT = 20;
@@ -108,57 +114,182 @@ function mapUser(id: string, data: DocumentData): UserProfile {
 }
 
 
-type GameIdentity = {username:string;displayName:string;profileImage?:string|null};
-const gameIdentityCache = new Map<number, Promise<GameIdentity|null>>();
-function fetchGameIdentity(accountId:number){
-  let hit=gameIdentityCache.get(accountId);
-  if(!hit){
-    hit=(async():Promise<GameIdentity|null>=>{
-      // Cloudflare first (identity source of truth); when it is capped or
-      // unreachable, the CMO backup's public profile carries the same
-      // username/display name/avatar so identity repair still works.
-      try{
-        const r=await fetch(`https://accounts.ripo-ripoteam.workers.dev/account/${accountId}`,{signal:AbortSignal.timeout(20000)});
-        if(r.ok){ const acct=await r.json() as GameIdentity; if(acct?.username) return acct; }
-      }catch{ /* fall through to the backup server */ }
-      const cmo=await fetchCmoRead<{account?:GameIdentity}>(
-        `/fluxsocial/profile/public/${accountId}`,
-        { validate:(d)=>Boolean(d.account?.username) }
-      );
-      return cmo?.account?.username ? cmo.account : null;
+type GameIdentity = {
+  username: string;
+  displayName: string;
+  profileImage?: string | null;
+  avatarUrl?: string | null;
+  bannerUrl?: string | null;
+  bio?: string | null;
+};
+const gameIdentityCache = new Map<number, Promise<GameIdentity | null>>();
+function fetchGameIdentity(accountId: number) {
+  let hit = gameIdentityCache.get(accountId);
+  if (!hit) {
+    hit = (async (): Promise<GameIdentity | null> => {
+      // One parser for every server shape (CMO nested, Cloudflare flat,
+      // /account identity) — see game-profile.ts. It also resolves the
+      // in-game banner/background and bio, which the old identity fetch
+      // dropped, so the profile banner never loaded from the game.
+      const { fetchPublicGameProfile } = await import("./game-profile");
+      const game = await fetchPublicGameProfile(accountId).catch(() => null);
+      if (!game?.username) return null;
+      return {
+        username: game.username,
+        displayName: game.displayName || game.username,
+        avatarUrl: game.avatarUrl,
+        bannerUrl: game.bannerUrl,
+        bio: game.bio,
+      };
     })();
-    gameIdentityCache.set(accountId,hit);
+    gameIdentityCache.set(accountId, hit);
+    void hit.then((v) => {
+      if (!v && gameIdentityCache.get(accountId) === hit)
+        gameIdentityCache.delete(accountId);
+    });
   }
   return hit;
 }
 export function gameAccountIdFromEmail(email?:string|null):number|null{
   const m=/^fluxrec-(\d+)@flux\.sitey\.my$/i.exec(email||""); return m?Number(m[1]):null;
 }
-function identityLooksBroken(p:UserProfile):boolean{
-  const id=gameAccountIdFromEmail(p.email); if(!id) return false;
-  return !String(p.username||"").trim() || p.displayName===`fluxrec-${id}` || !p.avatarUrl || p.avatarUrl.startsWith("/avatars/") || isDefaultGameProfileImage(p.avatarUrl);
+/** Site avatar is a placeholder/preset, not a picture the user chose. */
+function avatarIsPlaceholder(p: UserProfile): boolean {
+  return (
+    !p.avatarUrl ||
+    p.avatarUrl.startsWith("/avatars/") ||
+    isDefaultGameProfileImage(p.avatarUrl)
+  );
 }
-/** Game account is identity source of truth: overlay real username/display/avatar
- * whenever a game-linked profile doc still carries placeholder identity
- * (empty username, "fluxrec-{id}" display, default preset avatar). This runs
- * on every profile read — posts, header, profile — not just the Flux Rec page. */
-export async function healGameIdentity(profile:UserProfile):Promise<UserProfile>{
-  const id=gameAccountIdFromEmail(profile.email) ?? profile.fluxRecAccountId ?? null;
-  if(!id || !identityLooksBroken(profile)) return profile;
-  const acct=await fetchGameIdentity(id); if(!acct?.username) return profile;
-  return {...profile, username:acct.username, displayName:acct.displayName||acct.username,
-    avatarUrl: gameAvatarUrl(acct.profileImage) ?? profile.avatarUrl,
-    fluxRecAccountId:id, onboardingComplete:true};
+/** Site avatar is a (possibly stale) copy of a game picture. */
+function avatarIsGameCopy(p: UserProfile): boolean {
+  return Boolean(
+    p.avatarUrl && /\.workers\.dev\//.test(p.avatarUrl)
+  );
+}
+/**
+ * Game account is identity source of truth for game-linked profiles.
+ * Reconcile on EVERY read (cached per session), not only when the doc
+ * still carries placeholder identity: a player who changed their
+ * in-game picture/banner/bio must see the new one on their profile,
+ * in the nav and on their posts — the old placeholder-only check left
+ * the stale copy in place forever ("profile picture bugged").
+ * A custom site upload (non-game URL) on a non-game-email account is
+ * the user's chosen site picture and is kept; site banner/bio likewise
+ * win when set, game values fill the gaps.
+ */
+export async function healGameIdentity(profile: UserProfile): Promise<UserProfile> {
+  const gameEmailId = gameAccountIdFromEmail(profile.email);
+  const id = gameEmailId ?? profile.fluxRecAccountId ?? null;
+  if (!id) return profile;
+  const acct = await fetchGameIdentity(id);
+  if (!acct?.username) return profile;
+  const gameAvatar = acct.avatarUrl ?? gameAvatarUrl(acct.profileImage);
+  const useGameAvatar =
+    gameAvatar &&
+    (gameEmailId !== null || avatarIsPlaceholder(profile) || avatarIsGameCopy(profile));
+  return {
+    ...profile,
+    username:
+      gameEmailId !== null || !String(profile.username || "").trim()
+        ? acct.username
+        : profile.username,
+    displayName:
+      gameEmailId !== null ||
+      !profile.displayName ||
+      profile.displayName === `fluxrec-${id}`
+        ? acct.displayName || acct.username
+        : profile.displayName,
+    avatarUrl: useGameAvatar ? gameAvatar : profile.avatarUrl,
+    bannerUrl: profile.bannerUrl ?? acct.bannerUrl ?? null,
+    bio: profile.bio?.trim() ? profile.bio : acct.bio ?? profile.bio,
+    fluxRecAccountId: id,
+    onboardingComplete: true,
+  };
 }
 
 export async function getUser(uid: string): Promise<UserProfile | null> {
+  if (!uid) return null;
   const snap = await getDoc(doc(db, "users", uid));
   if (!snap.exists()) return null;
   return healGameIdentity(mapUser(snap.id, snap.data()));
 }
 
+/** Synthetic uid for a game-only account (no Firestore users doc yet).
+ * Never a Firebase uid: email stays empty so auth lookups fail closed,
+ * and followers/posts counts stay 0 rather than invented numbers. */
+export function gameOnlyUid(accountId: number): string {
+  return `game:${accountId}`;
+}
+export function isGameOnlyUid(uid: string): boolean {
+  return uid.startsWith("game:");
+}
+
+/** Minimal real profile for a game-only account, rendered from game data
+ * (username/display/avatar/banner/joined/bio) so search results link to a
+ * working profile instead of "not found". Rooms on that profile already
+ * resolve by creator username from the game backend. */
+export function gameAccountToProfile(account: GameAccount, bio = ""): UserProfile {
+  const created = account.createdAt ? new Date(account.createdAt) : null;
+  return {
+    ...mapUser(gameOnlyUid(account.accountId), {}),
+    username: account.username,
+    displayName: account.displayName || account.username,
+    bio,
+    avatarUrl: gameAvatarUrl(account.profileImage),
+    bannerUrl: gameAvatarUrl(account.bannerImage),
+    isVerified: account.isDeveloper === true || account.isModerator === true,
+    verifiedType: account.isDeveloper ? "flux" : null,
+    isAdmin: account.isDeveloper === true,
+    fluxRecAccountId: account.accountId,
+    isJunior: account.isJunior === true,
+    onboardingComplete: true,
+    createdAt:
+      created && !Number.isNaN(created.getTime()) ? Timestamp.fromDate(created) : null,
+  };
+}
+
+/**
+ * Social profiles whose reserved username starts with the prefix, via the
+ * usernames collection (doc id = lowercase username). This is the partial
+ * match that keeps working past the 200-doc users scan window: a profile
+ * at position 500 still resolves for "Ripo" as long as it reserved its
+ * username. Public-read, works signed out.
+ */
+export async function searchSocialProfilesByUsernamePrefix(
+  prefix: string,
+  max = 20
+): Promise<UserProfile[]> {
+  const lower = formatUsername(prefix);
+  if (!/^[a-z0-9_]{2,20}$/.test(lower)) return [];
+  const snap = await getDocs(
+    query(
+      collection(db, "usernames"),
+      where(documentId(), ">=", lower),
+      where(documentId(), "<", `${lower}\uf8ff`),
+      limit(Math.max(1, Math.min(30, max)))
+    )
+  ).catch(() => null);
+  if (!snap || snap.empty) return [];
+  const uids = [
+    ...new Set(
+      snap.docs
+        .map((d) => d.data()?.uid)
+        .filter((uid): uid is string => typeof uid === "string" && Boolean(uid))
+    ),
+  ];
+  const profiles = await Promise.all(
+    uids.map(async (uid) => {
+      const userSnap = await getDoc(doc(db, "users", uid)).catch(() => null);
+      return userSnap?.exists() ? mapUser(userSnap.id, userSnap.data()) : null;
+    })
+  );
+  return profiles.filter((p): p is UserProfile => Boolean(p?.username));
+}
+
 export async function getUserByUsername(username: string): Promise<UserProfile | null> {
   const uname = formatUsername(username);
+  if (!uname) return null; // empty segment = invalid Firestore doc ref
   // Usernames keep their original case on the profile (game usernames like
   // "Ripo6000"); the reservation collection is keyed lowercase, so resolve
   // through it first and fall back to the legacy exact query.
@@ -166,7 +297,8 @@ export async function getUserByUsername(username: string): Promise<UserProfile |
   const reservedUid = reservation?.exists() ? reservation.data()?.uid : null;
   if (typeof reservedUid === "string" && reservedUid) {
     const userSnap = await getDoc(doc(db, "users", reservedUid));
-    if (userSnap.exists()) return mapUser(userSnap.id, userSnap.data());
+    if (userSnap.exists())
+      return healGameIdentity(mapUser(userSnap.id, userSnap.data()));
   }
   // Stored usernames keep game case ("Ripo6000"); the lowercase query alone
   // never matches them, so also try the exact input case.
@@ -178,9 +310,16 @@ export async function getUserByUsername(username: string): Promise<UserProfile |
       query(collection(db, "users"), where("username", "==", uname), limit(1))
     );
   }
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return mapUser(d.id, d.data());
+  if (!snap.empty) {
+    const d = snap.docs[0];
+    return healGameIdentity(mapUser(d.id, d.data()));
+  }
+  // No social profile: a game-only account still has a real profile,
+  // rendered from game data. Exact username only — never guess a prefix.
+  const gameAccount = await findGameAccountExact(username).catch(() => null);
+  if (!gameAccount) return null;
+  const bio = await fetchGameAccountBio(gameAccount.accountId).catch(() => "");
+  return gameAccountToProfile(gameAccount, bio);
 }
 
 export async function ensureUserDocument(
@@ -239,8 +378,10 @@ export async function ensureUserDocument(
         if (acct?.username) {
           repair.username = acct.username;
           repair.displayName = acct.displayName || acct.username;
-          const avatarUrl = gameAvatarUrl(acct.profileImage);
+          const avatarUrl = acct.avatarUrl ?? gameAvatarUrl(acct.profileImage);
           if (avatarUrl) repair.avatarUrl = avatarUrl;
+          if (!data.bannerUrl && acct.bannerUrl) repair.bannerUrl = acct.bannerUrl;
+          if (!String(data.bio || "").trim() && acct.bio) repair.bio = acct.bio;
           repair.fluxRecAccountId = Number(gameMatch[1]);
           repair.onboardingComplete = true;
           try {
@@ -423,7 +564,9 @@ export async function updateUserProfile(
     });
   }
 
-  if (payload.avatarUrl === "" || payload.avatarUrl === undefined) payload.avatarUrl = DEFAULT_AVATARS[0].src;
+  // A cleared avatar stays cleared (initials/game picture render); the
+  // old preset substitution silently replaced the in-game picture.
+  if (payload.avatarUrl === "") payload.avatarUrl = null;
   await updateDoc(doc(db, "users", uid), stripUndefined(payload));
 }
 
@@ -475,7 +618,7 @@ export async function searchUsers(term: string, max = 20): Promise<UserProfile[]
   // never matched a capitalised username, which is why signed-out
   // People search for "Ripo" returned empty. users/usernames are
   // public-read in firestore.rules, so this works signed out.
-  const [snap, exact] = await Promise.all([
+  const [snap, exact, prefixProfiles] = await Promise.all([
     // No onboardingComplete filter: game-linked profiles may not carry
     // that field (mapUser treats them as complete), and the equality
     // query silently excluded them from search.
@@ -483,14 +626,24 @@ export async function searchUsers(term: string, max = 20): Promise<UserProfile[]
     // Exact username reservation resolves even if the profile is past
     // the scan window above.
     getUserByUsername(term.trim()).catch(() => null),
+    // Username-prefix reservations resolve partial matches past the
+    // 200-doc scan window too ("Ripo" -> Ripo6000 at any position).
+    searchSocialProfilesByUsernamePrefix(term.trim(), max).catch(
+      () => [] as UserProfile[]
+    ),
   ]);
-  const matches = snap.docs
-    .map((d) => mapUser(d.id, d.data()))
-    .filter(
-      (u) =>
-        u.username.toLowerCase().includes(lower) ||
-        u.displayName.toLowerCase().includes(lower)
-    );
+  const byUid = new Map<string, UserProfile>();
+  for (const profile of [
+    ...snap.docs.map((d) => mapUser(d.id, d.data())),
+    ...prefixProfiles,
+  ]) {
+    if (profile.username && !byUid.has(profile.uid)) byUid.set(profile.uid, profile);
+  }
+  const matches = [...byUid.values()].filter(
+    (u) =>
+      u.username.toLowerCase().includes(lower) ||
+      u.displayName.toLowerCase().includes(lower)
+  );
   const ranked = matches.sort((a, b) => {
     const score = (u: UserProfile) =>
       u.username.toLowerCase() === lower
@@ -502,10 +655,14 @@ export async function searchUsers(term: string, max = 20): Promise<UserProfile[]
             : 3;
     return score(a) - score(b) || b.followersCount - a.followersCount;
   });
-  const out = exact
-    ? [exact, ...ranked.filter((u) => u.uid !== exact.uid)]
+  // searchUsers feeds message/gift/shop pickers that need a real social
+  // uid, so a game-only exact match is excluded here; People search
+  // (flux-search) merges game accounts explicitly with honest labelling.
+  const socialExact = exact && !isGameOnlyUid(exact.uid) ? exact : null;
+  const out = socialExact
+    ? [socialExact, ...ranked.filter((u) => u.uid !== socialExact.uid)]
     : ranked;
-  return out.slice(0, max);
+  return Promise.all(out.slice(0, max).map((u) => healGameIdentity(u)));
 }
 
 export async function muteUser(uid: string, targetId: string): Promise<void> {

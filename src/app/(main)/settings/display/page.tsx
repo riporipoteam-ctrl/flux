@@ -15,7 +15,7 @@ const ACCENT_SWATCH: Record<AccentColor, string> = {
   yellow: "#ffd400",
   pink: "#f91880",
   purple: "#7856ff",
-  orange: "#ff7a00",
+  orange: "#1d9bf0",
   green: "#00ba7c",
 };
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronRight, Download, Newspaper, Warehouse } from "lucide-react";
 import { WINDOWS_DOWNLOAD } from "@/components/landing/platform-downloads";
 import { assetUrl } from "@/lib/asset-url";
-import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
+import { FluxRecLogo, SNOW_LOGO_DATA_URL } from "@/components/recnet/flux-rec-logo";
 
 /**
  * Signed-out landing for flux.sitey.my root, rec.net home structure:
@@ -70,7 +70,8 @@ function useLatestRelease(): ReleaseInfo {
   return info;
 }
 
-const SNOW_LOGO = "/brand/flux-rec-snow-logo.png";
+// Exact snow logo, embedded (public/brand/flux-rec-snow-logo.png does not exist in repo).
+const SNOW_LOGO = SNOW_LOGO_DATA_URL;
 
 function TopBar() {
   return (
@@ -113,7 +114,7 @@ export function WelcomeLanding() {
             <Link href="/creators" className="rn-hero-card">
               <span className="rn-hero-art">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={assetUrl(SNOW_LOGO)} alt="" className="is-logo" />
+                <img src={SNOW_LOGO} alt="" className="is-logo" />
               </span>
               <span className="rn-hero-caption">
                 <span>Creator Hub<small>Programs, rewards and creator tools</small></span>
@@ -232,7 +233,7 @@ export function DownloadBanner() {
   return (
     <section aria-label="Download Flux Rec" className="flux-dl-banner">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="flux-dl-banner-icon" src={assetUrl(SNOW_LOGO)} width={52} height={52} alt="Flux Rec" />
+      <img className="flux-dl-banner-icon" src={SNOW_LOGO} width={52} height={52} alt="Flux Rec" />
       <div className="flux-dl-banner-text">
         <strong>Welcome to Flux Rec</strong>
         <span>

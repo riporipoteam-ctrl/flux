@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { SafeImg } from "@/components/shared/safe-img";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -116,7 +117,7 @@ export default function GamesHub() {
       <main className="pb-28 lg:pb-12">
         <section className="flux10-games-hero">
           <Link href={gameHref(hero)} className="flux10-games-hero-media group block">
-            <img src={assetUrl(hero.thumbnail)} alt={hero.title} loading="eager" decoding="async" />
+            <SafeImg src={assetUrl(hero.thumbnail)} alt={hero.title} loading="eager" decoding="async" />
             <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-4 p-5 sm:p-7">
               <span className="rounded-full border border-white/20 bg-black/55 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.13em] text-white backdrop-blur-md">Featured · {hero.dimension}</span>
               <span className="grid h-11 w-11 place-items-center rounded-full bg-white text-black shadow-xl transition-transform group-hover:scale-105"><ArrowRight className="h-5 w-5" /></span>
@@ -216,7 +217,7 @@ function GameCard({ game, favorite, onFavorite }: { game: BrowserGame; favorite:
   return (
     <article className="flux10-game-card group">
       <Link href={gameHref(game)} className="flux10-game-media relative block">
-        <img src={assetUrl(game.thumbnail)} alt={game.title} loading="lazy" decoding="async" />
+        <SafeImg src={assetUrl(game.thumbnail)} alt={game.title} loading="lazy" decoding="async" />
         <span className="absolute bottom-3 left-3 rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[9px] font-black uppercase tracking-[.11em] text-white backdrop-blur-md">{game.dimension}</span>
       </Link>
       <div className="p-4">
@@ -229,5 +230,5 @@ function GameCard({ game, favorite, onFavorite }: { game: BrowserGame; favorite:
 }
 
 function MiniGameCard({ game }: { game: BrowserGame }) {
-  return <Link href={gameHref(game)} className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 transition hover:-translate-y-0.5 hover:border-primary/40"><div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-black"><img src={assetUrl(game.thumbnail)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{game.title}</p><p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[.09em] text-muted-foreground">{game.dimension} · instant play</p></div><ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" /></Link>;
+  return <Link href={gameHref(game)} className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 transition hover:-translate-y-0.5 hover:border-primary/40"><div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-black"><SafeImg src={assetUrl(game.thumbnail)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{game.title}</p><p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[.09em] text-muted-foreground">{game.dimension} · instant play</p></div><ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" /></Link>;
 }

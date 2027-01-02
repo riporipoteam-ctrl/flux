@@ -32,7 +32,6 @@ export const ACCENTS: AccentColor[] = [
   "yellow",
   "pink",
   "purple",
-  "orange",
   "green",
 ];
 

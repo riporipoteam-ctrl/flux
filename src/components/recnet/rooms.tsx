@@ -120,7 +120,9 @@ export async function fetchUnifiedRooms(): Promise<{
       key: `pub-${room.id}`,
       name: room.name.replace(/\s+/g, ""),
       description: room.description,
-      imageUrl: seed ? null : roomThumbUrl(room),
+      // Seed entries carry real local /game-thumbs/*.png artwork — keep
+      // the image; only their invented stats are nulled below.
+      imageUrl: roomThumbUrl(room),
       creatorName: room.authorName,
       // Seed fallback stats are invented client-side — never display.
       visits: seed ? null : room.visits,
@@ -153,13 +155,11 @@ export function RoomCard({ room }: { room: RoomEntry }) {
           </small>
         </span>
       </span>
-      {room.imageUrl ? (
-        <SafeImg src={room.imageUrl} alt="" />
-      ) : (
-        <span className="rn-room-art rn-room-art-plain" aria-hidden="true">
-          ^{room.name}
-        </span>
-      )}
+      <SafeImg
+        src={room.imageUrl || "/game-thumbs/DefaultRoomImage.png"}
+        fallbackSrc="/game-thumbs/DefaultRoomImage.png"
+        alt=""
+      />
       <span className="rn-room-foot">
         {room.visits !== null || room.cheers !== null ? (
           <small className="rn-room-stats">

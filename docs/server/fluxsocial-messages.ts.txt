@@ -1,0 +1,272 @@
+/**
+ * Flux Social website messages — the in-game inbox, over the website session.
+ *
+ * DROP-IN for rrflux `server/apps/accounts/src/fluxsocial-messages.ts`
+ * (kept as .txt in the website repo so the site build never compiles it).
+ * Wire-up in accounts.app.ts (3 lines):
+ *
+ *   import { registerFluxSocialMessages } from './fluxsocial-messages'
+ *   // …after `const app = new Hono<App>()…` chain starts, before export:
+ *   registerFluxSocialMessages(app)
+ *
+ * Why here and not the chat worker: chat only accepts the game client's
+ * JWT and serves no CORS, while the website holds the opaque Flux Social
+ * session. Accounts already has everything needed — CORS, the session
+ * resolver, the shared D1 (same `message_thread`/`thread_member`/`message`
+ * tables the game reads), and the notifications hub binding. No schema
+ * change, no migration.
+ *
+ * Routes (Bearer website session OR game JWT):
+ *   GET  /fluxsocial/messages/threads?limit=50
+ *   GET  /fluxsocial/messages/threads/:id?limit=50&before=<messageId>
+ *   POST /fluxsocial/messages/threads        { playerIds, text?, name? }
+ *   POST /fluxsocial/messages/threads/:id    { text }
+ *   POST /fluxsocial/messages/threads/:id/read { messageId? }
+ *
+ * Sending posts the exact envelope the game posts and pushes
+ * ChatMessageReceived to every member (sender included, like chat does),
+ * so website → game is live. Read state is the shared per-member
+ * last_read_message_id, so read/unread matches on both surfaces.
+ */
+
+import { getAccountsByIds } from '@repo/domain'
+import { validateAndGetAccountId } from '@repo/jwt'
+
+import { censorSwears } from '../../api/src/sanitize'
+import {
+	getThreadMessages,
+	type ChatMessage,
+} from '../../chat/src/message-db'
+import {
+	getOrCreateThreadWithMembers,
+	getThreadForPlayer,
+	getThreadMemberIds,
+	getThreadsForPlayer,
+	isThreadMember,
+	markThreadRead,
+	postMessage,
+	setThreadName,
+	type ChatThread,
+} from '../../chat/src/thread-db'
+import { NotificationType } from '../../notify/src/notification-types'
+import { getAccountIdBySession } from './fluxsocial-db'
+
+import type { Context, Hono } from 'hono'
+import type { App } from './context'
+
+const MAX_MEMBERS = 50
+const MAX_TEXT_LENGTH = 2000
+const HUB_INSTANCE = 'global'
+
+/** Website session token OR game JWT — same rule as fluxAccountId. */
+async function callerId(c: Context<App>): Promise<number | null> {
+	const jwt = await validateAndGetAccountId(c.req.raw, await c.env.JWT_SECRET.get())
+	if (jwt !== null) return jwt
+	const header = c.req.header('Authorization')
+	if (!header || !header.toLowerCase().startsWith('bearer ')) return null
+	const token = header.slice('bearer '.length).trim()
+	return token ? getAccountIdBySession(c.env.DB, token) : null
+}
+
+function unauthorized(c: Context<App>) {
+	return c.json({ error: 'Sign in with your Flux Rec account.' }, 401)
+}
+
+async function jsonBody(c: Context<App>): Promise<Record<string, unknown>> {
+	const parsed = await c.req.json().catch(() => null)
+	return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+		? (parsed as Record<string, unknown>)
+		: {}
+}
+
+function cleanText(value: unknown): string {
+	return typeof value === 'string' ? value.trim().slice(0, MAX_TEXT_LENGTH) : ''
+}
+
+/** Same profanity mask the chat worker applies to envelope Data. */
+function censorContents(contents: string): string {
+	let envelope: unknown
+	try {
+		envelope = JSON.parse(contents)
+	} catch {
+		return censorSwears(contents)
+	}
+	if (typeof envelope !== 'object' || envelope === null || Array.isArray(envelope)) {
+		return censorSwears(contents)
+	}
+	const fields = envelope as Record<string, unknown>
+	if (typeof fields.Data !== 'string') return contents
+	const censored = censorSwears(fields.Data)
+	return censored === fields.Data ? contents : JSON.stringify({ ...fields, Data: censored })
+}
+
+function textContents(text: string): string {
+	return censorContents(JSON.stringify({ Type: 0, Version: 1, Data: text }))
+}
+
+/** Push ChatMessageReceived to the whole thread, sender included (chat parity). */
+async function pushChatMessage(c: Context<App>, message: ChatMessage): Promise<void> {
+	try {
+		const hub = c.env.RECFLARE_NOTIFICATIONS_HUB.getByName(HUB_INSTANCE)
+		const members = await getThreadMemberIds(c.env.DB, message.chatThreadId)
+		await hub.notifyPlayers(members, NotificationType.ChatMessageReceived, { ...message })
+	} catch (err) {
+		console.error('fluxsocial messages: push failed', err)
+	}
+}
+
+/**
+ * Enrich threads with unreadCount (mine) and otherReadMessageId (the
+ * furthest message every other member has read — website "Read" receipt).
+ * One grouped query for the whole list.
+ */
+async function enrich(
+	c: Context<App>,
+	me: number,
+	threads: ChatThread[]
+): Promise<Array<ChatThread & { unreadCount: number; otherReadMessageId: number }>> {
+	if (threads.length === 0) return []
+	const ids = threads.map((t) => t.chatThreadId)
+	const placeholders = ids.map((_, i) => `?${i + 2}`).join(', ')
+	const { results } = await c.env.DB.prepare(
+		`SELECT tm.chat_thread_id AS tid,
+		        MIN(CASE WHEN tm.player_id <> ?1 THEN COALESCE(tm.last_read_message_id, 0) END) AS other_read,
+		        (SELECT COUNT(*) FROM message m
+		          WHERE m.chat_thread_id = tm.chat_thread_id
+		            AND m.sender_player_id <> ?1
+		            AND m.sender_player_id <> -5
+		            AND m.chat_message_id > COALESCE(
+		                  (SELECT last_read_message_id FROM thread_member
+		                    WHERE chat_thread_id = tm.chat_thread_id AND player_id = ?1), 0)
+		        ) AS unread
+		   FROM thread_member tm
+		  WHERE tm.chat_thread_id IN (${placeholders})
+		  GROUP BY tm.chat_thread_id`
+	)
+		.bind(me, ...ids)
+		.all<{ tid: number; other_read: number | null; unread: number }>()
+	const byId = new Map(results.map((r) => [r.tid, r]))
+	return threads.map((t) => ({
+		...t,
+		unreadCount: byId.get(t.chatThreadId)?.unread ?? 0,
+		otherReadMessageId: byId.get(t.chatThreadId)?.other_read ?? 0,
+	}))
+}
+
+export function registerFluxSocialMessages(app: Hono<App>): void {
+	app
+		.get('/fluxsocial/messages/threads', async (c) => {
+			const me = await callerId(c)
+			if (me === null) return unauthorized(c)
+			const limit = Math.min(Math.max(Number.parseInt(c.req.query('limit') ?? '50', 10) || 50, 1), 100)
+			const threads = await getThreadsForPlayer(c.env.DB, me, { limit })
+			c.header('Cache-Control', 'private, no-store, max-age=0')
+			return c.json({ me, threads: await enrich(c, me, threads) })
+		})
+
+		.get('/fluxsocial/messages/threads/:id{[0-9]+}', async (c) => {
+			const me = await callerId(c)
+			if (me === null) return unauthorized(c)
+			const threadId = Number.parseInt(c.req.param('id'), 10)
+			const thread = await getThreadForPlayer(c.env.DB, threadId, me)
+			if (thread === null) return c.json({ error: 'Conversation not found.' }, 404)
+			const limit = Math.min(Math.max(Number.parseInt(c.req.query('limit') ?? '50', 10) || 50, 1), 100)
+			const before = Number.parseInt(c.req.query('before') ?? '', 10)
+			const messages = await getThreadMessages(c.env.DB, threadId, {
+				limit,
+				...(Number.isInteger(before) && before > 0 ? { before } : {}),
+			})
+			const [enriched] = await enrich(c, me, [thread])
+			c.header('Cache-Control', 'private, no-store, max-age=0')
+			return c.json({ me, thread: enriched, messages })
+		})
+
+		.post('/fluxsocial/messages/threads', async (c) => {
+			const me = await callerId(c)
+			if (me === null) return unauthorized(c)
+			const body = await jsonBody(c)
+			const targets = [
+				...new Set(
+					(Array.isArray(body.playerIds) ? body.playerIds : [])
+						.map((v) => Number(v))
+						.filter((n) => Number.isInteger(n) && n > 0 && n !== me)
+				),
+			]
+			if (targets.length === 0) return c.json({ error: 'Pick at least one player.' }, 400)
+			if (targets.length + 1 > MAX_MEMBERS) {
+				return c.json({ error: `Group chats support up to ${MAX_MEMBERS} people.` }, 400)
+			}
+			// Every target must be a real game account — no ghost threads.
+			const found = new Set((await getAccountsByIds(c.env.DB, targets)).map((a) => a.accountId))
+			if (targets.some((id) => !found.has(id))) {
+				return c.json({ error: 'That player could not be found.' }, 404)
+			}
+			const { chatThreadId, created } = await getOrCreateThreadWithMembers(
+				c.env.DB,
+				[me, ...targets],
+				me
+			)
+			const name = cleanText(body.name).slice(0, 128)
+			if (name) await setThreadName(c.env.DB, chatThreadId, name)
+			if (created) {
+				// Announce the new thread in-game (the "started a chat" notice),
+				// exactly like /thread/withmembers does.
+				const [latest] = await getThreadMessages(c.env.DB, chatThreadId, { limit: 1 })
+				if (latest) await pushChatMessage(c, latest)
+			}
+			const text = cleanText(body.text)
+			let message: ChatMessage | null = null
+			if (text) {
+				message = await postMessage(c.env.DB, {
+					chatThreadId,
+					senderPlayerId: me,
+					contents: textContents(text),
+				})
+				await pushChatMessage(c, message)
+				await markThreadRead(c.env.DB, chatThreadId, me, message.chatMessageId)
+			}
+			const thread = await getThreadForPlayer(c.env.DB, chatThreadId, me)
+			if (thread === null) return c.json({ error: 'Conversation not found.' }, 404)
+			const [enriched] = await enrich(c, me, [thread])
+			return c.json({ me, thread: enriched, message, created })
+		})
+
+		.post('/fluxsocial/messages/threads/:id{[0-9]+}', async (c) => {
+			const me = await callerId(c)
+			if (me === null) return unauthorized(c)
+			const threadId = Number.parseInt(c.req.param('id'), 10)
+			if (!(await isThreadMember(c.env.DB, threadId, me))) {
+				return c.json({ error: 'Conversation not found.' }, 404)
+			}
+			const text = cleanText((await jsonBody(c)).text)
+			if (!text) return c.json({ error: 'Write a message first.' }, 400)
+			const message = await postMessage(c.env.DB, {
+				chatThreadId: threadId,
+				senderPlayerId: me,
+				contents: textContents(text),
+			})
+			await pushChatMessage(c, message)
+			await markThreadRead(c.env.DB, threadId, me, message.chatMessageId)
+			const thread = await getThreadForPlayer(c.env.DB, threadId, me)
+			const [enriched] = thread ? await enrich(c, me, [thread]) : [null]
+			return c.json({ me, message, thread: enriched })
+		})
+
+		.post('/fluxsocial/messages/threads/:id{[0-9]+}/read', async (c) => {
+			const me = await callerId(c)
+			if (me === null) return unauthorized(c)
+			const threadId = Number.parseInt(c.req.param('id'), 10)
+			if (!(await isThreadMember(c.env.DB, threadId, me))) {
+				return c.json({ error: 'Conversation not found.' }, 404)
+			}
+			const messageId = Number((await jsonBody(c)).messageId)
+			await markThreadRead(
+				c.env.DB,
+				threadId,
+				me,
+				Number.isInteger(messageId) && messageId > 0 ? messageId : undefined
+			)
+			const thread = await getThreadForPlayer(c.env.DB, threadId, me)
+			return c.json({ success: true, lastReadMessageId: thread?.lastReadMessageId ?? 0 })
+		})
+}

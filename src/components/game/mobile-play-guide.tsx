@@ -93,7 +93,7 @@ export function MobilePlayGuide({
         {/* Hangout */}
         <div className="flex flex-col rounded-2xl border border-border bg-background/60 p-4">
           <div className="mb-2 flex items-center gap-2 text-sm font-bold">
-            <AppWindow className="h-4 w-4 text-[#ff6b35]" />
+            <AppWindow className="h-4 w-4 text-[#1d9bf0]" />
             1 · Install &amp; play (no PC)
           </div>
           <p className="mb-3 flex-1 text-xs text-muted-foreground">
@@ -102,7 +102,7 @@ export function MobilePlayGuide({
             Capacitor. Firebase = backend. Works when your PC is off.
           </p>
           <Button
-            className="w-full bg-[#ff6b35] text-white hover:bg-[#ff6b35]/90"
+            className="w-full bg-[#1d9bf0] text-white hover:bg-[#1d9bf0]/90"
             onClick={onPlayHangout}
           >
             <Gamepad2 className="h-4 w-4" />

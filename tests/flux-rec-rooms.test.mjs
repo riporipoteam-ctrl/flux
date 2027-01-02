@@ -93,10 +93,10 @@ test("unavailable feeds return null with no cache, saved rooms on 429", async ()
   assert.equal(stale[0].name, "RecCenter");
 });
 
-test("public rooms: CMO first with creator enrichment, Cloudflare untouched", async () => {
+test("public rooms: Cloudflare first, CMO fallback with creator enrichment", async () => {
   let cfCalls = 0;
   const api = load(
-    async () => { cfCalls++; throw new Error("Cloudflare must not be called"); },
+    async () => { cfCalls++; throw new Error("Cloudflare down"); },
     new Map(),
     {
       fetchCmoRead: async (path) => {
@@ -111,7 +111,7 @@ test("public rooms: CMO first with creator enrichment, Cloudflare untouched", as
     }
   );
   const rooms = await api.fetchFluxRecRooms();
-  assert.equal(cfCalls, 0);
+  assert.equal(cfCalls, 1); // CF tried first, CMO serves on failure
   assert.equal(rooms.length, 1);
   assert.equal(rooms[0].name, "Backup Room");
   assert.equal(rooms[0].visits, 5);

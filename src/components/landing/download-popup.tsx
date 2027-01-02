@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SNOW_LOGO_DATA_URL } from "@/components/recnet/flux-rec-logo";
 
 /**
  * Entry popup inviting Flux social visitors to download Flux Rec.
@@ -129,7 +130,7 @@ export function DownloadPopup() {
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/brand/flux-rec-snow-logo.png"
+          src={SNOW_LOGO_DATA_URL}
           alt="Flux Rec"
           width={76}
           height={76}
@@ -152,7 +153,7 @@ export function DownloadPopup() {
             display: "block",
             padding: "14px 20px",
             borderRadius: 8,
-            background: "#f16e46",
+            background: "#1d9bf0",
             color: "#fff",
             fontFamily: "\"Noto Sans\", sans-serif",
             fontWeight: 600,
@@ -171,7 +172,7 @@ export function DownloadPopup() {
             padding: "8px 16px",
             border: 0,
             background: "transparent",
-            color: "#f16e46",
+            color: "#1d9bf0",
             fontWeight: 700,
             fontSize: 14.5,
             cursor: "pointer",
