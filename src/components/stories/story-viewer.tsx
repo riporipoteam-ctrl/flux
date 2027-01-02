@@ -245,9 +245,9 @@ export function StoryViewer({ groups, initialGroup, onClose }: { groups: StoryGr
 
 function designClass(id: string | null): string {
   if (id === "paper") return "bg-[#ecebe7]";
-  if (id === "sunset") return "bg-gradient-to-br from-orange-400 via-rose-500 to-violet-800";
+  if (id === "sunset") return "bg-gradient-to-br from-orange-400 via-rose-500 to-[#1d9bf0]";
   if (id === "ocean") return "bg-gradient-to-br from-cyan-600 via-blue-700 to-indigo-950";
-  if (id === "night") return "bg-gradient-to-br from-slate-900 via-violet-950 to-black";
+  if (id === "night") return "bg-gradient-to-br from-slate-900 via-[#1d9bf0] to-black";
   if (id === "mint") return "bg-gradient-to-br from-emerald-200 via-teal-700 to-cyan-950";
   if (id === "gold") return "bg-gradient-to-br from-amber-200 via-orange-500 to-red-900";
   if (id === "mono") return "bg-gradient-to-br from-zinc-100 via-zinc-500 to-zinc-950";

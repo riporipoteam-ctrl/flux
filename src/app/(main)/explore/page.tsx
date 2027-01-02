@@ -17,6 +17,7 @@ import { getTrendingHashtags } from "@/services/hashtags";
 import type { Group, PostWithAuthor, UserProfile } from "@/types";
 import { XEmpty, XPage, XRowSkeleton, XSectionTitle, XSwitch, XTabs } from "@/components/x/x-ui";
 import { cn, formatCount } from "@/lib/utils";
+import { listGameFriends } from "@/services/game-messages";
 
 type Tab = "posts" | "people" | "groups";
 
@@ -57,10 +58,13 @@ function PersonRow({
   person,
   following,
   onToggle,
+  isFriend,
 }: {
   person: UserProfile;
   following: boolean;
   onToggle: (target: UserProfile) => void;
+  /** Friends-only messaging: no message action for non-friends. */
+  isFriend: boolean;
 }) {
   return (
     <div className="follow-row">
@@ -72,14 +76,16 @@ function PersonRow({
         <span className="follow-handle">@{person.username}</span>
         {person.bio ? <span className="follow-bio">{person.bio}</span> : null}
       </Link>
-      <Link
-        href={person.fluxRecAccountId ? `/messages?player=${person.fluxRecAccountId}` : `/messages?to=${encodeURIComponent(person.username)}`}
-        className="flex-none"
-        aria-label={`Message @${person.username} (same inbox as in-game)`}
-        style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 999, color: "#1d9bf0" }}
-      >
-        <MessageCircle size={20} />
-      </Link>
+      {isFriend ? (
+        <Link
+          href={person.fluxRecAccountId ? `/messages?player=${person.fluxRecAccountId}` : `/messages?to=${encodeURIComponent(person.username)}`}
+          className="flex-none"
+          aria-label={`Message @${person.username} (same inbox as in-game)`}
+          style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 999, color: "#1d9bf0" }}
+        >
+          <MessageCircle size={20} />
+        </Link>
+      ) : null}
       <FollowButton target={person} following={following} onToggle={onToggle} />
     </div>
   );
@@ -99,6 +105,28 @@ function ExploreInner() {
   const [suggestions, setSuggestions] = useState<UserProfile[]>([]);
   const [latest, setLatest] = useState<PostWithAuthor[]>([]);
   const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
+  const [friendKeys, setFriendKeys] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    listGameFriends()
+      .then(({ friends }) => {
+        if (cancelled) return;
+        const keys = new Set<string>();
+        for (const f of friends) {
+          keys.add(`id:${f.accountId}`);
+          keys.add(`name:${f.username.toLowerCase()}`);
+        }
+        setFriendKeys(keys);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+  const isFriendPerson = (person: UserProfile) =>
+    (person.fluxRecAccountId ? friendKeys.has(`id:${person.fluxRecAccountId}`) : false) ||
+    friendKeys.has(`name:${person.username.toLowerCase()}`);
   const [loading, setLoading] = useState(false);
   const [discoverLoading, setDiscoverLoading] = useState(true);
 
@@ -148,7 +176,7 @@ function ExploreInner() {
     };
   }, [uid]);
 
-  // Live search across posts, people and communities.
+  // Live search across posts, people and clubs (in-game clubs).
   useEffect(() => {
     const needle = term.trim();
     if (!needle) {
@@ -214,7 +242,7 @@ function ExploreInner() {
 
   return (
     <XPage>
-      <div className="flux-discover-intro"><span>Beyond your following</span><h1>There’s more to discover.</h1><p>Fresh voices, shared interests, and conversations worth joining.</p><div className="flux-explore-shortcuts"><Link href="/groups">Communities</Link><Link href="/stories">Stories</Link><Link href="/live">Live now</Link></div></div>
+      <div className="flux-discover-intro"><span>Beyond your following</span><h1>There’s more to discover.</h1><p>Fresh voices, shared interests, and conversations worth joining.</p><div className="flux-explore-shortcuts"><Link href="/clubs">Clubs</Link><Link href="/stories">Stories</Link><Link href="/live">Live now</Link></div></div>
       {/* The search field lives in the sticky header itself, the way X does. */}
       <header className="x-header x-header-search">
         <label className="flux8-rail-search !static">
@@ -275,6 +303,7 @@ function ExploreInner() {
                     person={person}
                     following={Boolean(followingMap[person.uid])}
                     onToggle={toggleFollow}
+                    isFriend={isFriendPerson(person)}
                   />
                 ))}
               </div>
@@ -308,7 +337,7 @@ function ExploreInner() {
             tabs={[
               { id: "posts", label: "Posts" },
               { id: "people", label: "People" },
-              { id: "groups", label: "Communities" },
+              { id: "groups", label: "Clubs" },
             ]}
           />
 
@@ -338,12 +367,13 @@ function ExploreInner() {
                       person={person}
                       following={Boolean(followingMap[person.uid])}
                       onToggle={toggleFollow}
+                      isFriend={isFriendPerson(person)}
                     />
                   ))}
                 </div>
               )
             ) : groups.length === 0 ? (
-              <XEmpty icon={Users} title="No communities found" description="Create one from the Communities tab." />
+              <XEmpty icon={Users} title="No clubs found" description="Create one from the Clubs tab — it appears in Flux Rec too." />
             ) : (
               <ul>
                 {groups.map((group) => (

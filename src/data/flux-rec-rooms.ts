@@ -64,22 +64,31 @@ export interface FluxRecRoom {
 export interface FluxRecPhoto {
   id: string;
   url: string;
+  /** Original stored bytes (?width=3840); `url` alone is a 512px tile. */
+  fullUrl?: string;
   caption: string;
   createdAt?: string | null;
   /** In-game photos are private (owner-only) until posted to the feed. */
   visibility: "public" | "private";
   /** True once this photo has been posted to the Flux feed. */
   postedToFeed?: boolean;
+  roomId?: number | null;
+  roomName?: string | null;
+  cheers?: number | null;
+  photographerId?: number | null;
+  username?: string | null;
 }
 
 const ROOMS_API = "https://rooms.ripo-ripoteam.workers.dev";
 const IMG_API = "https://img.ripo-ripoteam.workers.dev";
+/** Game api worker: room photo feed + public social photo feed (live). */
+const GAME_API = "https://api.ripo-ripoteam.workers.dev";
 
 /**
- * Resolve a game image value to a loadable URL. The backend sometimes
- * sends a bare object key ("profile/…/x.jpg", "abc123.png") instead of a
- * URL — used raw it resolves relative to the page and 404s. Absolute,
- * site-relative and data/blob values pass through untouched.
+ * Resolve a game image value to a loadable URL (lane D). The backend
+ * sometimes sends a bare object key ("sharecamera/…/x.jpg") instead of
+ * a URL — used raw it resolves relative to the page and 404s.
+ * Absolute, site-relative and data/blob values pass through untouched.
  */
 export function resolveGameImage(value?: string | null): string | null {
   const raw = value?.trim();
@@ -421,33 +430,70 @@ export async function fetchLinkedRooms(token: string): Promise<FluxRecRoom[]> {
 }
 
 function toPhotos(data: unknown): FluxRecPhoto[] {
-  return pickList(data, ["photos", "Photos", "results", "Results"]).map(
-    (p, i): FluxRecPhoto => {
+  return pickList(data, ["photos", "Photos", "results", "Results"])
+    .map((p, i): FluxRecPhoto => {
       const rawVis = String(p.visibility ?? p.Visibility ?? "").toLowerCase();
+      // Game Accessibility is the in-game public toggle: 1 = public.
+      // The accounts worker now folds it into `visibility`, but rows
+      // from the api worker (room/feed) carry Accessibility directly.
+      const accessibility = Number(p.Accessibility ?? p.accessibility ?? NaN);
       const isPublic =
-        rawVis === "public" || p.isPublic === true || p.IsPublic === true;
+        rawVis === "public" ||
+        p.isPublic === true ||
+        p.IsPublic === true ||
+        accessibility === 1;
       const isPrivate =
         rawVis === "private" || p.isPrivate === true || p.IsPrivate === true;
+      const url =
+        resolveGameImage(
+          String(
+            p.url ?? p.Url ?? p.imageUrl ?? p.ImageUrl ?? p.src ??
+              p.imageName ?? p.ImageName ?? ""
+          )
+        ) ?? "";
+      const roomId = Number(p.roomId ?? p.RoomId ?? NaN);
+      const photographerId = Number(
+        p.photographerId ?? p.PlayerId ?? p.playerId ?? NaN
+      );
       return {
         // The server sends `imageId` / `takenAt` (see accounts worker
         // /fluxsocial/photos); older shapes fall back to id / createdAt.
         id: String(p.imageId ?? p.ImageId ?? p.id ?? p.Id ?? p.photoId ?? `photo-${i}`),
-        url:
-          resolveGameImage(
-            String(
-              p.url ?? p.Url ?? p.imageUrl ?? p.ImageUrl ?? p.src ??
-                p.imageName ?? p.ImageName ?? ""
-            )
-          ) ?? "",
-        caption: String(p.caption ?? p.Caption ?? p.title ?? p.Title ?? ""),
+        url,
+        fullUrl:
+          resolveGameImage(String(p.fullUrl ?? p.FullUrl ?? "")) ??
+          (url ? `${url}${url.includes("?") ? "&" : "?"}width=3840` : undefined),
+        // Caption is the camera Description; the accounts worker used
+        // to drop it, so public photos lost their caption on the site.
+        caption: String(
+          p.caption ?? p.Caption ?? p.description ?? p.Description ??
+            p.title ?? p.Title ?? ""
+        ),
         createdAt: (p.takenAt ?? p.TakenAt ?? p.createdAt ?? p.CreatedAt ?? null) as string | null,
         // Default private: an in-game photo stays owner-only until the
-        // user posts it to the feed (see postPhotoToFeed).
+        // player marks it Public in game or posts it to the feed.
         visibility: isPublic && !isPrivate ? "public" : "private",
         postedToFeed: Boolean(p.postedToFeed ?? p.PostedToFeed ?? isPublic),
+        roomId: Number.isFinite(roomId) && roomId > 0 ? roomId : null,
+        roomName:
+          typeof p.roomName === "string" && p.roomName ? p.roomName : null,
+        cheers:
+          typeof p.cheerCount === "number"
+            ? p.cheerCount
+            : typeof p.CheerCount === "number"
+              ? p.CheerCount
+              : typeof p.cheers === "number"
+                ? p.cheers
+                : null,
+        photographerId:
+          Number.isFinite(photographerId) && photographerId > 0
+            ? photographerId
+            : null,
+        username:
+          typeof p.username === "string" && p.username ? p.username : null,
       };
-    }
-  ).filter((p) => p.url);
+    })
+    .filter((p) => p.url);
 }
 
 /** Photos the linked game account took in game. Private until posted. */
@@ -487,6 +533,62 @@ export async function fetchPublicPhotos(accountId: number): Promise<FluxRecPhoto
   } catch {
     markBackendDegraded();
     return readReadCache<FluxRecPhoto[]>(cacheKey, PUBLIC_CACHE_MS) ?? [];
+  }
+}
+
+/**
+ * Public photos taken in one room (room page PHOTOS tab). The api
+ * worker's room feed only serves Accessibility=public ShareCamera
+ * photos; private/friends photos never leave the owner session.
+ * Returns null on failure so the page can say so honestly instead of
+ * "no photos yet".
+ */
+export async function fetchRoomPhotos(
+  roomId: number
+): Promise<FluxRecPhoto[] | null> {
+  if (!roomId) return [];
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(
+      `${GAME_API}/api/images/v4/room/${roomId}?take=60`,
+      { signal: ctrl.signal }
+    );
+    if (!res.ok) return null;
+    const data: unknown = await res.json();
+    const photos = toPhotos(Array.isArray(data) ? data : { photos: [] });
+    // Belt and braces: never render a non-public row from this feed.
+    return photos.filter((p) => p.visibility === "public");
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * Newest public in-game photos for the home feed. A photo the player
+ * marked Public + Save in the camera appears here with its caption —
+ * no separate website post needed. Null on failure (feed keeps posts).
+ */
+export async function fetchPublicPhotoFeed(
+  take = 20
+): Promise<FluxRecPhoto[] | null> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(
+      `${GAME_API}/api/social/v1/photos/feed?take=${take}`,
+      { signal: ctrl.signal }
+    );
+    if (!res.ok) return null;
+    return toPhotos(await res.json()).filter(
+      (p) => p.visibility === "public"
+    );
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
@@ -584,7 +686,7 @@ export async function postPhotoToFeed(
   const postId = await createPost({
     authorId,
     text: text.trim() || photo.caption || "From Flux Rec",
-    extraMedia: [{ type: "image", url: photo.url }],
+    extraMedia: [{ type: "image", url: photo.fullUrl || photo.url }],
   });
   if (token) {
     const ok = await setPhotoVisibility(token, photo.id, "public");

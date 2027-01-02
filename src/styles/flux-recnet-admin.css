@@ -16,15 +16,15 @@
 .rn-shell .rn-side { position: sticky; top: 112px; }
 .rn-shell .rn-side-title {
   font-family: Jost, Roboto, sans-serif; font-size: 24px; font-weight: 700;
-  color: #fff; margin: 0 0 8px 8px;
+  color: var(--rn-text); margin: 0 0 8px 8px;
 }
 .rn-shell .rn-section-nav { display: flex; flex-direction: column; gap: 0; }
 .rn-shell .rn-section-nav a {
   display: flex; align-items: center; gap: 12px; min-height: 56px;
   padding: 16px 8px; border-radius: 0; font-family: "Noto Sans", Roboto, sans-serif;
-  font-size: 16px; font-weight: 600; line-height: 24px; color: #fff;
+  font-size: 16px; font-weight: 600; line-height: 24px; color: var(--rn-text);
 }
-.rn-shell .rn-section-nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
+.rn-shell .rn-section-nav a:hover { background: var(--rn-hover); color: var(--rn-text); }
 .rn-shell .rn-section-nav a.is-active { background: transparent; color: #1d9bf0; }
 .rn-shell .rn-section-main { min-width: 0; }
 @media (max-width: 900px) {
@@ -38,7 +38,7 @@
   .rn-shell .rn-section-nav::-webkit-scrollbar { display: none; }
   .rn-shell .rn-section-nav a {
     flex: none; min-height: 44px; padding: 10px 14px; font-size: 15px;
-    background: #303030; border: 1px solid #616161; border-radius: 8px;
+    background: var(--rn-card); border: 1px solid var(--rn-line); border-radius: 8px;
   }
   .rn-shell .rn-section-nav a.is-active { color: #1d9bf0; border-color: #1d9bf0; }
 }
@@ -46,32 +46,32 @@
 /* ---- Internal pages: legacy light/Tailwind surfaces -> rec.net tokens ----
    Scoped to .rn-internal (sidebar sections only) so home/profile/room
    measured surfaces are untouched. */
-.rn-shell .rn-internal { color: #fff; font-family: Roboto, Arial, sans-serif; }
+.rn-shell .rn-internal { color: var(--rn-text); font-family: Roboto, Arial, sans-serif; }
 .rn-shell .rn-internal h1, .rn-shell .rn-internal h2, .rn-shell .rn-internal h3 {
-  font-family: Jost, Roboto, sans-serif; font-weight: 700; color: #fff;
+  font-family: Jost, Roboto, sans-serif; font-weight: 700; color: var(--rn-text);
 }
 .rn-shell .rn-internal [class~="bg-white"],
 .rn-shell .rn-internal [class~="bg-card"],
 .rn-shell .rn-internal [class~="bg-[#101114]"],
-.rn-shell .rn-internal [class~="dark:bg-[#101114]"] { background: #303030 !important; }
+.rn-shell .rn-internal [class~="dark:bg-[#101114]"] { background: var(--rn-card) !important; }
 .rn-shell .rn-internal [class~="bg-[#f4f5f7]"],
 .rn-shell .rn-internal [class~="bg-[#f5f6f8]"],
 .rn-shell .rn-internal [class~="bg-[#000000]"] { background: transparent !important; }
 .rn-shell .rn-internal [class~="text-[#111216]"],
-.rn-shell .rn-internal [class~="text-black"] { color: #fff !important; }
-.rn-shell .rn-internal [class~="text-muted-foreground"] { color: #bdbdbd !important; }
-.rn-shell .rn-internal [class~="bg-muted"] { background: #424242 !important; }
-.rn-shell .rn-internal [class~="bg-muted/60"] { background: #383838 !important; }
+.rn-shell .rn-internal [class~="text-black"] { color: var(--rn-text) !important; }
+.rn-shell .rn-internal [class~="text-muted-foreground"] { color: var(--rn-grey) !important; }
+.rn-shell .rn-internal [class~="bg-muted"] { background: var(--rn-band) !important; }
+.rn-shell .rn-internal [class~="bg-muted/60"] { background: var(--rn-card-2) !important; }
 .rn-shell .rn-internal [class~="border-border"],
 .rn-shell .rn-internal [class~="border-black/7"],
 .rn-shell .rn-internal [class~="border-black/6"],
-.rn-shell .rn-internal [class~="dark:border-white/10"] { border-color: #616161 !important; }
+.rn-shell .rn-internal [class~="dark:border-white/10"] { border-color: var(--rn-line) !important; }
 .rn-shell .rn-internal [class~="rounded-[28px]"],
 .rn-shell .rn-internal [class~="rounded-[24px]"] { border-radius: 16px !important; }
 .rn-shell .rn-internal button[class~="rounded-full"],
 .rn-shell .rn-internal a[class~="rounded-full"] { border-radius: 8px !important; }
 .rn-shell .rn-internal [class~="bg-foreground"] { background: #1d9bf0 !important; color: #fff !important; }
-.rn-shell .rn-internal [class~="text-background"] { color: #fff !important; }
+.rn-shell .rn-internal [class~="text-background"] { color: var(--rn-text) !important; }
 .rn-shell .rn-internal [class~="bg-primary"] { background: #1d9bf0 !important; color: #fff !important; }
 .rn-shell .rn-internal [class~="text-primary"] { color: #1d9bf0 !important; }
 .rn-shell .rn-internal [class~="bg-violet-500"] { background: #1d9bf0 !important; }
@@ -79,24 +79,24 @@
 .rn-shell .rn-internal [class~="text-violet-600"],
 .rn-shell .rn-internal [class~="dark:text-violet-300"] { color: #1d9bf0 !important; }
 .rn-shell .rn-internal input, .rn-shell .rn-internal textarea, .rn-shell .rn-internal select {
-  background: #262626; border: 1px solid #616161; border-radius: 8px; color: #fff;
+  background: var(--rn-input); border: 1px solid var(--rn-line); border-radius: 8px; color: var(--rn-text);
 }
 .rn-shell .rn-internal input:focus, .rn-shell .rn-internal textarea:focus,
 .rn-shell .rn-internal select:focus { border-color: #1d9bf0; outline: 2px solid rgba(29,155,240,.35); }
 .rn-shell .rn-internal table { width: 100%; border-collapse: collapse; }
 .rn-shell .rn-internal th {
   font-family: "Noto Sans", sans-serif; font-size: 12px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: .06em; color: #bdbdbd;
-  text-align: left; padding: 10px 12px; border-bottom: 1px solid #616161;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--rn-grey);
+  text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rn-line);
 }
-.rn-shell .rn-internal td { padding: 10px 12px; border-bottom: 1px solid #444; color: #fff; }
+.rn-shell .rn-internal td { padding: 10px 12px; border-bottom: 1px solid var(--rn-line-soft); color: var(--rn-text); }
 .rn-shell .rn-internal [class~="x-card"], .rn-shell .rn-internal [class~="x-hero"] {
-  background: #303030; border: 1px solid #616161; border-radius: 16px; color: #fff;
+  background: var(--rn-card); border: 1px solid var(--rn-line); border-radius: 16px; color: var(--rn-text);
 }
 /* Admin command center: full-bleed light page -> panel inside section */
 .rn-shell .rn-internal main[class~="min-h-screen"] { min-height: 0 !important; padding-bottom: 0 !important; }
 .rn-shell .rn-internal main > header[class~="bg-[#0c0e12]"] {
-  background: #303030; border: 1px solid #616161; border-radius: 16px; padding: 24px;
+  background: var(--rn-card); border: 1px solid var(--rn-line); border-radius: 16px; padding: 24px;
 }
 .rn-shell .rn-internal main > header h1 { font-size: 32px; letter-spacing: 0; }
 .rn-shell .rn-internal main > div[class~="max-w-7xl"] { max-width: none; padding-left: 0; padding-right: 0; }
@@ -110,4 +110,4 @@
 /* Studio music page header sits under shell chrome, not viewport top */
 .rn-shell .rn-internal [class~="sticky"][class~="top-0"] { top: 96px; }
 /* No white flash: dark body behind shell/loading/popup on every route */
-html, body { background: #1d1d1d; }
+html, body { background: var(--rn-bg); }

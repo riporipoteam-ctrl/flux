@@ -207,12 +207,12 @@ export async function createStory(input: {
     } catch (error) {
       if (mediaType === "video") {
         throw new Error(error instanceof Error
-          ? `${error.message} Video Stories require Firebase Storage, so this Story was not published.`
-          : "Video Stories require Firebase Storage, and the upload failed.");
+          ? `${error.message} so this Story was not published.`
+          : "The video upload failed, so this Story was not published.");
       }
       mediaUrl = await imageToFirestoreFallback(input.file);
       mediaStorage = "firestore-fallback";
-      uploadWarning = error instanceof Error ? error.message : "Firebase Storage was unavailable.";
+      uploadWarning = error instanceof Error ? error.message : "The upload was unavailable.";
       console.warn("Flux Story used the Firestore image fallback:", uploadWarning);
     }
   }

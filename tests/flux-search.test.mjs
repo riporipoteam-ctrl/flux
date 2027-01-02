@@ -113,17 +113,19 @@ const fluxSearch = loadModule("src/services/flux-search.ts", {
   },
   "@/lib/firebase": { db: {} },
   "@/lib/routes": {
-    groupPath: (id) => `/group?groupId=${id}`,
+    clubPath: (id) => `/club?clubId=${id}`,
     postPath: (id) => `/post?postId=${id}`,
     profilePath: (username) => `/profile?username=${encodeURIComponent(username)}`,
   },
   "@/services/users": {
     getUser: async () => null,
     getUserByUsername: async () => null,
+    getUsersByIds: async () => new Map(),
     isGameOnlyUid: (uid) => uid.startsWith("game:"),
     searchSocialProfilesByUsernamePrefix: async () => [],
   },
   "@/services/game-accounts": gameAccounts,
+  "@/services/game-clubs": { listClubs: async () => ({ clubs: [] }) },
 });
 
 const socialRipo = {

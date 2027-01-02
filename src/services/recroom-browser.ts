@@ -158,7 +158,7 @@ function runtimeStatusDetail(status: RecRoomBrokerStatus) {
     runtime?.warning ||
     status.error ||
     status.detail ||
-    "RipoTeamServer is restoring the Aug 25, 2021 Rec Room server image."
+    "Flux server is restoring the Aug 25, 2021 Rec Room server image."
   );
 }
 
@@ -245,7 +245,7 @@ export async function createRecRoomHostPairing(firebaseIdToken: string): Promise
 
 export async function createRecRoomSession(firebaseIdToken: string): Promise<RecRoomPlayResponse> {
   const deadline = Date.now() + SESSION_CREATE_WAIT_MS;
-  let lastTransient = "RipoTeamServer is restoring the Aug 25, 2021 Rec Room server image.";
+  let lastTransient = "Flux server is restoring the Aug 25, 2021 Rec Room server image.";
   const currentUser = auth.currentUser;
   const revivalIdentity = currentUser ? await loadRecRoomRevivalIdentity(currentUser.uid).catch(() => null) : null;
   const revivalUserId = revivalIdentity?.revivalUserId || null;
@@ -284,7 +284,7 @@ export async function createRecRoomSession(firebaseIdToken: string): Promise<Rec
     await delay(SESSION_CREATE_POLL_MS);
   }
 
-  throw new Error(`RipoTeamServer could not start the Rec Room runtime within ten minutes. ${lastTransient}`);
+  throw new Error(`Flux server could not start the Rec Room runtime within ten minutes. ${lastTransient}`);
 }
 
 export async function getRecRoomSession(sessionId: string, accessToken: string): Promise<RecRoomPlayResponse> {

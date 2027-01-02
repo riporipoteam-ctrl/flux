@@ -40,7 +40,7 @@ export const FLUX_PLANS: Record<FluxPlanTier, FluxPlanDefinition> = {
     price: 35_000,
     askAILimit: 500,
     color: "#ffb000",
-    features: ["500 AskAI requests weekly", "Verified Flux badge", "Creator Rewards multiplier", "Custom profile badges", "Maximum Studio and agent limits"],
+    features: ["500 AskAI requests weekly", "Creator Rewards multiplier", "Custom profile badges", "Maximum Studio and agent limits"],
   },
 };
 
@@ -112,10 +112,8 @@ export async function purchaseFluxPlan(uid: string, tier: Exclude<FluxPlanTier, 
       },
       updatedAt: serverTimestamp(),
     };
-    if (tier === "premium") {
-      update.isVerified = true;
-      update.verifiedType = "flux";
-    }
+    // Premium never grants the verified check — that is an
+    // admin/game grant only (see src/lib/verified.ts).
     transaction.update(userRef, update);
   });
 }

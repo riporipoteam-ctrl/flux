@@ -18,7 +18,6 @@ import {
   Camera,
   Download,
   Heart,
-  MessageCircle,
   Play,
   Share2,
   Star,
@@ -31,7 +30,19 @@ import {
   normaliseRoomName,
   type RoomEntry,
 } from "@/components/recnet/rooms";
-import { formatCompact } from "@/data/flux-rec-rooms";
+import {
+  fetchRoomPhotos,
+  formatCompact,
+  type FluxRecPhoto,
+} from "@/data/flux-rec-rooms";
+import {
+  PHOTO_FEED_SIZES,
+  PHOTO_FEED_SRCSET,
+  PHOTO_GRID_SIZES,
+  PHOTO_GRID_SRCSET,
+  photoSrcSet,
+  photoVariant,
+} from "@/lib/photo-url";
 import { cheerRoomByName } from "@/services/game-rooms";
 import { getUserByUsername } from "@/services/users";
 import { followUser, isFollowing, unfollowUser } from "@/services/follows";
@@ -39,7 +50,7 @@ import { getEvents, type FluxEvent } from "@/services/events";
 import { searchPosts } from "@/services/posts";
 import type { PostWithAuthor, UserProfile } from "@/types";
 import { SafeImg } from "@/components/shared/safe-img";
-import { eventPath, postPath, profilePath } from "@/lib/routes";
+import { eventPath, photoPath, postPath, profilePath } from "@/lib/routes";
 
 const FAVOURITES_KEY = "fluxrec.favourite-rooms";
 
@@ -63,6 +74,9 @@ export default function RoomPage() {
   const [tab, setTab] = useState<"photos" | "events">("photos");
   const [photoSort, setPhotoSort] = useState<"popular" | "new">("popular");
   const [photos, setPhotos] = useState<PostWithAuthor[] | null>(null);
+  // Public in-game photos taken in this room (camera Public + Save).
+  // null = loading, "error" = feed unreachable (say so, don't fake empty).
+  const [gamePhotos, setGamePhotos] = useState<FluxRecPhoto[] | null | "error">(null);
   const [events, setEvents] = useState<FluxEvent[] | null>(null);
   const [creator, setCreator] = useState<UserProfile | null>(null);
   const [subscribed, setSubscribed] = useState(false);
@@ -98,8 +112,17 @@ export default function RoomPage() {
   useEffect(() => {
     if (!room) return;
     let alive = true;
-    // Photos in this room: real public feed posts that name the room
-    // and carry media. No room-photo API exists, so nothing is faked.
+    // Photos in this room: public in-game camera photos from the game
+    // backend (Accessibility=public only) merged with public feed
+    // posts that name the room. This used to read ONLY feed posts, so
+    // a photo marked Public in game never appeared here.
+    if (room.roomId) {
+      fetchRoomPhotos(room.roomId)
+        .then((list) => alive && setGamePhotos(list ?? "error"))
+        .catch(() => alive && setGamePhotos("error"));
+    } else {
+      setGamePhotos([]);
+    }
     searchPosts(room.name, user?.uid ?? null, 30)
       .then((posts) => {
         if (!alive) return;
@@ -267,13 +290,39 @@ export default function RoomPage() {
           : Number(b.createdAt) - Number(a.createdAt),
       )
     : null;
+  const sortedGamePhotos =
+    gamePhotos && gamePhotos !== "error"
+      ? [...gamePhotos].sort((a, b) =>
+          photoSort === "popular"
+            ? (b.cheers ?? 0) - (a.cheers ?? 0)
+            : Date.parse(b.createdAt || "") - Date.parse(a.createdAt || ""),
+        )
+      : [];
+  // A photo posted to the feed from the profile is the same image in
+  // both lists — show it once (the game entry links to the photo page).
+  const gamePhotoKeys = new Set(
+    sortedGamePhotos.map((p) => p.url.split("?")[0])
+  );
+  const feedOnlyPhotos = (sortedPhotos ?? []).filter(
+    (post) => !gamePhotoKeys.has((post.media[0]?.url || "").split("?")[0])
+  );
+  const photosLoading = photos === null || gamePhotos === null;
+  const photosEmpty =
+    !photosLoading && sortedGamePhotos.length === 0 && feedOnlyPhotos.length === 0;
 
   return (
     <div className="rn-room-page">
       <div className="rn-room-top">
         <div className="rn-room-banner">
           {room.imageUrl ? (
-            <SafeImg src={room.imageUrl} alt="" />
+            <SafeImg
+              src={photoVariant(room.imageUrl, 1024)}
+              srcSet={photoSrcSet(room.imageUrl, PHOTO_FEED_SRCSET) || undefined}
+              sizes={PHOTO_FEED_SIZES}
+              alt=""
+              loading="eager"
+              errorLabel={`^${room.name}`}
+            />
           ) : (
             <span className="rn-room-banner-fallback" aria-hidden="true">
               ^{room.name}
@@ -331,17 +380,10 @@ export default function RoomPage() {
               onClick={() => void onSubscribe()}
             >
               <Users size={19} />
-              {subscribed ? "Subscribed" : `Subscribe to @${creator.username}`}
+              {subscribed ? "Subscribed" : "Subscribe"}
             </button>
           ) : null}
-          {room.creatorName ? (
-            <Link
-              href={creator?.fluxRecAccountId ? `/messages?player=${creator.fluxRecAccountId}` : `/messages?to=${encodeURIComponent(room.creatorName)}`}
-              className="rn-btn-secondary"
-            >
-              <MessageCircle size={19} /> Message creator
-            </Link>
-          ) : null}
+          {/* No "Message creator": messaging is friends-only. */}
           <button type="button" className="rn-btn-secondary" onClick={() => void onShare()}>
             <Share2 size={19} /> Share
           </button>
@@ -394,7 +436,7 @@ export default function RoomPage() {
                 className={photoSort === "new" ? "is-active" : ""}
                 onClick={() => setPhotoSort("new")}>NEW</button>
             </div>
-            {photos === null ? (
+            {photosLoading ? (
               <div className="rn-photo-grid" aria-label="Loading photos">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="rn-skel-card" aria-hidden="true">
@@ -402,29 +444,71 @@ export default function RoomPage() {
                   </div>
                 ))}
               </div>
-            ) : photos.length === 0 ? (
+            ) : photosEmpty ? (
               <div className="rn-empty">
                 <h3>No photos have been taken in this room yet</h3>
                 <p>
-                  Take one in Flux Rec and post it with ^{room.name} so it
-                  shows up here.
+                  Take one with the Flux Rec camera, mark it Public and
+                  Save — it will show up here with its caption.
                 </p>
+                {gamePhotos === "error" ? (
+                  <p role="alert">
+                    The in-game photo feed couldn&apos;t be reached just
+                    now, so game photos may be missing from this list.
+                  </p>
+                ) : null}
               </div>
             ) : (
-              <div className="rn-photo-grid">
-                {sortedPhotos?.map((post) => (
-                  <Link key={post.id} href={postPath(post.id)} className="rn-photo-cell-link">
-                    <SafeImg
-                      src={post.media[0].thumbUrl || post.media[0].url}
-                      alt={post.text || `Photo in ${room.name}`}
-                    />
-                    <small>
-                      {post.author?.username ? `@${post.author.username} · ` : ""}
-                      {post.likesCount} cheers
-                    </small>
-                  </Link>
-                ))}
-              </div>
+              <>
+                {gamePhotos === "error" ? (
+                  <p className="rn-search-note" role="alert">
+                    In-game photos couldn&apos;t load — showing feed posts
+                    only.
+                  </p>
+                ) : null}
+                <div className="rn-photo-grid">
+                  {sortedGamePhotos.map((photo) => (
+                    <Link
+                      key={`game-${photo.id}`}
+                      href={photoPath(photo.id)}
+                      className="rn-photo-cell-link"
+                    >
+                      <SafeImg
+                        src={photoVariant(photo.url, 512)}
+                        srcSet={photoSrcSet(photo.url, PHOTO_GRID_SRCSET) || undefined}
+                        sizes={PHOTO_GRID_SIZES}
+                        alt={photo.caption || `Photo in ${room.name}`}
+                        errorLabel="Photo unavailable"
+                      />
+                      {photo.caption ? (
+                        <span className="rn-photo-caption">{photo.caption}</span>
+                      ) : null}
+                      <small>
+                        {photo.username ? `@${photo.username} · ` : ""}
+                        {photo.cheers ?? 0} cheers
+                        {photo.createdAt
+                          ? ` · ${new Date(photo.createdAt).toLocaleDateString()}`
+                          : ""}
+                      </small>
+                    </Link>
+                  ))}
+                  {feedOnlyPhotos.map((post) => (
+                    <Link key={post.id} href={postPath(post.id)} className="rn-photo-cell-link">
+                      <SafeImg
+                        src={photoVariant(post.media[0].thumbUrl || post.media[0].url, 512)}
+                        srcSet={photoSrcSet(post.media[0].url, PHOTO_GRID_SRCSET) || undefined}
+                        sizes={PHOTO_GRID_SIZES}
+                        alt={post.text || `Photo in ${room.name}`}
+                        errorLabel="Photo unavailable"
+                      />
+                      <small>
+                        {post.author?.username ? `@${post.author.username} · ` : ""}
+                        {post.likesCount} cheers
+                      </small>
+                    </Link>
+                  ))}
+                </div>
+              </>
             )}
           </section>
         ) : events === null ? (

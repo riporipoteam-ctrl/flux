@@ -11,32 +11,32 @@
 @media(max-width:640px){.rn-lockup-word{font-size:16px}.rn-shell .rn-logo .rn-lockup-mark{width:40px;height:43px}}
 
 /* ---- Auth (login/signup) exact rec.net style ---- */
-.flux-auth-layout{background:#1d1d1d!important;color:#fff;font-family:Roboto,Arial,sans-serif;min-height:100dvh}
-.flux-auth-layout .flux-auth-hero{background:#424242!important;color:#fff}
-.flux-auth-layout .flux-auth-identity-art h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:#fff}
-.flux-auth-layout .flux-auth-panel{background:#1d1d1d!important}
+.flux-auth-layout{background:var(--rn-bg)!important;color:var(--rn-text);font-family:Roboto,Arial,sans-serif;min-height:100dvh}
+.flux-auth-layout .flux-auth-hero{background:var(--rn-band)!important;color:var(--rn-text)}
+.flux-auth-layout .flux-auth-identity-art h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:var(--rn-text)}
+.flux-auth-layout .flux-auth-panel{background:var(--rn-bg)!important}
 .flux-auth-form .flux-auth-eyebrow{color:#1d9bf0!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
-.flux-auth-form .flux-auth-title{font-family:Jost,Roboto,sans-serif!important;font-weight:700!important;color:#fff!important}
-.flux-auth-form .flux-auth-subtitle{color:#bdbdbd!important}
-.flux-auth-form .flux-field-label{font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;color:#fff}
-.flux-auth-form .flux-auth-input{background:#303030!important;border:1px solid #616161!important;border-radius:8px!important;color:#fff!important}
+.flux-auth-form .flux-auth-title{font-family:Jost,Roboto,sans-serif!important;font-weight:700!important;color:var(--rn-text)!important}
+.flux-auth-form .flux-auth-subtitle{color:var(--rn-grey)!important}
+.flux-auth-form .flux-field-label{font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;color:var(--rn-text)}
+.flux-auth-form .flux-auth-input{background:var(--rn-card)!important;border:1px solid var(--rn-line)!important;border-radius:8px!important;color:var(--rn-text)!important}
 .flux-auth-form .flux-auth-input:focus{border-color:#1d9bf0!important;outline:2px solid rgba(29,155,240,.35);box-shadow:none!important}
-.flux-auth-form .flux-auth-input::placeholder{color:#bdbdbd}
+.flux-auth-form .flux-auth-input::placeholder{color:var(--rn-grey)}
 .flux-auth-form .xxauth-submit,.flux-auth-form .flux-auth-submit{background:#1d9bf0!important;color:#fff!important;border-radius:8px!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;border:0!important;box-shadow:none!important}
 .flux-auth-form .xxauth-submit:hover,.flux-auth-form .flux-auth-submit:hover{background:#1470b3!important}
-.flux-auth-form .flux-auth-google{background:#303030!important;border:1px solid #616161!important;border-radius:8px!important;color:#fff!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;box-shadow:none!important}
+.flux-auth-form .flux-auth-google{background:var(--rn-card)!important;border:1px solid var(--rn-line)!important;border-radius:8px!important;color:var(--rn-text)!important;font-family:"Noto Sans",Roboto,sans-serif;font-weight:600;box-shadow:none!important}
 .flux-auth-form .flux-auth-error{background:rgba(29,155,240,.14)!important;border:1px solid #1d9bf0!important;color:#a8d8f8!important;border-radius:8px}
-.flux-auth-form .flux-auth-switch{color:#bdbdbd}
+.flux-auth-form .flux-auth-switch{color:var(--rn-grey)}
 .flux-auth-form .flux-auth-switch a,.flux-auth-form a{color:#1d9bf0!important}
-.flux-auth-form .flux-auth-terms{color:#bdbdbd}
-.flux-auth-layout .xxauth-footer{color:#bdbdbd}
+.flux-auth-form .flux-auth-terms{color:var(--rn-grey)}
+.flux-auth-layout .xxauth-footer{color:var(--rn-grey)}
 .rn-auth-brand{display:flex;justify-content:center;padding:28px 16px 4px}
 .rn-auth-brand .rn-lockup-word{font-size:30px}
 
 /* ---- Onboarding ---- */
-body:has(.flux-onboarding){background:#1d1d1d}
-.flux-onboarding{background:#1d1d1d!important;color:#fff;font-family:Roboto,Arial,sans-serif}
-.flux-onboarding h1,.flux-onboarding h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:#fff}
+body:has(.flux-onboarding){background:var(--rn-bg)}
+.flux-onboarding{background:var(--rn-bg)!important;color:var(--rn-text);font-family:Roboto,Arial,sans-serif}
+.flux-onboarding h1,.flux-onboarding h2{font-family:Jost,Roboto,sans-serif;font-weight:700;color:var(--rn-text)}
 .flux-onboarding button{border-radius:8px}
 .flux-onboarding [class*="bg-primary"],.flux-onboarding .bg-primary{background:#1d9bf0!important;color:#fff!important}
 

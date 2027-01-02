@@ -100,10 +100,10 @@ export function DownloadPopup() {
           borderRadius: 16,
           padding: "26px 24px 22px",
           textAlign: "center",
-          color: "#fff",
-          background: "#303030",
-          border: "1px solid #616161",
-          boxShadow: "0 24px 60px rgba(0,0,0,.55)",
+          color: "var(--rn-text)",
+          background: "var(--rn-card)",
+          border: "1px solid var(--rn-line)",
+          boxShadow: "0 24px 60px var(--rn-shadow)",
           animation: "fluxPopupUp .35s cubic-bezier(.2,.9,.25,1.15) both",
         }}
       >
@@ -118,9 +118,9 @@ export function DownloadPopup() {
             width: 36,
             height: 36,
             borderRadius: "50%",
-            border: "1px solid #616161",
+            border: "1px solid var(--rn-line)",
             background: "transparent",
-            color: "#fff",
+            color: "var(--rn-text)",
             fontSize: 17,
             lineHeight: 1,
             cursor: "pointer",
@@ -143,7 +143,7 @@ export function DownloadPopup() {
         <h2 style={{ margin: "0 0 8px", fontSize: 24, fontFamily: "\"Jost\", sans-serif", fontWeight: 700, lineHeight: 1.15 }}>
           Play Flux Rec
         </h2>
-        <p style={{ margin: "0 auto 20px", maxWidth: "30ch", fontSize: 15.5, lineHeight: 1.5, color: "#bdbdbd" }}>
+        <p style={{ margin: "0 auto 20px", maxWidth: "30ch", fontSize: 15.5, lineHeight: 1.5, color: "var(--rn-grey)" }}>
           If you want to play Flux Rec you can download it here — it&apos;s free and OUT NOW.
         </p>
         <Link

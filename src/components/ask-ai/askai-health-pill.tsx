@@ -36,7 +36,7 @@ export function AskAIHealthPill() {
         : AlertTriangle;
 
   const provider = health?.primary === "ripo-local"
-    ? "Ripo Local"
+    ? "Flux Local"
     : health?.primary === "cloud-fallback"
       ? "Connected fallback"
       : health?.primary || "Flux gateway";

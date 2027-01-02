@@ -1,0 +1,497 @@
+/* Lane H phone fix (2027-01-02): iPhone home overflow, crowded top nav,
+   missing hero cards, oversized pills/toggle, FAB over post actions,
+   mobile drawer. Imported LAST so it wins over every earlier layer.
+   Root causes fixed here:
+   - Grid columns declared `1fr` (= minmax(auto,1fr)) sized to the
+     widest child's min-content (composer toolbar 5 tools + Post,
+     feed-head h2 min-width:260px, post actions max-width:425px),
+     pushing composer/post cards off the right edge. Every phone
+     grid is minmax(0,1fr) and flex children get min-width:0.
+   - Hero cards collapsed when remote room art failed/hung; cards now
+     have a fixed flex-basis + aspect-ratio art box (local poster
+     fallbacks are wired in home/page.tsx).
+   - Top nav carried logo+search+bell+messages+avatar+download+gear;
+     phone keeps hamburger+logo+search+bell+avatar+download(icon),
+     gear moves into the drawer.
+   Desktop (>900px) is untouched except the drawer/hamburger stay hidden. */
+
+/* ---------- Drawer + hamburger: phone only ---------- */
+.rn-shell .rn-hamburger { display: none; }
+.rn-shell .rn-drawer-overlay, .rn-shell .rn-drawer { display: none; }
+
+@media (max-width: 900px) {
+  /* ---------- Global no-horizontal-scroll guards ---------- */
+  html, body { overflow-x: clip; max-width: 100%; }
+  .rn-shell { overflow-x: clip; max-width: 100%; min-width: 0; }
+  .rn-shell .rn-main { min-width: 0; max-width: 100%; padding: 0 0 calc(150px + env(safe-area-inset-bottom)); }
+  .rn-shell img, .rn-shell video, .rn-shell canvas, .rn-shell iframe { max-width: 100%; }
+  .rn-shell pre, .rn-shell code { max-width: 100%; overflow-x: auto; }
+  .rn-shell input, .rn-shell select, .rn-shell textarea { max-width: 100%; }
+  /* 16px inputs stop iOS focus zoom */
+  .rn-shell input, .rn-shell select, .rn-shell textarea,
+  .flux-auth-form input { font-size: 16px !important; }
+  .rn-shell [role="dialog"] { max-width: calc(100vw - 24px); }
+  .rn-shell .rn-page, .rn-shell .x-page { padding: 16px 16px 32px; min-width: 0; }
+  .rn-shell .rn-page-title { font-size: 28px; line-height: 32px; overflow-wrap: break-word; }
+  .rn-shell .rn-btn-primary, .rn-shell .rn-btn-secondary,
+  .rn-shell .xxbtn { min-height: 40px; }
+  .rn-shell .rn-internal table { display: block; max-width: 100%; overflow-x: auto; }
+  .rn-shell .rn-section { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 14px; }
+  .rn-shell .rn-section-main, .rn-shell .rn-shop-main,
+  .rn-shell .rn-profile-main, .rn-shell .rn-room-info { min-width: 0; }
+
+  /* ---------- Top nav: hamburger, logo, search, bell, avatar, download ---------- */
+  .rn-shell .rn-topnav-inner { padding: 0 8px; gap: 2px; height: 60px; }
+  .rn-shell .rn-topstrip { height: 8px; }
+  .rn-shell .rn-hamburger {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; flex: none; border: 0; border-radius: 999px;
+    background: transparent; color: #fff; padding: 0;
+  }
+  .rn-shell .rn-hamburger:active { background: rgba(255,255,255,.1); }
+  .rn-shell .rn-logo { margin: 0; padding: 2px 4px 2px 0; min-width: 0; }
+  .rn-shell .rn-logo .rn-lockup { gap: 6px; }
+  .rn-shell .rn-logo .rn-lockup-mark { width: 38px; height: 41px; }
+  .rn-shell .rn-logo .rn-lockup-word { font-size: 15px; }
+  .rn-shell .rn-topnav-links { display: none; }
+  .rn-shell .rn-topnav-right { gap: 2px; margin-left: auto; min-width: 0; }
+  .rn-shell .rn-icon-btn { width: 40px; height: 40px; flex: none; padding: 8px; }
+  .rn-shell .rn-hide-mobile { display: none !important; }
+  /* Gear lives in the drawer on phone */
+  .rn-shell .rn-gear-wrap { display: none !important; }
+  .rn-shell .rn-avatar-btn {
+    width: 40px; height: 40px; display: inline-flex; align-items: center;
+    justify-content: center; flex: none;
+  }
+  .rn-shell .rn-download-pill {
+    width: 40px; height: 40px; padding: 0; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; color: #fff; border-radius: 999px;
+  }
+  .rn-shell .rn-download-pill span { display: none; }
+  .rn-shell .rn-login-pill { height: 40px; padding: 0 14px; font-size: 14px; }
+  .rn-shell .rn-menu { max-width: calc(100vw - 16px); }
+
+  /* ---------- Mobile drawer (rec.net style, Flux blue) ---------- */
+  .rn-shell .rn-drawer-overlay {
+    display: block; position: fixed; inset: 0; z-index: 80; border: 0;
+    background: rgba(0,0,0,.62); padding: 0;
+    animation: rn-drawer-fade .2s ease both;
+  }
+  .rn-shell .rn-drawer {
+    display: flex; flex-direction: column; position: fixed; z-index: 81;
+    left: 0; top: 0; bottom: 0; width: min(320px, 86vw);
+    background: #1d1d1d; border-right: 1px solid #424242;
+    padding: calc(10px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+    animation: rn-drawer-in .22s ease both;
+    box-shadow: 18px 0 44px rgba(0,0,0,.5);
+  }
+  @keyframes rn-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  @keyframes rn-drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+  .rn-shell .rn-drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 2px 12px; border-bottom: 1px solid #424242; margin-bottom: 10px;
+  }
+  .rn-shell .rn-drawer-head .rn-lockup-mark { width: 40px; height: 43px; }
+  .rn-shell .rn-drawer-head .rn-lockup-word { font-size: 16px; }
+  .rn-shell .rn-drawer-close {
+    width: 40px; height: 40px; border: 0; border-radius: 999px;
+    background: transparent; color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .rn-shell .rn-drawer-identity {
+    display: flex; align-items: center; gap: 12px; padding: 8px 10px 14px;
+    min-height: 56px; border-radius: 8px;
+  }
+  .rn-shell .rn-drawer-identity b {
+    display: block; font-size: 16px; font-weight: 700; line-height: 20px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+  }
+  .rn-shell .rn-drawer-identity small { display: block; color: #bdbdbd; font-size: 14px; }
+  .rn-shell .rn-drawer-auth { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 14px; }
+  .rn-shell .rn-drawer-auth a {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; border-radius: 8px; font-family: "Noto Sans", sans-serif;
+    font-size: 15px; font-weight: 600;
+  }
+  .rn-shell .rn-drawer-auth .is-primary { background: #1d9bf0; color: #fff; }
+  .rn-shell .rn-drawer-auth .is-outline { border: 1px solid rgba(29,155,240,.5); color: #1d9bf0; }
+  .rn-shell .rn-drawer-nav { display: flex; flex-direction: column; }
+  .rn-shell .rn-drawer-nav a, .rn-shell .rn-drawer-nav button {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    min-height: 52px; padding: 0 14px; border: 0; border-radius: 8px;
+    background: transparent; color: #fff; text-align: left;
+    font-family: "Noto Sans", sans-serif; font-size: 16px; font-weight: 600;
+  }
+  .rn-shell .rn-drawer-nav svg { color: #bdbdbd; flex: none; }
+  .rn-shell .rn-drawer-nav a:active, .rn-shell .rn-drawer-nav button:active { background: rgba(255,255,255,.08); }
+  .rn-shell .rn-drawer-nav a.is-active { color: #1d9bf0; background: rgba(29,155,240,.12); }
+  .rn-shell .rn-drawer-nav a.is-active svg { color: #1d9bf0; }
+  .rn-shell .rn-drawer-divider { border: 0; border-top: 1px solid #424242; margin: 10px 4px; }
+
+  /* ---------- Home: hero scroll cards, pills, feed ---------- */
+  .rn-shell .rn-home { min-width: 0; max-width: 100%; }
+  .rn-shell .rn-hero-row {
+    display: flex; justify-content: flex-start; gap: 12px;
+    overflow-x: auto; overflow-y: hidden; padding: 14px 16px 18px;
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; background: #424242;
+  }
+  .rn-shell .rn-hero-row::-webkit-scrollbar { display: none; }
+  .rn-shell .rn-hero-card {
+    flex: 0 0 min(82vw, 342px); min-width: 0; scroll-snap-align: start;
+    display: block;
+  }
+  .rn-shell .rn-hero-card img.rn-hero-art, .rn-shell .rn-hero-fallback {
+    width: 100%; aspect-ratio: 500/287; height: auto; object-fit: cover;
+    border-radius: 16px; display: block; background: #303030;
+  }
+  .rn-shell .rn-hero-label { padding: 10px 2px 0; min-height: 40px; }
+  .rn-shell .rn-hero-label b { font-size: 15px; line-height: 20px; }
+
+  .rn-shell .rn-section-pills {
+    display: flex; justify-content: flex-start; gap: 8px;
+    padding: 0 12px; margin: 14px 0 0;
+  }
+  .rn-shell .rn-section-pills a {
+    flex: 1 1 0; min-width: 0; height: 40px; padding: 0 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 14px; white-space: nowrap;
+  }
+  .rn-shell .rn-section-pills svg { width: 16px; height: 16px; flex: none; }
+
+  .rn-shell .rn-home-cols {
+    grid-template-columns: minmax(0, 1fr); padding: 20px 12px 16px; gap: 0;
+  }
+  .rn-shell .rn-home-cols > section { min-width: 0; max-width: 100%; }
+  .rn-shell .rn-featured-panel { display: none; }
+  .rn-shell .rn-feed-head { gap: 10px; margin: 0 0 14px; align-items: center; }
+  .rn-shell .rn-feed-head h2 {
+    font-size: 20px; line-height: 24px; flex: 1 1 100%; min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .rn-shell .rn-feed-toggle { gap: 8px; }
+  .rn-shell .rn-feed-toggle button {
+    height: 40px; padding: 0 16px; font-size: 14px;
+    display: inline-flex; align-items: center;
+  }
+  .rn-shell .rn-feed-head .rn-icon-btn { margin-left: auto; }
+
+  /* ---------- Composer: fits, toolbar full width under the text ---------- */
+  .rn-shell .rn-composer-card {
+    width: 100%; max-width: 100%; padding: 12px; margin-bottom: 14px;
+    box-sizing: border-box;
+  }
+  .rn-shell .flux-composer {
+    display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 0; padding: 0;
+    max-width: 100%; min-width: 0;
+  }
+  /* Flatten the inner column so the toolbar can span the full card width
+     instead of squeezing beside the avatar (the clipped Post button). */
+  .rn-shell .flux-composer > div { display: contents; }
+  .rn-shell .flux-composer > div > * { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+  .rn-shell .flux-composer > div > .relative { flex: 1 1 calc(100% - 52px); }
+  .rn-shell .flux-composer textarea {
+    min-height: 52px; font-size: 16px !important; line-height: 1.45;
+    width: 100%; max-width: 100%;
+  }
+  .rn-shell .flux-composer .flux-post-btn {
+    min-width: 76px; height: 40px; border-radius: 8px; flex: none;
+    background: #1d9bf0; color: #fff; font-size: 14px; padding: 0 18px;
+  }
+  .rn-shell .flux-composer button[title] { width: 40px; height: 40px; flex: none; }
+
+  /* ---------- Post cards: full width, actions never clipped ---------- */
+  .rn-shell .xxpost {
+    width: 100%; max-width: 100%; box-sizing: border-box;
+    padding: 14px; margin-bottom: 14px;
+  }
+  .rn-shell .xxpost-row { gap: 10px; min-width: 0; }
+  .rn-shell .xxpost-main { flex: 1 1 auto; min-width: 0; }
+  .rn-shell .xxpost-head { min-width: 0; }
+  .rn-shell .xxpost-name { min-width: 0; }
+  .rn-shell .xxpost-text { overflow-wrap: anywhere; }
+  .rn-shell .xxpost-media, .rn-shell .xxpost-media img,
+  .rn-shell .xxpost-media video { max-width: 100%; }
+  .rn-shell .xxpost-actions {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; max-width: 100%; gap: 2px; margin-top: 10px;
+  }
+  .rn-shell .xxact {
+    min-width: 40px; min-height: 40px; flex: 0 1 auto;
+    display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  }
+  .rn-shell .xxact:first-child { margin-left: 0; }
+  .rn-shell .xxact-count { min-width: 0; }
+  .rn-shell .rn-skel-card, .rn-shell .rn-empty { max-width: 100%; box-sizing: border-box; }
+
+  /* ---------- FAB above bottom nav, hides while scrolling down ---------- */
+  .rn-shell .rn-create-fab {
+    width: 52px; height: 52px; right: 16px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    transition: transform .22s ease, opacity .22s ease;
+  }
+  .rn-shell .rn-create-fab.is-hidden {
+    transform: translateY(96px); opacity: 0; pointer-events: none;
+  }
+
+  /* ---------- Bottom nav + safe area ---------- */
+  .rn-shell .rn-bottomnav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 58;
+    background: #1d1d1d; border-top: 1px solid #424242;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  }
+  .rn-shell .rn-bottomnav a {
+    flex: 1 1 0; min-width: 0; min-height: 52px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; color: #fff; font-size: 12px; font-weight: 600; padding: 4px 0;
+    white-space: nowrap;
+  }
+  .rn-shell .rn-bottomnav a.is-active { color: #1d9bf0; }
+  .rn-shell .rn-footer { padding: 24px 16px calc(120px + env(safe-area-inset-bottom)); }
+
+  /* ---------- Every other page: grids + cards ---------- */
+  .rn-shell .rn-rooms-grid, .rn-shell .rn-events-grid,
+  .rn-shell .rn-news-grid, .rn-shell .rn-shop-grid,
+  .rn-shell .rn-showcase-grid {
+    grid-template-columns: minmax(0, 1fr); gap: 14px;
+  }
+  .rn-shell .rn-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .rn-shell .rn-room-card, .rn-shell .rn-event-card, .rn-shell .rn-news-card,
+  .rn-shell .rn-shop-card, .rn-shell .rn-challenge {
+    max-width: 100%; box-sizing: border-box; min-width: 0;
+  }
+  .rn-shell .rn-rooms-tools { gap: 10px; }
+  .rn-shell .rn-search-box { flex: 1 1 100%; min-width: 0; min-height: 48px; }
+  .rn-shell .rn-tag-chip { min-height: 40px; }
+  .rn-shell .rn-room-page { padding: 16px 12px 32px; max-width: 100%; }
+  .rn-shell .rn-room-top { grid-template-columns: minmax(0, 1fr); }
+  .rn-shell .rn-room-banner { width: 100%; margin: 0; }
+  .rn-shell .rn-room-title { font-size: 26px; line-height: 30px; overflow-wrap: anywhere; }
+  .rn-shell .rn-stats-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rn-shell .rn-stats-row > div { padding: 0 4px; min-width: 0; }
+  .rn-shell .rn-stats-row dt { font-size: 16px; }
+  .rn-shell .rn-stats-row dd { font-size: 13px; }
+  .rn-shell .rn-news-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .rn-shell .rn-news-article h2 { font-size: 26px; line-height: 30px; overflow-wrap: break-word; }
+  .rn-shell .rn-shop-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .rn-shell .rn-side-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .rn-shell .rn-side-nav a {
+    min-height: 44px; padding: 10px 14px; display: inline-flex; align-items: center;
+    background: #303030; border: 1px solid #616161; border-radius: 8px; font-size: 15px;
+  }
+  .rn-shell .rn-promo-banner { padding: 18px; }
+  .rn-shell .rn-promo-banner b { font-size: 20px; }
+  .rn-shell .rn-shop-row { flex-wrap: wrap; }
+  .rn-shell .rn-event-row { flex-wrap: wrap; }
+  .rn-shell .rn-photo-head { padding: 14px; gap: 10px; }
+  .rn-shell .rn-photo-foot { padding: 14px; }
+
+  /* Profile */
+  .rn-shell .rn-profile-banner { height: 170px; }
+  .rn-shell .rn-profile-body {
+    grid-template-columns: minmax(0, 1fr); padding: 0 16px 16px; gap: 4px;
+  }
+  .rn-shell .rn-identity { min-width: 0; }
+  .rn-shell .rn-identity-avatar { width: 112px; height: 112px; }
+  .rn-shell .rn-identity h1 { font-size: 28px; overflow-wrap: anywhere; }
+  .rn-shell .rn-profile-actions { gap: 10px; }
+  .rn-shell .rn-profile-actions > * { flex: 1 1 auto; min-height: 44px; }
+  .rn-shell .rn-profile-tabs {
+    max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  }
+  .rn-shell .rn-profile-tabs::-webkit-scrollbar { display: none; }
+  .rn-shell .rn-profile-tabs button { flex: 0 0 auto; min-height: 48px; padding: 12px 14px; }
+  .rn-shell .rn-vis-toggle { flex-wrap: wrap; }
+  .rn-shell .rn-vis-toggle button { min-height: 40px; }
+
+  /* Search modal full-bleed-ish on phone */
+  .rn-shell .rn-search-backdrop { padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); }
+  .rn-shell .rn-search-modal { width: 100%; max-height: calc(100dvh - 24px); }
+  .rn-shell .rn-search-tabs { overflow-x: auto; scrollbar-width: none; }
+  .rn-shell .rn-search-tabs button { flex: 0 0 auto; min-height: 48px; }
+  .rn-shell .rn-search-row { min-height: 56px; min-width: 0; }
+  .rn-shell .rn-search-row > span { min-width: 0; }
+  .rn-shell .rn-search-desc { max-width: 100%; }
+
+  /* Messages / internal sections */
+  .rn-shell .flux-messages { max-width: 100%; min-width: 0; }
+  .rn-shell .rn-internal { min-width: 0; max-width: 100%; }
+  .rn-shell .rn-internal h1 { overflow-wrap: break-word; }
+  .rn-shell .x-header { flex-wrap: wrap; }
+  .rn-shell .x-header-titles { min-width: 0; }
+  .rn-shell .x-header-titles h1 { font-size: 26px; line-height: 30px; }
+
+  /* Standalone surfaces (auth, download, landing, radio, immersive) */
+  .flux-auth-layout, .flux-dl, .flux-landing, .rn-standalone { overflow-x: clip; max-width: 100%; }
+  .flux-auth-form { max-width: 100%; box-sizing: border-box; }
+  .flux-dl img, .flux-landing img { max-width: 100%; }
+}
+
+@media (max-width: 380px) {
+  .rn-shell .rn-logo .rn-lockup-word { font-size: 14px; }
+  .rn-shell .rn-logo .rn-lockup-mark { width: 34px; height: 36px; }
+  .rn-shell .rn-section-pills a { font-size: 13px; gap: 4px; }
+  .rn-shell .rn-feed-toggle button { padding: 0 13px; }
+}
+
+/* ---------- UI stability (publish blocker, 2027-01-02) ----------
+   Screenshot: nav content clipped at top, avatar squashed oval, gear
+   cut at right, hero wider than viewport, bottom-nav labels clipped,
+   layout shifting between loads. Causes: flex children shrinking
+   (avatar) when nav min-content exceeded the viewport, logo
+   align-self:flex-start + negative bottom margin inside a 64px bar,
+   hero flex item min-width:auto growing to the poster's intrinsic
+   width, auto-height bottom nav under Safari chrome, images/fonts
+   arriving without reserved boxes. */
+@font-face {
+  font-family: "Jost Fallback"; src: local("Arial");
+  size-adjust: 104%; ascent-override: 92%; descent-override: 24%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roboto Fallback"; src: local("Arial");
+  size-adjust: 100%; ascent-override: 92%; descent-override: 24%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Fallback"; src: local("Arial");
+  size-adjust: 101%; ascent-override: 94%; descent-override: 25%;
+  font-display: swap;
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.rn-shell { font-family: "Roboto", "Roboto Fallback", Arial, sans-serif; }
+.rn-shell h1, .rn-shell h2, .rn-shell h3, .rn-shell h4,
+.rn-shell .rn-lockup-word, .rn-shell .rn-topnav-links a {
+  font-family: "Jost", "Jost Fallback", sans-serif;
+}
+.rn-shell button, .rn-shell .rn-drawer-nav a, .rn-shell .rn-drawer-nav button,
+.rn-shell .rn-section-pills a, .rn-shell .rn-feed-toggle button,
+.rn-shell .rn-btn-primary, .rn-shell .rn-btn-secondary {
+  font-family: "Noto Sans", "Noto Sans Fallback", sans-serif;
+}
+/* Avatars: always square, never flex-squashed, image covers the box. */
+.rn-shell .rn-avatar-btn, .rn-shell .xxpost-avatar,
+.rn-shell .rn-drawer-identity > :first-child { flex: none; }
+.rn-shell .rn-avatar-btn img, .rn-shell .xxpost-avatar img,
+.rn-shell .rn-photo-avatar, .rn-shell .rn-search-avatar,
+.rn-shell .rn-identity-avatar img {
+  aspect-ratio: 1 / 1; object-fit: cover; flex: none;
+}
+.rn-shell .rn-avatar-btn > *, .rn-shell .xxpost-avatar > * {
+  aspect-ratio: 1 / 1; flex: none;
+}
+
+@media (max-width: 900px) {
+  /* Top nav: fixed height incl. safe-area, everything centred,
+     nothing shrinks, no negative-margin overlap on phone. */
+  .rn-shell .rn-topnav {
+    position: sticky; top: 0; z-index: 60;
+    height: calc(68px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    box-sizing: border-box; overflow: visible;
+  }
+  .rn-shell .rn-topnav-inner {
+    height: 60px; min-height: 60px; max-height: 60px;
+    align-items: center; box-sizing: border-box;
+  }
+  .rn-shell .rn-topstrip { height: 8px; flex: none; }
+  .rn-shell .rn-logo {
+    align-self: center; margin: 0; flex: none; height: 48px;
+    display: inline-flex; align-items: center;
+  }
+  .rn-shell .rn-logo .rn-lockup { align-items: center; }
+  .rn-shell .rn-logo .rn-lockup-mark { flex: none; }
+  .rn-shell .rn-logo .rn-lockup-word { flex: none; white-space: nowrap; }
+  .rn-shell .rn-topnav-right { flex: none; align-items: center; height: 60px; }
+  .rn-shell .rn-topnav-right > * { flex: none; }
+  .rn-shell .rn-avatar-btn { width: 40px; height: 40px; aspect-ratio: 1 / 1; }
+  .rn-shell .rn-avatar-btn img { width: 32px; height: 32px; border-radius: 999px; }
+  /* Content sits under the sticky nav in normal flow: no overlap,
+     no jump when the bar sticks. */
+  .rn-shell .rn-main { margin-top: 0; }
+
+  /* Hero: scroll container contained inside the viewport. */
+  .rn-shell .rn-hero-row {
+    width: 100%; max-width: 100%; box-sizing: border-box;
+    overscroll-behavior-x: contain; scroll-padding-left: 16px;
+    contain: layout paint;
+  }
+  .rn-shell .rn-hero-card { min-width: 0; max-width: calc(100vw - 48px); }
+  .rn-shell .rn-hero-card img.rn-hero-art { min-width: 0; max-width: 100%; }
+
+  /* Bottom nav: fixed height, labels always inside the bar. */
+  .rn-shell .rn-bottomnav {
+    height: calc(62px + env(safe-area-inset-bottom));
+    box-sizing: border-box; align-items: stretch;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  }
+  .rn-shell .rn-bottomnav a { min-height: 0; height: 100%; line-height: 16px; }
+  .rn-shell .rn-bottomnav a span { line-height: 16px; display: block; }
+  .rn-shell .rn-create-fab { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .rn-shell .rn-main { padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
+
+  /* Reserved image boxes: no CLS when art arrives. */
+  .rn-shell .xxpost-media {
+    aspect-ratio: 16 / 9; background: #262626; overflow: hidden;
+  }
+  .rn-shell .xxpost-media img, .rn-shell .xxpost-media video {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .rn-shell .xxpost-media-grid { aspect-ratio: auto; }
+  .rn-shell .rn-room-card img, .rn-shell .rn-room-art,
+  .rn-shell .rn-event-card img, .rn-shell .rn-event-art,
+  .rn-shell .rn-news-card img, .rn-shell .rn-news-card-art,
+  .rn-shell .rn-shop-art, .rn-shell .rn-photo-cell img,
+  .rn-shell .rn-photo-cell-link img { aspect-ratio: 16 / 9; object-fit: cover; }
+  .rn-shell .rn-profile-banner { flex: none; }
+  .rn-shell .rn-identity-avatar { aspect-ratio: 1 / 1; flex: none; }
+  /* Feed skeleton reserves roughly a post card so the feed does not
+     jump when posts land. */
+  .rn-shell .rn-skel-card { min-height: 180px; box-sizing: border-box; }
+}
+@media (max-width: 900px) {
+  .rn-shell .xxpost-media-grid img, .rn-shell .xxpost-media-grid video {
+    height: auto; aspect-ratio: 1 / 1;
+  }
+}
+@media (max-width: 900px) {
+  .rn-shell .rn-search-modal { flex: 1 1 auto; width: 100%; min-width: 0; }
+  .rn-shell .rn-search-head input {
+    flex: 1 1 auto; min-width: 0; border: 0 !important;
+    background: transparent !important; box-shadow: none !important;
+    outline: none; padding: 0; height: 40px;
+  }
+  .rn-shell .rn-search-head input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+}
+@media (max-width: 900px) {
+  /* Auth inputs carry .flux-input (not .flux-auth-input): dark rec.net
+     field instead of the legacy light-grey box. */
+  .flux-auth-form .flux-input {
+    background: #303030 !important; border: 1px solid #616161 !important;
+    border-radius: 8px !important; color: #fff !important; min-height: 52px;
+  }
+  .flux-auth-form .flux-input::placeholder { color: #bdbdbd; }
+  .flux-auth-form .flux-input:focus {
+    border-color: #1d9bf0 !important; outline: 2px solid rgba(29,155,240,.35);
+  }
+}
+@media (max-width: 900px) {
+  /* Search backdrop is role=dialog but is the full-screen scrim, not a
+     panel: legacy dialog rules + the max-width guard above capped it. */
+  .rn-shell .rn-search-backdrop {
+    max-width: none; width: 100%; box-sizing: border-box;
+    background: transparent !important; border: 0 !important;
+    border-radius: 0 !important; box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  /* Composer: avatar and textarea share the first row; textarea is a
+     plain field, not a legacy boxed input. */
+  .rn-shell .flux-composer > div > .relative { flex: 1 1 calc(100% - 56px); }
+  .rn-shell .flux-composer textarea {
+    height: 56px; min-height: 56px; background: transparent !important;
+    border: 0 !important; box-shadow: none !important; padding: 8px 0;
+    border-radius: 0;
+  }
+}

@@ -1,0 +1,243 @@
+/* Lane N (2027-01-02): clean post UI + notifications + single type bars +
+   download hero fix. Imported last. Measured rec.net tokens: bg #1d1d1d,
+   paper #303030, band #424242, border #616161, secondary #bdbdbd,
+   Flux blue #1d9bf0. Light tokens mirror the same geometry. */
+
+.rn-shell {
+  --clean-bg: #1d1d1d; --clean-card: #303030; --clean-card-2: #383838;
+  --clean-line: #616161; --clean-text: #ffffff; --clean-muted: #bdbdbd;
+  --clean-blue: #1d9bf0; --clean-blue-soft: rgba(29,155,240,.14);
+  --clean-radius: 16px;
+}
+html.light .rn-shell {
+  --clean-bg: #f4f6f8; --clean-card: #ffffff; --clean-card-2: #eef3f7;
+  --clean-line: #cfd8e0; --clean-text: #14202b; --clean-muted: #5b6b78;
+  --clean-blue: #1283d6; --clean-blue-soft: rgba(18,131,214,.12);
+}
+
+/* ---------- Post cards: no overflow, no clipped actions, round avatar --- */
+.rn-shell .xxpost {
+  box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0;
+  background: var(--clean-card); border: 1px solid var(--clean-line);
+  border-radius: var(--clean-radius); padding: 16px; margin: 0 0 16px;
+  color: var(--clean-text); overflow: visible; overflow-wrap: anywhere;
+}
+.rn-shell .xxpost:hover { background: var(--clean-card); }
+.rn-shell .xxpost-row { display: flex; gap: 12px; min-width: 0; max-width: 100%; }
+.rn-shell .xxpost-main { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.rn-shell .xxpost-avatar {
+  flex: 0 0 44px; width: 44px; height: 44px; aspect-ratio: 1;
+  border-radius: 50%; overflow: hidden; display: block;
+}
+.rn-shell .xxpost-avatar > span,
+.rn-shell .xxpost-avatar > span > *:first-child {
+  width: 44px !important; height: 44px !important; aspect-ratio: 1;
+  border-radius: 50% !important; display: block; overflow: hidden; flex: none;
+}
+.rn-shell .xxpost-avatar img, .rn-shell .xxpost-avatar svg {
+  width: 100% !important; height: 100% !important; aspect-ratio: 1;
+  object-fit: cover; border-radius: 50%; display: block;
+}
+.rn-shell .xxpost-head {
+  display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%;
+  flex-wrap: nowrap;
+}
+.rn-shell .xxpost-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--clean-text); font-weight: 600; font-size: 16px;
+}
+.rn-shell .xxpost-badge, .rn-shell .xxpost-head > span { flex: none; }
+.rn-shell .xxpost-meta {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--clean-muted); font-size: 14px; font-weight: 400;
+}
+.rn-shell .xxpost-menuwrap { margin-left: auto; flex: none; position: relative; }
+.rn-shell .xxpost-menubtn {
+  width: 36px; height: 36px; min-width: 36px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: transparent; color: var(--clean-muted);
+  cursor: pointer; padding: 0;
+}
+.rn-shell .xxpost-menubtn:hover { background: var(--clean-blue-soft); color: var(--clean-blue); }
+.rn-shell .xxpost-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 60;
+  width: max-content; min-width: 200px; max-width: min(280px, calc(100vw - 32px));
+  background: var(--clean-card); border: 1px solid var(--clean-line);
+  border-radius: 12px; padding: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.35);
+}
+.rn-shell .xxpost-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px;
+  padding: 8px 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--clean-text); font-size: 15px; text-align: left; cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.rn-shell .xxpost-menu button:hover { background: var(--clean-card-2); }
+.rn-shell .xxpost-menu svg { width: 18px; height: 18px; flex: none; }
+.rn-shell .xxpost-text {
+  margin: 6px 0 0; font-size: 16px; line-height: 24px; color: var(--clean-text);
+  overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap;
+}
+.rn-shell .xxpost-text a { color: var(--clean-blue); overflow-wrap: anywhere; }
+.rn-shell .xxpost-media { margin-top: 12px; max-width: 100%; min-width: 0; }
+.rn-shell .xxpost-media-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.rn-shell .xxpost-media img, .rn-shell .xxpost-media video {
+  width: 100%; max-width: 100%; height: auto; display: block;
+  border-radius: 12px; object-fit: cover;
+}
+.rn-shell .xxpost-quote {
+  display: block; width: 100%; max-width: 100%; min-width: 0; margin-top: 12px;
+  background: var(--clean-card-2); border: 1px solid var(--clean-line);
+  border-radius: 12px; padding: 12px; color: var(--clean-text); text-align: left;
+  overflow-wrap: anywhere; cursor: pointer;
+}
+.rn-shell .xxpost-actions {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 2px; margin-top: 10px; padding-top: 6px; max-width: 100%; min-width: 0;
+  border-top: 1px solid color-mix(in srgb, var(--clean-line) 55%, transparent);
+}
+.rn-shell .xxact {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0;
+  min-height: 40px; padding: 4px 6px; margin: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--clean-muted); font-size: 13px;
+  font-weight: 600; cursor: pointer; flex: 0 1 auto;
+}
+.rn-shell .xxact:first-child { margin-left: 0; }
+.rn-shell .xxact:hover { color: var(--clean-blue); background: var(--clean-blue-soft); }
+.rn-shell .xxact-ic { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.rn-shell .xxact-ic svg { width: 18px; height: 18px; display: block; }
+.rn-shell .xxact-count { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rn-shell .xxact-like.is-on { color: #f91880; }
+.rn-shell .xxact-repost.is-on { color: #00ba7c; }
+.rn-shell .xxact-bm.is-on { color: var(--clean-blue); }
+.rn-shell .xxpost-repostline, .rn-shell .xxpost-pinline {
+  display: flex; align-items: center; gap: 8px; color: var(--clean-muted);
+  font-size: 14px; margin-bottom: 10px; min-width: 0; overflow-wrap: anywhere;
+}
+.rn-shell .xxpost-repostline svg { width: 16px; height: 16px; flex: none; }
+.rn-shell .xxpost .xxpost { margin-bottom: 0; }
+@media (max-width: 480px) {
+  .rn-shell .xxpost { padding: 14px 12px; border-radius: 14px; margin-bottom: 12px; }
+  .rn-shell .xxpost-avatar, .rn-shell .xxpost-avatar > span,
+  .rn-shell .xxpost-avatar > span > *:first-child {
+    flex-basis: 40px; width: 40px !important; height: 40px !important;
+  }
+  .rn-shell .xxact { padding: 4px 2px; font-size: 12px; }
+  .rn-shell .xxact-ic { width: 30px; height: 30px; }
+  .rn-shell .xxpost-meta { font-size: 13px; }
+}
+
+/* ---------- Notifications: one clean card per row, nothing stacking ----- */
+.rn-shell .notif-row {
+  display: flex; gap: 12px; align-items: flex-start; box-sizing: border-box;
+  width: 100%; max-width: 100%; min-width: 0; margin: 0 0 12px;
+  padding: 14px 16px; background: var(--clean-card);
+  border: 1px solid var(--clean-line); border-radius: var(--clean-radius);
+  color: var(--clean-text); text-decoration: none;
+}
+.rn-shell .notif-row:hover { background: var(--clean-card-2); }
+.rn-shell .notif-row.is-unread { border-color: var(--clean-blue); background: var(--clean-blue-soft); }
+.rn-shell .notif-badge {
+  flex: 0 0 36px; width: 36px; height: 36px; aspect-ratio: 1;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--clean-card-2);
+}
+.rn-shell .notif-badge svg { width: 18px; height: 18px; }
+.rn-shell .notif-body { flex: 1 1 auto; min-width: 0; display: block; }
+.rn-shell .notif-head {
+  display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap;
+}
+.rn-shell .notif-head > span:first-child { flex: none; }
+.rn-shell .notif-head img, .rn-shell .notif-head svg {
+  aspect-ratio: 1; object-fit: cover; border-radius: 50%;
+}
+.rn-shell .notif-head b {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 15px; color: var(--clean-text);
+}
+.rn-shell .notif-handle { color: var(--clean-muted); font-size: 14px; overflow-wrap: anywhere; }
+.rn-shell .notif-action {
+  display: block; margin-top: 4px; font-size: 15px; line-height: 1.45;
+  color: var(--clean-text); overflow-wrap: anywhere;
+}
+.rn-shell .notif-meta { display: block; margin-top: 4px; font-size: 13px; color: var(--clean-muted); }
+.rn-shell .notif-preview {
+  display: block; margin-top: 8px; padding: 10px 12px; font-size: 14px;
+  line-height: 1.45; color: var(--clean-muted); background: var(--clean-card-2);
+  border: 1px solid var(--clean-line); border-radius: 10px; overflow-wrap: anywhere;
+}
+.rn-shell .notif-dot {
+  flex: none; width: 10px; height: 10px; aspect-ratio: 1; margin-top: 6px;
+  border-radius: 50%; background: var(--clean-blue);
+}
+@media (max-width: 480px) { .rn-shell .notif-row { padding: 12px; } }
+
+/* ---------- Single clean type bars (no nested double bars) --------------
+   Audit: bookmarks/explore/lists/help search + home composer + shell search
+   modal all wrap an input in a bordered label/card while stacked CSS also
+   borders/backgrounds the inner input -> two visible bars. The wrapper is
+   the one bar; inner fields are flat and transparent everywhere. */
+.rn-shell .flux8-rail-search {
+  display: flex; align-items: center; gap: 10px; box-sizing: border-box;
+  width: 100%; max-width: 100%; min-height: 48px; padding: 0 16px;
+  background: var(--clean-card); border: 1px solid var(--clean-line);
+  border-radius: 999px; color: var(--clean-muted); box-shadow: none;
+}
+.rn-shell .flux8-rail-search:focus-within {
+  border-color: var(--clean-blue); box-shadow: 0 0 0 3px var(--clean-blue-soft);
+}
+.rn-shell .flux8-rail-search input,
+.rn-shell .rn-internal .flux8-rail-search input {
+  flex: 1 1 auto; min-width: 0; width: auto; height: auto; padding: 10px 0;
+  background: transparent !important; border: 0 !important; border-radius: 0 !important;
+  outline: 0 !important; box-shadow: none !important; color: var(--clean-text);
+  font-size: 16px;
+}
+.rn-shell .flux8-rail-search input::placeholder { color: var(--clean-muted); }
+.rn-shell .rn-search-head {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  background: var(--clean-card); border: 1px solid var(--clean-line);
+  border-radius: 999px; padding: 0 8px 0 16px;
+}
+.rn-shell .rn-search-head input {
+  flex: 1 1 auto; min-width: 0; background: transparent !important;
+  border: 0 !important; outline: 0 !important; box-shadow: none !important;
+  color: var(--clean-text); padding: 12px 0; font-size: 16px;
+}
+.rn-shell .rn-composer-card {
+  background: var(--clean-card); border: 1px solid var(--clean-line);
+  border-radius: var(--clean-radius); padding: 12px 16px; margin-bottom: 16px;
+  max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+.rn-shell .rn-composer-card textarea,
+.rn-shell .rn-internal .rn-composer-card textarea,
+.rn-shell .flux-composer textarea {
+  background: transparent !important; border: 0 !important;
+  outline: 0 !important; box-shadow: none !important; color: var(--clean-text);
+  width: 100%; max-width: 100%; resize: none;
+}
+.rn-shell .flux-composer { border: 0 !important; background: transparent !important; margin: 0; padding: 0; }
+
+/* Plain cards (FAQ/help/bookmarks shells) on the same tokens */
+.rn-shell .x-card, .rn-shell .x-hero {
+  background: var(--clean-card); border: 1px solid var(--clean-line);
+  border-radius: var(--clean-radius); color: var(--clean-text);
+  max-width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: anywhere;
+}
+
+/* ---------- Download: rec.net-style platform rows, no clipped button ---- */
+.flux-dl-hero-actions { min-width: 0; max-width: 100%; }
+.flux-dl-hero-btn {
+  box-sizing: border-box; max-width: 100%; min-height: 52px;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-align: center; line-height: 1.25; white-space: normal;
+  overflow-wrap: anywhere; padding: 14px 28px;
+}
+.flux-dl-hero-art {
+  display: grid; place-items: center; min-height: 300px; padding: 32px;
+  background: #0a1420; border: 1px solid var(--line); border-radius: 14px;
+  box-sizing: border-box; max-width: 100%;
+}
+.flux-dl-hero-art .rn-lockup-word { font-size: clamp(34px, 6vw, 54px); }
+@media (max-width: 720px) {
+  .flux-dl-hero-btn { width: 100%; }
+  .flux-dl-hero-art { min-height: 200px; padding: 24px 16px; }
+}

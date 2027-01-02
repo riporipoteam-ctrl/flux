@@ -48,7 +48,7 @@ const BENEFITS = [
   {
     icon: Palette,
     title: "Creator identity",
-    text: "Premium unlocks badges and reward multipliers.",
+    text: "Premium unlocks reward multipliers and profile flair.",
   },
 ];
 

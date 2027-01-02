@@ -396,7 +396,7 @@ export default function LiveStudioV2() {
         </section>
 
         <aside className={cn("flex flex-col border-l border-white/10 bg-[#0d1016]/96 backdrop-blur-xl", settingsOpen ? "fixed inset-0 z-[70]" : "hidden lg:flex")}>
-          <div className="flex items-center border-b border-white/10 px-5 py-4"><div><h2 className="font-black">{isLive ? "Live control room" : "Broadcast settings"}</h2><p className="mt-0.5 text-[11px] text-white/40">Firebase signaling · direct WebRTC media</p></div>{settingsOpen ? <button type="button" onClick={() => setSettingsOpen(false)} className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-white/8"><X className="h-5 w-5" /></button> : null}</div>
+          <div className="flex items-center border-b border-white/10 px-5 py-4"><div><h2 className="font-black">{isLive ? "Live control room" : "Broadcast settings"}</h2><p className="mt-0.5 text-[11px] text-white/40">Live signaling · direct media</p></div>{settingsOpen ? <button type="button" onClick={() => setSettingsOpen(false)} className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-white/8"><X className="h-5 w-5" /></button> : null}</div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-5">
             {!isLive ? <>

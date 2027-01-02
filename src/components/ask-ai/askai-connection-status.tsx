@@ -42,7 +42,7 @@ export function AskAIConnectionStatus() {
         {open ? <div className="border-t border-white/10 px-4 pb-4 pt-3">
           <p className="text-xs leading-5 opacity-85">{health?.message || "Testing the secure AskAI gateway."}</p>
           {state === "missing-secret" ? <div className="mt-3 rounded-xl bg-black/20 p-3 text-[11px] leading-5"><strong>Secure provider setup required</strong><p className="mt-1 opacity-80">AskAI will continue using its available local or remote engine.</p></div> : null}
-          {state === "not-deployed" || state === "offline" ? <div className="mt-3 rounded-xl bg-black/20 p-3 text-[11px] leading-5"><strong>Backend endpoint</strong><p className="mt-1 break-all opacity-75">{health?.endpoint}</p><p className="mt-2 opacity-75">Deploy the Firebase Function before sending AskAI requests.</p></div> : null}
+          {state === "not-deployed" || state === "offline" ? <div className="mt-3 rounded-xl bg-black/20 p-3 text-[11px] leading-5"><strong>Backend endpoint</strong><p className="mt-1 break-all opacity-75">{health?.endpoint}</p><p className="mt-2 opacity-75">The AI service is not reachable yet. Try again in a bit.</p></div> : null}
           <div className="mt-3 flex items-center gap-2"><button type="button" onClick={() => void check()} className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-[11px] font-black text-black"><RefreshCw className="h-3.5 w-3.5" />Test again</button><button type="button" onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-full bg-white/10" aria-label="Close status"><X className="h-4 w-4" /></button></div>
         </div> : null}
       </div>

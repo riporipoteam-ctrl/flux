@@ -72,8 +72,15 @@ import {
   getCatalogItem,
 } from "@/lib/shop-catalog";
 import { assetUrl } from "@/lib/asset-url";
+import {
+  PHOTO_GRID_SIZES,
+  PHOTO_GRID_SRCSET,
+  photoSrcSet,
+  photoVariant,
+} from "@/lib/photo-url";
 import { absoluteAppUrl, eventPath, photoPath, profilePath, roomPath } from "@/lib/routes";
 import { getEventsByHost, type FluxEvent } from "@/services/events";
+import { listGameFriends } from "@/services/game-messages";
 
 type ProfileTab = "feed" | "photos" | "rooms" | "events";
 
@@ -102,6 +109,9 @@ export default function ProfilePage(
   const [following, setFollowing] = useState(false);
   const [followsMe, setFollowsMe] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
+  // Friends-only messaging: Message shows only for actual game friends.
+  const [isGameFriend, setIsGameFriend] = useState<boolean | null>(null);
+  const [friendRequestSent, setFriendRequestSent] = useState(false);
   const [listOpen, setListOpen] = useState<
     "followers" | "following" | "friends" | null
   >(null);
@@ -180,18 +190,17 @@ export default function ProfilePage(
               : prev
           );
       });
-      if (user && !gameOnly) {
-        const [iFollow, theyFollow] = await Promise.all([
-          isFollowing(user.uid, p.uid),
-          isFollowing(p.uid, user.uid),
-        ]);
-        setFollowing(iFollow);
-        setFollowsMe(theyFollow);
-      }
-      const canSeePrivate = user?.uid === p.uid || !p.isPrivate || (user && !gameOnly ? await isFollowing(p.uid, user.uid) : false);
-      let list = canSeePrivate && !gameOnly
-        ? await getUserPosts(p.uid, "posts", user?.uid)
-        : [];
+      // Follow state and the post list load together (lane K); game-only
+      // profiles skip Firestore follows/posts entirely.
+      const [iFollow, theyFollow, fetched] = await Promise.all([
+        user && !gameOnly ? isFollowing(user.uid, p.uid) : Promise.resolve(false),
+        user && !gameOnly ? isFollowing(p.uid, user.uid) : Promise.resolve(false),
+        gameOnly ? Promise.resolve([]) : getUserPosts(p.uid, "posts", user?.uid).catch(() => []),
+      ]);
+      setFollowing(iFollow);
+      setFollowsMe(theyFollow);
+      const canSeePrivate = user?.uid === p.uid || !p.isPrivate || theyFollow;
+      let list = canSeePrivate && !gameOnly ? fetched : [];
       // Pin first on posts tab
       if (tab === "feed" && p.pinnedPostId) {
         const pin = list.find((x) => x.id === p.pinnedPostId);
@@ -249,7 +258,7 @@ export default function ProfilePage(
     return () => {
       cancelled = true;
     };
-  }, [profile, isOwn]);
+  }, [profile?.uid, profile?.username, isOwn]);
 
   // Events tab: real events service, hosted by this user.
   useEffect(() => {
@@ -270,8 +279,67 @@ export default function ProfilePage(
     return () => {
       cancelled = true;
     };
-  }, [profile]);
+  }, [profile?.uid]);
   const canSeePrivate = isOwn || !profile?.isPrivate || followsMe;
+
+  useEffect(() => {
+    if (!user || !profile || isOwn) {
+      setIsGameFriend(null);
+      return;
+    }
+    let cancelled = false;
+    listGameFriends()
+      .then(({ friends }) => {
+        if (cancelled) return;
+        setIsGameFriend(
+          friends.some(
+            (f) =>
+              (profile.fluxRecAccountId && f.accountId === profile.fluxRecAccountId) ||
+              f.username.toLowerCase() === profile.username.toLowerCase()
+          )
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setIsGameFriend(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, profile, isOwn]);
+
+  const addFriend = async () => {
+    if (!profile) return;
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    // Real game friend request (same endpoint the profile lane uses);
+    // best-effort — the site follow below still stands if it rejects.
+    let mirrored = false;
+    const token = readStoredFluxToken();
+    if (token && profile.fluxRecAccountId) {
+      try {
+        const res = await fetch(
+          `https://api.ripo-ripoteam.workers.dev/api/relationships/v2/sendfriendrequest?id=${profile.fluxRecAccountId}`,
+          { method: "POST", headers: { Authorization: `Bearer ${token}` } }
+        );
+        mirrored = res.ok;
+      } catch {
+        mirrored = false;
+      }
+    }
+    if (isGameOnlyUid(profile.uid) && !mirrored) {
+      toast.error("Sign in with your Flux Rec account to add this player");
+      return;
+    }
+    if (!following) await onFollow();
+    setFriendRequestSent(true);
+    toast.success(
+      mirrored
+        ? `Friend request sent to @${profile.username} in Flux Rec`
+        : `Request sent — you can message @${profile.username} once you're friends in Flux Rec`
+    );
+  };
 
   const onFollow = async () => {
     if (!profile) return;
@@ -348,36 +416,6 @@ export default function ProfilePage(
     } finally {
       setListLoading(false);
     }
-  };
-
-  // Add Friend: real friend request in the game graph when both sides
-  // have game accounts, plus the site follow that makes you friends
-  // here once they subscribe back (mutual = friends, unlocks messages).
-  const addFriend = async () => {
-    if (!profile) return;
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-    const mirrored = await mirrorGameSocial(
-      "friend-request",
-      profile.fluxRecAccountId ?? 0,
-      readStoredFluxToken()
-    );
-    if (isGameOnlyUid(profile.uid)) {
-      toast[mirrored ? "success" : "error"](
-        mirrored
-          ? `Friend request sent to @${profile.username} in Flux Rec`
-          : "Sign in with your Flux Rec account to add this player"
-      );
-      return;
-    }
-    if (!following) await onFollow();
-    toast.success(
-      mirrored
-        ? `Friend request sent to @${profile.username} in Flux Rec`
-        : `Request sent — you and @${profile.username} are friends here once they subscribe back`
-    );
   };
 
   const shareProfile = async () => {
@@ -526,8 +564,10 @@ export default function ProfilePage(
           </div>
           <h1>
             {profile.displayName}{" "}
-            {profile.isVerified ? (
-              <VerifiedBadge className="inline h-6 w-6 align-[-3px]" type={isBusiness ? "business" : profile.verifiedType || "flux"} />
+            {(gameProfile
+              ? gameProfile.isVerified === true
+              : profile.isVerified) ? (
+              <VerifiedBadge className="inline h-6 w-6 align-[-3px]" type={profile.verifiedType === "government" ? "government" : "flux"} />
             ) : null}
             {isBusiness ? <BusinessBadge /> : null}
             {shopFlair ? <ShopFlairBadge emoji={shopFlair.emoji} label={shopFlair.label} /> : null}
@@ -587,30 +627,21 @@ export default function ProfilePage(
                     "Subscribe"
                   )}
                 </button>
-                <button
-                  type="button"
-                  className="rn-btn-secondary"
-                  onClick={addFriend}
-                  disabled={following && followsMe}
-                  title={
-                    following && followsMe
-                      ? "You are friends"
-                      : following
-                        ? "Request sent — friends once they subscribe back"
-                        : "Send a friend request"
-                  }
-                >
-                  {following && followsMe ? (
-                    <><UserCheck size={17} /> Friends</>
-                  ) : following ? (
-                    <><UserPlus size={17} /> Request sent</>
-                  ) : (
-                    <><UserPlus size={17} /> Add Friend</>
-                  )}
-                </button>
-                <button type="button" className="rn-btn-secondary" onClick={openDm} disabled={!user}>
-                  <MessageCircle size={17} /> Message
-                </button>
+                {isGameFriend ? (
+                  <button type="button" className="rn-btn-secondary" onClick={openDm} disabled={!user}>
+                    <MessageCircle size={17} /> Message
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="rn-btn-secondary"
+                    onClick={() => void addFriend()}
+                    disabled={friendRequestSent}
+                    title="You can only message friends"
+                  >
+                    <UserPlus size={17} /> {friendRequestSent ? "Request sent" : "Add Friend"}
+                  </button>
+                )}
                 <button type="button" className="rn-btn-secondary" onClick={shareProfile} aria-label="Share profile">
                   <Share2 size={17} />
                 </button>
@@ -1084,25 +1115,22 @@ function PhotosPanel({
           ))}
           {shown.map((photo, photoIndex) => (
             <figure key={photo.id} className="rn-photo-cell">
-              {photo.visibility === "public" && /^\d+$/.test(photo.id) ? (
-                <Link href={photoPath(photo.id)} aria-label="View photo">
-                  <SafeImg
-                    src={photo.url}
-                    alt={photo.caption || "Flux Rec photo"}
-                  />
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setViewIndex(photoIndex)}
-                  aria-label="View photo"
-                >
-                  <SafeImg
-                    src={photo.url}
-                    alt={photo.caption || "Flux Rec photo"}
-                  />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setViewIndex(photoIndex)}
+                aria-label="View photo"
+              >
+                <SafeImg
+                  src={photoVariant(photo.url, 512)}
+                  srcSet={photoSrcSet(photo.url, PHOTO_GRID_SRCSET) || undefined}
+                  sizes={PHOTO_GRID_SIZES}
+                  alt={photo.caption || "Flux Rec photo"}
+                  errorLabel="Photo unavailable"
+                />
+              </button>
+              {photo.caption ? (
+                <span className="rn-photo-caption">{photo.caption}</span>
+              ) : null}
               {isOwn ? (
                 <button
                   type="button"
@@ -1131,7 +1159,7 @@ function PhotosPanel({
       )}
       <MediaLightbox
         open={viewIndex !== null}
-        urls={shown.map((p) => p.url)}
+        urls={shown.map((p) => p.fullUrl || photoVariant(p.url, 3840))}
         index={viewIndex ?? 0}
         onClose={() => setViewIndex(null)}
         onIndex={setViewIndex}

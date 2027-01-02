@@ -132,7 +132,7 @@ export function RecRoomCloudPlayer() {
     void refreshGateway();
   }, []);
 
-  // RipoTeamServer can use either a real KVM guest on capable infrastructure or
+  // Flux server can use either a real KVM guest on capable infrastructure or
   // an isolated Wine sandbox on managed Linux. Flux polls one provider-neutral
   // session contract until the authenticated video/audio/control stream is ready.
   useEffect(() => {
@@ -167,7 +167,7 @@ export function RecRoomCloudPlayer() {
           setPlay((current) => ({
             ...current,
             ok: false,
-            error: error instanceof Error ? error.message : "RipoTeamServer game status check failed.",
+            error: error instanceof Error ? error.message : "Flux server game status check failed.",
           }));
           return;
         }
@@ -222,7 +222,7 @@ export function RecRoomCloudPlayer() {
     } catch (error) {
       setPlay({
         ok: false,
-        error: error instanceof Error ? error.message : "Could not create your RipoTeamServer game session.",
+        error: error instanceof Error ? error.message : "Could not create your Flux server game session.",
       });
     } finally {
       setStarting(false);
@@ -305,7 +305,7 @@ export function RecRoomCloudPlayer() {
     return (
       <StreamPlayer
         url={streamUrl}
-        title="Rec Room · RipoTeamServer"
+        title="Rec Room · Flux server"
         onClose={() => void releaseSession()}
         stage={(source, markReady) => (
           <RecRoomDirectStream url={source} onReady={markReady} />
@@ -379,8 +379,8 @@ export function RecRoomCloudPlayer() {
   const maxSessions = Number(runtime?.maxSandboxes || runtime?.maxVms || 0);
   const providerLabel = runtime?.provider === "wine" ? "Wine sandbox" : runtime?.provider === "kvm" ? "Windows VM" : "Server runtime";
   const runtimeDetail = gatewayLoading
-    ? "Checking RipoTeamServer…"
-    : runtime?.reason || runtime?.warning || "RipoTeamServer browser runtime is available.";
+    ? "Checking Flux server…"
+    : runtime?.reason || runtime?.warning || "Flux server browser runtime is available.";
 
   return (
     <main className="min-h-dvh bg-[#05080d] text-white">
@@ -390,7 +390,7 @@ export function RecRoomCloudPlayer() {
             <ArrowLeft className="h-4.5 w-4.5" />
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black uppercase tracking-[.16em] text-white/40">RipoTeamServer streamed game</p>
+            <p className="text-[10px] font-black uppercase tracking-[.16em] text-white/40">Flux server streamed game</p>
             <h1 className="truncate text-xl font-black tracking-[-.04em]">Rec Room · Aug 2021</h1>
           </div>
           <button type="button" onClick={() => void refreshGateway()} className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 hover:bg-white/10" aria-label="Refresh backend status">
@@ -410,7 +410,7 @@ export function RecRoomCloudPlayer() {
               </div>
               <h2 className="mt-7 text-[clamp(3rem,9vw,6.5rem)] font-black leading-[.82] tracking-[-.075em]">Press Play. Flux starts the game.</h2>
               <p className="mt-6 max-w-2xl text-sm leading-6 text-white/58 sm:text-base">
-                RipoTeamServer creates a private server-side game session, launches the Aug 25, 2021 Windows client through the best runtime available on the server, signs it into your Flux-backed Rec Room identity, then replaces the loading screen with the live game. Players install nothing. When you exit, the temporary sandbox is deleted while supported account and save state stay in Flux.
+                Flux server creates a private server-side game session, launches the Aug 25, 2021 Windows client through the best runtime available on the server, signs it into your Flux-backed Rec Room identity, then replaces the loading screen with the live game. Players install nothing. When you exit, the temporary sandbox is deleted while supported account and save state stay in Flux.
               </p>
             </div>
           </div>
@@ -418,7 +418,7 @@ export function RecRoomCloudPlayer() {
           <div className="grid gap-4 border-t border-white/8 p-5 sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center">
             <div className="grid gap-2 sm:grid-cols-2">
               <StatusCard icon={Server} title="Compatibility service" value={gatewayLoading ? "Checking…" : serviceOnline ? "Online" : "Unavailable"} detail={gateway?.error || "Flux identity + Aug 2021 compatibility service"} good={serviceOnline} />
-              <StatusCard icon={Cpu} title="RipoTeamServer game runtime" value={gatewayLoading ? "Checking…" : runtimeGameReady ? `${providerLabel} ready` : runtimeSupported ? "Runtime preparing" : "Unavailable"} detail={runtimeDetail} good={runtimeGameReady} />
+              <StatusCard icon={Cpu} title="Flux server game runtime" value={gatewayLoading ? "Checking…" : runtimeGameReady ? `${providerLabel} ready` : runtimeSupported ? "Runtime preparing" : "Unavailable"} detail={runtimeDetail} good={runtimeGameReady} />
             </div>
 
             <div className="min-w-[230px]">
@@ -441,7 +441,7 @@ export function RecRoomCloudPlayer() {
           <section className="mt-4 flex gap-3 rounded-[22px] border border-amber-300/15 bg-amber-300/8 p-4 text-amber-50">
             <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
             <div>
-              <p className="text-sm font-black">RipoTeamServer game runtime is still preparing</p>
+              <p className="text-sm font-black">Flux server game runtime is still preparing</p>
               <p className="mt-1 text-xs leading-5 text-amber-50/65">{runtimeDetail}</p>
             </div>
           </section>
@@ -451,14 +451,14 @@ export function RecRoomCloudPlayer() {
           <section className="mt-4 flex gap-3 rounded-[22px] border border-amber-300/15 bg-amber-300/8 p-4 text-amber-50">
             <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
             <div>
-              <p className="text-sm font-black">{steamAuthenticationError ? "Steam sign-in is required by this exact Rec Room build" : "RipoTeamServer could not start Rec Room"}</p>
+              <p className="text-sm font-black">{steamAuthenticationError ? "Steam sign-in is required by this exact Rec Room build" : "Flux server could not start Rec Room"}</p>
               <p className="mt-1 text-xs leading-5 text-amber-50/65">{steamAuthenticationError ? "The Aug 25, 2021 Windows client calls SteamAPI_Init. Steam runs hidden on the server and is never sent to the browser, but this sandbox has no remembered authenticated Steam account, so the build cannot launch fully Steam-free." : play.error}</p>
             </div>
           </section>
         ) : null}
 
         <section className="mt-6 grid gap-3 md:grid-cols-3">
-          <InfoCard title="Instant account" text="Your signed-in Flux Firebase identity is exchanged automatically. No separate Rec Room login screen is required by the compatibility backend." />
+          <InfoCard title="Instant account" text="Your signed-in Flux account is used automatically. No separate Rec Room login screen is required by the compatibility backend." />
           <InfoCard title="Persistent saves" text="Supported profile, inventory, avatar and game state live outside the disposable sandbox and are restored from the Flux-backed compatibility service." />
           <InfoCard title="Disposable session" text="The server shares one base game image and creates a lightweight isolated runtime per player. Leaving destroys temporary runtime state instead of making players download the game." />
         </section>
@@ -485,7 +485,7 @@ function GameProvisioningScreen({ play, onCancel }: { play: RecRoomPlayResponse 
           <Loader2 className="absolute -bottom-2 -right-2 h-8 w-8 animate-spin rounded-full bg-[#0b1420] p-1.5 text-emerald-300" />
         </div>
 
-        <p className="mt-8 text-[10px] font-black uppercase tracking-[.2em] text-white/35">RipoTeamServer · private {provider}</p>
+        <p className="mt-8 text-[10px] font-black uppercase tracking-[.2em] text-white/35">Flux server · private {provider}</p>
         <h1 className="mt-2 text-3xl font-black tracking-[-.05em] sm:text-5xl">{headline}</h1>
         <p className="mt-4 max-w-xl text-sm leading-6 text-white/48">Keep this page open. The server is launching Rec Room for you; nothing is downloaded to your device. Your Flux account and supported saves live separately and survive when this disposable session is destroyed.</p>
 

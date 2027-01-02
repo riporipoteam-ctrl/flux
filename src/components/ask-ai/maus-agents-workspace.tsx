@@ -252,7 +252,7 @@ export default function MausAgentsWorkspace() {
         <header className="mausx-chat-head">
           <button type="button" className="mausx-roster-toggle" onClick={() => setMobileRoster(true)} aria-label="Open agent roster"><Users className="h-5 w-5" /></button>
           <span className="mausx-agent-avatar is-large">{activeAgent.emoji}</span>
-          <div className="min-w-0 flex-1"><strong>{activeAgent.name}</strong><span>{activeAgent.role} · Ripo Local</span></div>
+          <div className="min-w-0 flex-1"><strong>{activeAgent.name}</strong><span>{activeAgent.role} · Flux Local</span></div>
           <div className="mausx-mode-switch">
             <button type="button" className={activeAgent.mode === "instant" ? "is-active" : ""} onClick={() => changeMode("instant")}><Zap className="h-3.5 w-3.5" /><span>Instant</span></button>
             <button type="button" className={activeAgent.mode === "pro" ? "is-active" : ""} onClick={() => changeMode("pro")}><Sparkles className="h-3.5 w-3.5" /><span>Pro</span></button>
@@ -260,7 +260,7 @@ export default function MausAgentsWorkspace() {
           <button type="button" className="mausx-clear" onClick={clearThread} title="New conversation"><MessageSquarePlus className="h-4 w-4" /></button>
         </header>
 
-        <div className="mausx-capability-note"><Check className="h-4 w-4" /><span>Web agent mode is live. Chat/personality works through the Ripo AI server; desktop-only computer control and local CLI execution are intentionally not faked in the browser.</span></div>
+        <div className="mausx-capability-note"><Check className="h-4 w-4" /><span>Web agent mode is live. Chat/personality works through the Flux AI server; desktop-only computer control and local CLI execution are intentionally not faked in the browser.</span></div>
 
         <div className="mausx-scroll no-scrollbar">
           {!messages.length ? (

@@ -204,7 +204,7 @@ export default function AskAIUnified() {
       description: `Created from AskAI: ${text.slice(0, 220)}`,
       isPrivate: false,
     });
-    setArtifacts([{ id: groupId, type: "group", title: name, href: `/groups/${groupId}` }]);
+    setArtifacts([{ id: groupId, type: "group", title: name, href: `/club?clubId=${groupId}` }]);
     await append(conversationId, "assistant", `Created **${name}**. Flux allows one owned group per account.`);
   };
 

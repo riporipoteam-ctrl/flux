@@ -47,7 +47,7 @@ export function RecRoomFeatureBanner() {
   const sessions = Number(status?.sessions || 0);
   const maxSessions = Number(runtime?.maxSandboxes || runtime?.maxVms || 0);
   const provider = runtime?.provider === "wine" ? "Wine sandbox" : runtime?.provider === "kvm" ? "Windows VM" : "Server runtime";
-  const detail = status?.error || runtime?.reason || runtime?.warning || "RipoTeamServer browser runtime ready.";
+  const detail = status?.error || runtime?.reason || runtime?.warning || "Flux server browser runtime ready.";
 
   return (
     <section className="px-3 pt-4 sm:px-5">
@@ -58,13 +58,13 @@ export function RecRoomFeatureBanner() {
           <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div className="max-w-3xl">
               <div className="flex flex-wrap gap-2">
-                <Pill icon={Cpu}>RipoTeamServer runtime</Pill>
+                <Pill icon={Cpu}>Flux server runtime</Pill>
                 <Pill icon={Cloud}>No download · browser only</Pill>
                 <Pill icon={ShieldCheck}>Flux account + saves</Pill>
               </div>
               <h2 className="mt-5 text-[clamp(2.2rem,6vw,4.6rem)] font-black leading-[.9] tracking-[-.065em]">Rec Room · May 2022</h2>
               <p className="mt-4 max-w-2xl text-sm leading-6 text-white/62 sm:text-base">
-                Press Play and RipoTeamServer starts a private disposable game session, signs the May 19, 2022 client into your Flux-backed identity, and streams the running game straight into your browser with video, sound and controls. Players install nothing. Leaving destroys the temporary session while supported account and save state remain persistent.
+                Press Play and Flux server starts a private disposable game session, signs the May 19, 2022 client into your Flux-backed identity, and streams the running game straight into your browser with video, sound and controls. Players install nothing. Leaving destroys the temporary session while supported account and save state remain persistent.
               </p>
               <p className="mt-3 text-xs font-semibold text-white/42">Build 8751857 · Depot 471711 · Manifest 6337851004861751095 · storage-efficient per-player sandbox</p>
             </div>
@@ -84,7 +84,7 @@ export function RecRoomFeatureBanner() {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <p className={`text-sm font-black ${runtimeReady ? "text-emerald-100" : "text-amber-100"}`}>
-                  {runtimeReady ? "RipoTeamServer can start Rec Room directly in your browser." : "RipoTeamServer is preparing the server-side game runtime."}
+                  {runtimeReady ? "Flux server can start Rec Room directly in your browser." : "Flux server is preparing the server-side game runtime."}
                 </p>
                 <p className={`mt-1 max-w-3xl text-xs leading-5 ${runtimeReady ? "text-emerald-50/55" : "text-amber-50/55"}`}>
                   {runtimeReady ? "Open Rec Room and press Play. The loading screen stays up until the live server stream is ready." : detail}

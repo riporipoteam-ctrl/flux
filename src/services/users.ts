@@ -33,6 +33,7 @@ import {
   findGameAccountExact,
   type GameAccount,
 } from "@/services/game-accounts";
+import { resolveVerified } from "@/lib/verified";
 
 const OWNER_EMAILS = ["ripo.ripoteam@gmail.com"];
 const DEFAULT_AI_LIMIT = 20;
@@ -66,8 +67,23 @@ function mapUser(id: string, data: DocumentData): UserProfile {
     location: data.location ?? null,
     birthDate: data.birthDate ?? null,
     interests: data.interests ?? [],
-    isVerified: data.isVerified ?? false,
+    // Fail closed: Business/Premium self-grants and unprovenanced
+    // flags on game-linked profiles never render the check. The game
+    // flag itself is applied in healGameIdentity.
+    isVerified: resolveVerified({
+      isVerified: data.isVerified === true,
+      verifiedType: data.verifiedType ?? null,
+      verifiedSource: data.verifiedSource ?? null,
+      accountType: data.accountType ?? null,
+      planTier,
+      isOwner: owner,
+      gameAccountId:
+        typeof data.fluxRecAccountId === "number"
+          ? data.fluxRecAccountId
+          : gameAccountIdFromEmail(email),
+    }),
     verifiedType: data.verifiedType ?? null,
+    verifiedSource: data.verifiedSource ?? null,
     // Owner email, or an explicit admin flag granted in Firestore. A linked
     // developer game account also unlocks admin UI (see useFluxLink).
     isAdmin: owner || data.isAdmin === true,
@@ -121,6 +137,7 @@ type GameIdentity = {
   avatarUrl?: string | null;
   bannerUrl?: string | null;
   bio?: string | null;
+  isVerified?: boolean | null;
 };
 const gameIdentityCache = new Map<number, Promise<GameIdentity | null>>();
 function fetchGameIdentity(accountId: number) {
@@ -140,6 +157,7 @@ function fetchGameIdentity(accountId: number) {
         avatarUrl: game.avatarUrl,
         bannerUrl: game.bannerUrl,
         bio: game.bio,
+        isVerified: game.isVerified,
       };
     })();
     gameIdentityCache.set(accountId, hit);
@@ -185,9 +203,13 @@ export async function healGameIdentity(profile: UserProfile): Promise<UserProfil
   const acct = await fetchGameIdentity(id);
   if (!acct?.username) return profile;
   const gameAvatar = acct.avatarUrl ?? gameAvatarUrl(acct.profileImage);
+  // A picture the user uploaded on the website is their chosen
+  // picture (Edit profile also syncs it into the game); only a
+  // placeholder/preset or a stale copy of an older game picture is
+  // replaced by the current in-game one.
   const useGameAvatar =
     gameAvatar &&
-    (gameEmailId !== null || avatarIsPlaceholder(profile) || avatarIsGameCopy(profile));
+    (avatarIsPlaceholder(profile) || avatarIsGameCopy(profile));
   return {
     ...profile,
     username:
@@ -203,6 +225,17 @@ export async function healGameIdentity(profile: UserProfile): Promise<UserProfil
     avatarUrl: useGameAvatar ? gameAvatar : profile.avatarUrl,
     bannerUrl: profile.bannerUrl ?? acct.bannerUrl ?? null,
     bio: profile.bio?.trim() ? profile.bio : acct.bio ?? profile.bio,
+    // The game flag alone decides the check for game accounts.
+    isVerified: resolveVerified({
+      isVerified: profile.isVerified,
+      verifiedType: profile.verifiedType,
+      verifiedSource: profile.verifiedSource,
+      accountType: profile.accountType,
+      planTier: profile.planTier,
+      isOwner: profile.isOwner,
+      gameAccountId: id,
+      gameVerified: acct.isVerified ?? null,
+    }),
     fluxRecAccountId: id,
     onboardingComplete: true,
   };
@@ -290,27 +323,28 @@ export async function searchSocialProfilesByUsernamePrefix(
 export async function getUserByUsername(username: string): Promise<UserProfile | null> {
   const uname = formatUsername(username);
   if (!uname) return null; // empty segment = invalid Firestore doc ref
-  // Usernames keep their original case on the profile (game usernames like
-  // "Ripo6000"); the reservation collection is keyed lowercase, so resolve
-  // through it first and fall back to the legacy exact query.
-  const reservation = await getDoc(doc(db, "usernames", uname)).catch(() => null);
+  // Usernames keep their original case on the profile; the
+  // reservation collection is keyed lowercase. Reservation lookup and
+  // the exact-case query run together instead of one after the other.
+  const [reservation, exactSnap] = await Promise.all([
+    getDoc(doc(db, "usernames", uname)).catch(() => null),
+    getDocs(
+      query(collection(db, "users"), where("username", "==", username.trim()), limit(1))
+    ).catch(() => null),
+  ]);
   const reservedUid = reservation?.exists() ? reservation.data()?.uid : null;
   if (typeof reservedUid === "string" && reservedUid) {
     const userSnap = await getDoc(doc(db, "users", reservedUid));
     if (userSnap.exists())
       return healGameIdentity(mapUser(userSnap.id, userSnap.data()));
   }
-  // Stored usernames keep game case ("Ripo6000"); the lowercase query alone
-  // never matches them, so also try the exact input case.
-  let snap = await getDocs(
-    query(collection(db, "users"), where("username", "==", username.trim()), limit(1))
-  );
-  if (snap.empty && username.trim() !== uname) {
+  let snap = exactSnap;
+  if ((!snap || snap.empty) && username.trim() !== uname) {
     snap = await getDocs(
       query(collection(db, "users"), where("username", "==", uname), limit(1))
     );
   }
-  if (!snap.empty) {
+  if (snap && !snap.empty) {
     const d = snap.docs[0];
     return healGameIdentity(mapUser(d.id, d.data()));
   }
@@ -365,6 +399,7 @@ export async function ensureUserDocument(
         repair.isOwner = true;
         repair.isVerified = true;
         repair.verifiedType = "flux";
+        repair.verifiedSource = "owner";
       }
     }
     // Game-account profiles (fluxrec-{id}@flux.sitey.my) must self-heal on
@@ -429,6 +464,7 @@ export async function ensureUserDocument(
     interests: [] as string[],
     isVerified: owner,
     verifiedType: owner ? "flux" : null,
+    verifiedSource: owner ? "owner" : null,
     isAdmin: owner,
     isOwner: owner,
     isPrivate: false,
@@ -526,6 +562,7 @@ export async function updateUserProfile(
     isPrivate: boolean;
     isVerified: boolean;
     verifiedType: UserProfile["verifiedType"];
+    verifiedSource: string | null;
     planTier: UserProfile["planTier"];
     planExpiresAt: UserProfile["planExpiresAt"];
     askAIUsage: UserProfile["askAIUsage"];
@@ -613,10 +650,10 @@ export async function searchUsers(term: string, max = 20): Promise<UserProfile[]
   const t = formatUsername(term);
   if (!t && !term.trim()) return [];
   const lower = term.trim().toLowerCase().replace(/^@/, "");
-  // Stored usernames keep game case ("Ripo6000"), so matching must be
+  // Stored usernames keep game case, so matching must be
   // case-insensitive on BOTH sides — the old `u.username.includes(t)`
   // never matched a capitalised username, which is why signed-out
-  // People search for "Ripo" returned empty. users/usernames are
+  // People search returned empty. users/usernames are
   // public-read in firestore.rules, so this works signed out.
   const [snap, exact, prefixProfiles] = await Promise.all([
     // No onboardingComplete filter: game-linked profiles may not carry
@@ -690,4 +727,24 @@ export async function isBlocked(a: string, b: string): Promise<boolean> {
   const snap1 = await getDoc(doc(db, "blocks", `${a}_${b}`));
   const snap2 = await getDoc(doc(db, "blocks", `${b}_${a}`));
   return snap1.exists() || snap2.exists();
+}
+
+/**
+ * Batch-load profiles by uid WITHOUT the per-user game-identity heal.
+ * List surfaces (search results, conversation rows) paint from the
+ * stored profile immediately; the full heal still runs on the
+ * profile page itself. Verified state still fails closed via mapUser.
+ */
+export async function getUsersByIds(
+  uids: string[]
+): Promise<Map<string, UserProfile>> {
+  const unique = [...new Set(uids.filter(Boolean))];
+  const snaps = await Promise.all(
+    unique.map((uid) => getDoc(doc(db, "users", uid)).catch(() => null))
+  );
+  const out = new Map<string, UserProfile>();
+  snaps.forEach((snap, i) => {
+    if (snap?.exists()) out.set(unique[i], mapUser(snap.id, snap.data()));
+  });
+  return out;
 }

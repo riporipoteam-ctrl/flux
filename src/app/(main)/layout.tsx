@@ -35,6 +35,8 @@ const PUBLIC_INFO_PATHS = new Set([
   "/games/licenses",
   "/rooms",
   "/room",
+  "/clubs",
+  "/club",
   "/photo",
   "/events",
   "/event",

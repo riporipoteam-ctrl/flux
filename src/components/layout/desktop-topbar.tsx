@@ -14,7 +14,7 @@ import { profilePath } from "@/lib/routes";
 function pageTitle(pathname: string): string {
   if (pathname.startsWith("/explore")) return "Explore";
   if (pathname.startsWith("/stories")) return "Stories";
-  if (pathname.startsWith("/groups") || pathname.startsWith("/group")) return "Communities";
+  if (pathname.startsWith("/clubs") || pathname.startsWith("/club") || pathname.startsWith("/groups") || pathname.startsWith("/group")) return "Clubs";
   if (pathname.startsWith("/flux-rec")) return "Flux Rec";
   if (pathname.startsWith("/messages")) return "Messages";
   if (pathname.startsWith("/notifications")) return "Notifications";
@@ -56,7 +56,7 @@ export function DesktopTopbar() {
         }}
       >
         <Search className="h-[18px] w-[18px]" />
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search people, posts and communities" aria-label="Search Flux" />
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search people, posts and clubs" aria-label="Search Flux" />
         <kbd>/</kbd>
       </form>
 

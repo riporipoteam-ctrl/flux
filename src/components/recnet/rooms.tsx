@@ -21,10 +21,13 @@ import {
   type PublishedRoom,
 } from "@/services/game-rooms";
 import { SafeImg } from "@/components/shared/safe-img";
+import { PHOTO_GRID_SIZES, PHOTO_GRID_SRCSET, photoSrcSet, photoVariant } from "@/lib/photo-url";
 import { roomPath } from "@/lib/routes";
 
 export interface RoomEntry {
   key: string;
+  /** Game room id (photo feed / deep links); null for web-only rooms. */
+  roomId: number | null;
   name: string;
   description: string;
   imageUrl: string | null;
@@ -79,6 +82,7 @@ export async function fetchUnifiedRooms(): Promise<{
   for (const room of gameRooms ?? []) {
     byName.set(normaliseRoomName(room.name), {
       key: `game-${room.id}`,
+      roomId: room.roomId > 0 ? room.roomId : null,
       name: room.name,
       description: room.description,
       imageUrl: room.imageUrl,
@@ -118,6 +122,7 @@ export async function fetchUnifiedRooms(): Promise<{
     }
     byName.set(normaliseRoomName(room.name), {
       key: `pub-${room.id}`,
+      roomId: null,
       name: room.name.replace(/\s+/g, ""),
       description: room.description,
       // Seed entries carry real local /game-thumbs/*.png artwork — keep
@@ -155,11 +160,19 @@ export function RoomCard({ room }: { room: RoomEntry }) {
           </small>
         </span>
       </span>
-      <SafeImg
-        src={room.imageUrl || "/game-thumbs/DefaultRoomImage.png"}
-        fallbackSrc="/game-thumbs/DefaultRoomImage.png"
-        alt=""
-      />
+      {room.imageUrl ? (
+        <SafeImg
+          src={photoVariant(room.imageUrl, 512)}
+          srcSet={photoSrcSet(room.imageUrl, PHOTO_GRID_SRCSET) || undefined}
+          sizes={PHOTO_GRID_SIZES}
+          alt=""
+          errorLabel={`^${room.name}`}
+        />
+      ) : (
+        <span className="rn-room-art rn-room-art-plain" aria-hidden="true">
+          ^{room.name}
+        </span>
+      )}
       <span className="rn-room-foot">
         {room.visits !== null || room.cheers !== null ? (
           <small className="rn-room-stats">

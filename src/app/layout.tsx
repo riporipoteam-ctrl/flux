@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/auth-context";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { MobileBoot } from "@/components/providers/mobile-boot";
+import { ThemeProfileSync } from "@/components/providers/theme-profile-sync";
 import { RouteMotion } from "@/components/providers/route-motion";
 import { DownloadPopup } from "@/components/landing/download-popup";
 import { FluxDegradedBanner } from "@/components/shared/flux-degraded-banner";
@@ -35,6 +36,16 @@ import "@/styles/flux-recnet.css";
 import "@/styles/flux-recnet-final.css";
 /* Lane C: global Flux blue, section sidebar, internal-page quality. */
 import "@/styles/flux-recnet-admin.css";
+/* Lane H phone fix + mobile drawer: phone only. */
+import "@/styles/flux-recnet-phone.css";
+/* Lane J: account sidebar/drawer (one implementation, no chip grid). */
+import "@/styles/flux-recnet-sidebar.css";
+/* Lane J: room page phone layout fixes. */
+import "@/styles/flux-recnet-room-phone.css";
+/* Lane N: clean post cards, notifications, single type bars, download. */
+import "@/styles/flux-recnet-clean.css";
+/* Lane I: Light / Dim / Lights-out token themes, imported last. */
+import "@/styles/flux-recnet-theme.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
@@ -121,7 +132,7 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://rooms.ripo-ripoteam.workers.dev" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("flux-theme-v3");var a=localStorage.getItem("flux-accent-v1");var r=document.documentElement;if(!t){t="system"}if(t==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="light"||t==="dim"||t==="dark"){r.classList.remove("light","dim","dark");r.classList.add(t);r.style.colorScheme=t==="light"?"light":"dark"}if(a){r.dataset.accent=a}}catch(e){}})()`,
+            __html: `(function(){try{var t=localStorage.getItem("flux-theme-v3");var r=document.documentElement;localStorage.removeItem("flux-accent-v1");r.dataset.accent="blue";if(!t){t="system"}if(t==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="light"||t==="dim"||t==="dark"){r.classList.remove("light","dim","dark");r.classList.add(t);if(t==="dim"){r.classList.add("dark")}r.style.colorScheme=t==="light"?"light":"dark"}}catch(e){}})()`,
           }}
         />
       </head>
@@ -129,6 +140,7 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             <MobileBoot />
+            <ThemeProfileSync />
             <RouteMotion>{children}</RouteMotion>
             <DownloadPopup />
             <FluxDegradedBanner />

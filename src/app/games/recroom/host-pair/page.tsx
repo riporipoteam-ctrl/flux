@@ -37,7 +37,7 @@ function HostPairContent() {
 
               <div className="mt-5 rounded-2xl border border-white/8 bg-black/30 p-4">
                 <p className="text-xs font-black">On the Windows host PC</p>
-                <p className="mt-1 text-[11px] leading-5 text-white/40">Install/run the RipoTeam host agent once. Steam authentication, when required by the legacy client, remains on this Windows machine.</p>
+                <p className="mt-1 text-[11px] leading-5 text-white/40">Install/run the Flux host agent once. Steam authentication, when required by the legacy client, remains on this Windows machine.</p>
                 <code className="mt-3 block max-h-44 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-black/45 p-3 text-[10px] leading-5 text-white/60">{command}</code>
                 <button type="button" onClick={() => void copy()} className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-black text-black"><Copy className="h-4 w-4" />Copy PowerShell command</button>
               </div>

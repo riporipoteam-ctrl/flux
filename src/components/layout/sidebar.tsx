@@ -35,7 +35,7 @@ const primary: { href: string; label: string; icon: NavIconName }[] = [
   { href: "/notifications", label: "Notifications", icon: "notifications" },
   { href: "/messages", label: "Messages", icon: "messages" },
   { href: "/bookmarks", label: "Bookmarks", icon: "bookmarks" },
-  { href: "/groups", label: "Communities", icon: "communities" },
+  { href: "/clubs", label: "Clubs", icon: "clubs" },
 ];
 export function Sidebar() {
   const pathname = usePathname();
@@ -112,7 +112,7 @@ export function Sidebar() {
               Explore Flux
             </DropdownMenuLabel>
             {fluxDestinations
-              .filter((item) => item.href !== "/groups" && item.href !== "/flux-rec")
+              .filter((item) => item.href !== "/clubs" && item.href !== "/flux-rec")
               .map(({ href, label, icon: Icon }) => (
                 <DropdownMenuItem key={href} asChild>
                   <Link href={href}>

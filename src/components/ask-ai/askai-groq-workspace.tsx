@@ -266,7 +266,7 @@ export default function AskAIGroqWorkspace() {
       <section className="askx-chat">
         <header className="askx-chat-header">
           <button type="button" className="askx-mobile-menu" onClick={() => setLeftOpen(true)} aria-label="Open chats"><Menu className="h-5 w-5" /></button>
-          <div className="askx-chat-title"><Sparkles className="h-5 w-5" /><div><strong>AskAI</strong><span>{cloudToolsOn ? "Connected tools" : "Ripo Local · Qwen3 4B"}</span></div></div>
+          <div className="askx-chat-title"><Sparkles className="h-5 w-5" /><div><strong>AskAI</strong><span>{cloudToolsOn ? "Connected tools" : "Flux Local · Qwen3 4B"}</span></div></div>
           <div className="askx-model-switch" aria-label="AskAI mode">
             <button type="button" className={mode === "instant" ? "is-active" : ""} onClick={() => changeMode("instant")}><Zap className="h-4 w-4" /><span>Instant</span></button>
             <button type="button" className={mode === "pro" ? "is-active" : ""} onClick={() => changeMode("pro")}><Sparkles className="h-4 w-4" /><span>Pro</span></button>
@@ -288,13 +288,13 @@ export default function AskAIGroqWorkspace() {
             <textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder={`Message AskAI ${mode === "pro" ? "Pro" : "Instant"}…`} rows={1} />
             <button type={loading ? "button" : "submit"} onClick={loading ? stop : undefined} disabled={!loading && !input.trim()} className="askx-send">{loading ? <Square className="h-4 w-4 fill-current" /> : <Send className="h-4 w-4" />}</button>
           </form>
-          <p>Primary AI runs on Ripo Team infrastructure behind an authenticated Firebase gateway. Verify important information.</p>
+          <p>Verify important information.</p>
         </footer>
       </section>
 
       <aside className={cn("askx-context", rightOpen && "is-open")}>
         <header><strong>Tools & model</strong><button type="button" onClick={() => setRightOpen(false)} aria-label="Close panel"><X className="h-4 w-4" /></button></header>
-        <section><h2>Current engine</h2><div className="askx-context-card"><strong>{lastProvider === "ripo-local" ? "Ripo Local" : lastProvider}</strong><p>{lastModel} · {mode === "pro" ? "larger context" : "fast context"}</p></div></section>
+        <section><h2>Current engine</h2><div className="askx-context-card"><strong>{lastProvider === "ripo-local" ? "Flux Local" : lastProvider}</strong><p>{lastModel} · {mode === "pro" ? "larger context" : "fast context"}</p></div></section>
         <section><h2>Optional Pro tools</h2><label className="askx-context-card flex cursor-pointer items-center gap-3"><input type="checkbox" checked={research} disabled={mode !== "pro"} onChange={(event) => setResearch(event.target.checked)} /><Globe2 className="h-4 w-4" /><div><strong>Web research</strong><p>Use the connected research provider for live web information and citations.</p></div></label><label className="askx-context-card mt-2 flex cursor-pointer items-center gap-3"><input type="checkbox" checked={codeExecution} disabled={mode !== "pro"} onChange={(event) => setCodeExecution(event.target.checked)} /><Code2 className="h-4 w-4" /><div><strong>Cloud compute</strong><p>Use the connected compute provider for calculations when needed.</p></div></label></section>
         <section><h2>Sources</h2>{sources.length ? <div className="askx-source-list">{sources.map((source, index) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer"><span>{index + 1}</span><div><strong>{source.title}</strong><p>{source.url}</p></div></a>)}</div> : <p className="askx-context-empty">Sources appear here when a connected research tool is used.</p>}</section>
       </aside>

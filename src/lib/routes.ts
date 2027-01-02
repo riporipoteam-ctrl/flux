@@ -37,9 +37,18 @@ export function postPath(postId: string): string {
   return queryPath("/post", "postId", postId);
 }
 
-/** Static-export-safe group detail route. */
+/** Static-export-safe club detail route (in-game club id). */
+export function clubPath(clubId: number | string): string {
+  return queryPath("/club", "clubId", String(clubId));
+}
+
+/**
+ * Legacy Firestore-group route. Communities became Clubs (the in-game
+ * clubs); old group ids are not game club ids, so they land on the clubs
+ * list instead of a fake migrated page. Numeric ids are treated as club ids.
+ */
 export function groupPath(groupId: string): string {
-  return queryPath("/group", "groupId", groupId);
+  return /^\d+$/.test(groupId.trim()) ? clubPath(groupId.trim()) : "/clubs";
 }
 
 /** Static-export-safe event detail route. */
@@ -66,7 +75,7 @@ export function absoluteAppUrl(path: string): string {
 
 /** Active-state helper that understands static-export detail aliases. */
 export function isNavPathActive(pathname: string, href: string): boolean {
-  if (href === "/groups" && pathname.startsWith("/group")) return true;
+  if (href === "/clubs" && (pathname.startsWith("/club") || pathname.startsWith("/group"))) return true;
   if (href === "/events" && pathname.startsWith("/event")) return true;
   if (href === "/rooms" && pathname.startsWith("/room")) return true;
   return pathname === href || pathname.startsWith(`${href}/`);

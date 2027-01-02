@@ -182,7 +182,7 @@ export default function OnboardingPage() {
 
         <div className="mb-8 h-1.5 overflow-hidden rounded-full bg-muted">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-primary to-fuchsia-500"
+            className="h-full rounded-full bg-gradient-to-r from-primary to-[#1d9bf0]"
             animate={{ width: `${progress}%` }}
             transition={{ type: "spring", stiffness: 120, damping: 20 }}
           />
@@ -268,8 +268,8 @@ export default function OnboardingPage() {
 
             {step === 2 && (
               <StepShell
-                title="Pick your avatar"
-                subtitle="Choose a Flux character — no photo needed. Or upload your own."
+                title="Your profile photo"
+                subtitle="Upload your own photo, or keep your in-game picture."
               >
                 <div className="mb-5 flex justify-center">
                   <UserAvatar

@@ -99,7 +99,7 @@ export async function checkAskAIGroqHealth(signal?: AbortSignal): Promise<AskAIG
       message: healthy
         ? direct
           ? "AskAI is connected directly to the Ripo Team self-hosted Qwen model."
-          : "AskAI is connected through the authenticated Firebase gateway."
+          : "AskAI is connected and ready."
         : String(data.error || data.detail || `AskAI health check returned ${response.status}.`),
       models: {
         instant: String(data.models?.instant || model),
@@ -146,7 +146,7 @@ export async function runAskAIGroq(input: {
 
   try {
     if (direct && (input.research === true || input.codeExecution === true)) {
-      throw new Error("Connected web research and cloud compute need the optional Firebase gateway. Turn those tools off to use the local Ripo model.");
+      throw new Error("Connected web research and cloud compute are not available right now. Turn those tools off to use the local model.");
     }
 
     const response = await fetch(endpoint, {

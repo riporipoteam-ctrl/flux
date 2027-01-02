@@ -22,17 +22,6 @@ export const DEFAULT_AVATARS: DefaultAvatar[] = [
   { id: "dragon", name: "Tiny Dragon", src: "/avatars/dragon.png", accent: "#f43f5e" },
 ];
 
-export const PROFILE_ACCENTS = [
-  { id: "black", label: "Black", color: "#0f1419" },
-  { id: "sky", label: "Sky", color: "#1d9bf0" },
-  { id: "rose", label: "Rose", color: "#f43f5e" },
-  { id: "orange", label: "Orange", color: "#f97316" },
-  { id: "amber", label: "Amber", color: "#f59e0b" },
-  { id: "emerald", label: "Emerald", color: "#10b981" },
-  { id: "indigo", label: "Indigo", color: "#6366f1" },
-  { id: "slate", label: "Slate", color: "#64748b" },
-] as const;
-
 export const MOOD_OPTIONS = [
   { id: "none", emoji: "", label: "None" },
   { id: "fire", emoji: "🔥", label: "On fire" },

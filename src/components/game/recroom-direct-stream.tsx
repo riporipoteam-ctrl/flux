@@ -491,7 +491,7 @@ export function RecRoomDirectStream({
       <img
         ref={frameRef}
         tabIndex={0}
-        alt="Rec Room streamed from RipoTeamServer"
+        alt="Rec Room streamed from Flux server"
         draggable={false}
         className="h-full w-full object-contain outline-none"
         onContextMenu={(event) => event.preventDefault()}

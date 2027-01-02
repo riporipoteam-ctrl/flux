@@ -297,7 +297,7 @@ export default function LiveViewer() {
   if (!id) return <StatePage icon={AlertTriangle} title="Live link is missing" text="Open a stream from the Flux Live page." />;
   if (!stream) return <StatePage icon={Loader2} title="Loading live" text={status} spinning />;
   if (stream.status === "ended") return <StatePage icon={Radio} title="This live has ended" text={`${stream.uniqueViewers} viewers · ${stream.likesCount} likes · peak ${stream.peakViewers}`} />;
-  if (!user) return <StatePage icon={Signal} title="Sign in to watch live" text="Flux uses your signed-in Firebase session to protect the live signaling room." action={`/login?next=${encodeURIComponent(`/live/view?id=${id}`)}`} actionLabel="Sign in and watch" />;
+  if (!user) return <StatePage icon={Signal} title="Sign in to watch live" text="Flux uses your signed-in account to protect the live room." action={`/login?next=${encodeURIComponent(`/live/view?id=${id}`)}`} actionLabel="Sign in and watch" />;
   if (stream.hostId === user.uid) return <StatePage icon={Radio} title="You are hosting this live" text="Use the host studio to control your camera, screen and viewers." action="/live/create" actionLabel="Open host studio" />;
 
   return (
@@ -320,7 +320,7 @@ export default function LiveViewer() {
 
           {needsPlay ? <button onClick={() => void startPlayback()} className="absolute inset-0 z-40 grid place-items-center bg-black/45 backdrop-blur-[2px]"><span className="grid h-20 w-20 place-items-center rounded-full bg-white text-black shadow-2xl"><Play className="ml-1 h-8 w-8 fill-current" /></span><span className="absolute mt-32 rounded-full bg-black/70 px-4 py-2 text-sm font-bold"><Volume2 className="mr-2 inline h-4 w-4" />Tap for live audio</span></button> : null}
 
-          {canRetry ? <div className="absolute inset-0 z-40 grid place-items-center bg-black/75 p-6 backdrop-blur-sm"><div className="max-w-sm text-center"><span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-white/10"><WifiOff className="h-7 w-7 text-white/70" /></span><h2 className="mt-4 text-xl font-black">Live signal interrupted</h2><p className="mt-2 text-sm leading-6 text-white/50">{status}. Flux will create a fresh Firebase signaling session.</p><button onClick={retry} className="mt-5 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-black text-black"><RefreshCw className="h-4 w-4" />Reconnect</button></div></div> : null}
+          {canRetry ? <div className="absolute inset-0 z-40 grid place-items-center bg-black/75 p-6 backdrop-blur-sm"><div className="max-w-sm text-center"><span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-white/10"><WifiOff className="h-7 w-7 text-white/70" /></span><h2 className="mt-4 text-xl font-black">Live signal interrupted</h2><p className="mt-2 text-sm leading-6 text-white/50">{status}. Flux will reconnect your session.</p><button onClick={retry} className="mt-5 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-black text-black"><RefreshCw className="h-4 w-4" />Reconnect</button></div></div> : null}
 
           <div className="absolute bottom-[calc(74px+env(safe-area-inset-bottom))] left-3 right-[82px] z-30 xl:bottom-5 xl:right-4">
             <div className="mb-3 space-y-2 xl:hidden">

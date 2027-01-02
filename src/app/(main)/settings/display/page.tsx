@@ -3,21 +3,12 @@
 import { Check, Heart, MessageCircle, Palette, Repeat2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
-import { FluxMark } from "@/components/shared/logo";
-import { ACCENTS, useTheme } from "@/contexts/theme-context";
+import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
+import { useTheme } from "@/contexts/theme-context";
 import { updateUserProfile } from "@/services/users";
 import { XCard, XHeader, XPage, XSectionTitle } from "@/components/x/x-ui";
 import { cn } from "@/lib/utils";
-import type { AccentColor, ThemeMode } from "@/types";
-
-const ACCENT_SWATCH: Record<AccentColor, string> = {
-  blue: "#159a7b",
-  yellow: "#ffd400",
-  pink: "#f91880",
-  purple: "#7856ff",
-  orange: "#1d9bf0",
-  green: "#00ba7c",
-};
+import type { ThemeMode } from "@/types";
 
 const BACKGROUNDS: Array<{
   id: Extract<ThemeMode, "light" | "dim" | "dark">;
@@ -50,7 +41,7 @@ const BACKGROUNDS: Array<{
 ];
 
 export default function DisplaySettingsPage() {
-  const { theme, resolved, accent, setTheme, setAccent } = useTheme();
+  const { theme, resolved, setTheme } = useTheme();
   const { user, refreshProfile } = useAuth();
 
   // The theme applies locally the instant it is picked; syncing it to the
@@ -77,15 +68,15 @@ export default function DisplaySettingsPage() {
     <XPage>
       <XHeader
         title="Display"
-        subtitle="Colour and background"
+        subtitle="Background"
         icon={Palette}
         back
       />
 
       <div className="px-4 pt-4">
         <p className="text-[15px] leading-6 text-[var(--v8-muted)]">
-          Manage your font colour and background. These settings affect Flux on
-          this browser.
+          Choose your background. It applies across Flux and is saved to
+          your account.
         </p>
       </div>
 
@@ -93,7 +84,7 @@ export default function DisplaySettingsPage() {
       <div className="px-4 pt-4">
         <XCard className="p-4">
           <div className="flex gap-3">
-            <FluxMark size={40} />
+            <FluxRecLogo size={40} />
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-bold">
                 Flux{" "}
@@ -118,30 +109,6 @@ export default function DisplaySettingsPage() {
               </div>
             </div>
           </div>
-        </XCard>
-      </div>
-
-      <XSectionTitle>Colour</XSectionTitle>
-      <div className="px-4">
-        <XCard className="flex flex-wrap justify-between gap-3 p-4">
-          {ACCENTS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setAccent(id)}
-              aria-label={`${id === "blue" ? "Flux green" : id} highlight colour`}
-              aria-pressed={accent === id}
-              className="grid h-11 w-11 place-items-center rounded-full text-white transition active:scale-95"
-              style={{
-                background: ACCENT_SWATCH[id],
-                color: id === "yellow" ? "#0f1419" : "#fff",
-              }}
-            >
-              {accent === id ? (
-                <Check className="h-5 w-5" strokeWidth={3} />
-              ) : null}
-            </button>
-          ))}
         </XCard>
       </div>
 

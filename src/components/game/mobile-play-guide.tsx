@@ -54,7 +54,7 @@ export function MobilePlayGuide({
   return (
     <div
       className={cn(
-        "rounded-3xl border border-[#1d9bf0]/40 bg-gradient-to-br from-[#1d9bf0]/15 via-card to-violet-600/10 p-5 sm:p-6",
+        "rounded-3xl border border-[#1d9bf0]/40 bg-gradient-to-br from-[#1d9bf0]/15 via-card to-[#1d9bf0]/10 p-5 sm:p-6",
         className
       )}
     >
@@ -71,7 +71,7 @@ export function MobilePlayGuide({
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             <strong>Install Flux on your phone</strong> (PWA / APK / IPA shell) —
-            Firebase social + Hangout, <strong>no PC online</strong>. The Windows
+            Flux social + Hangout, <strong>no PC online</strong>. The Windows
             2019 EXE cannot live inside the APK; full 3D RR stays on PC. See{" "}
             <code className="rounded bg-black/30 px-1 text-[11px]">
               game/MOBILE-APP.md
@@ -99,7 +99,7 @@ export function MobilePlayGuide({
           <p className="mb-3 flex-1 text-xs text-muted-foreground">
             <strong>iPhone:</strong> Safari → Share → Add to Home Screen → open
             icon → Hangout. <strong>Android:</strong> same, or build APK via
-            Capacitor. Firebase = backend. Works when your PC is off.
+            Works when your PC is off.
           </p>
           <Button
             className="w-full bg-[#1d9bf0] text-white hover:bg-[#1d9bf0]/90"
@@ -164,7 +164,7 @@ export function MobilePlayGuide({
         {/* Android Winlator / desktop note */}
         <div className="flex flex-col rounded-2xl border border-border bg-background/60 p-4">
           <div className="mb-2 flex items-center gap-2 text-sm font-bold">
-            <Monitor className="h-4 w-4 text-violet-400" />
+            <Monitor className="h-4 w-4 text-[#1d9bf0]" />
             3 · On-device Windows
           </div>
           {device === "ios" ? (

@@ -85,6 +85,8 @@ export interface UserProfile {
   interests: string[];
   isVerified: boolean;
   verifiedType: VerifiedType;
+  /** Provenance of an admin verification grant ("admin"|"owner"|"creator"|"game"). */
+  verifiedSource?: string | null;
   isAdmin: boolean;
   isOwner?: boolean;
   isPrivate: boolean;

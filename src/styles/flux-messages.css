@@ -1,28 +1,44 @@
-/* Messages — rec.net sidebar layout, Flux blue accent (orange→blue order).
-   Imported by the messages page only; every rule is scoped under
-   .flux-messages so no other surface changes. Blue tokens mirror
-   flux-rec-blue.css (#1d9bf0 / hover #1a8cd8). */
+/* Messages — full-page inbox (Lane J): phone thread-list page -> thread
+   page with back button, desktop two-pane. NOT under the You sidebar,
+   no create FAB (shell hides it), composer clear of the bottom nav.
+   Blue #1d9bf0; surfaces are variables so lane I light theme retokens. */
 
+.rn-shell.rn-shell--messages .rn-main { padding: 0; }
 .rn-shell .flux-messages {
   --fm-blue: #1d9bf0;
   --fm-blue-hover: #1a8cd8;
   --fm-blue-soft: rgba(29, 155, 240, .16);
-  --fm-bg: #1b1b1b;
+  --fm-bg: var(--rn-bg, #1b1b1b);
   --fm-panel: #232323;
   --fm-card: #2a2a2a;
   --fm-line: #3d3d3d;
   --fm-text: #fff;
   --fm-grey: #b8b8b8;
   --fm-grey-2: #8f8f8f;
+  --fm-hover: rgba(255,255,255,.05);
   display: flex;
-  height: calc(100dvh - 68px);
+  /* topnav 64 + strip 32 = 96 desktop */
+  height: calc(100dvh - 96px);
   min-height: 0;
   background: var(--fm-bg);
   color: var(--fm-text);
   font-family: "Nunito", "Segoe UI Rounded", ui-rounded, system-ui, sans-serif;
 }
-@media (max-width: 767px) {
-  .rn-shell .flux-messages { height: calc(100dvh - 57px - 58px - env(safe-area-inset-bottom)); }
+html.light .rn-shell .flux-messages {
+  --fm-bg: #fff;
+  --fm-panel: #f7f9fa;
+  --fm-card: #eff3f4;
+  --fm-line: #cfd9de;
+  --fm-text: #0f1419;
+  --fm-grey: #536471;
+  --fm-grey-2: #71767b;
+  --fm-hover: rgba(15,20,25,.05);
+}
+@media (max-width: 900px) {
+  /* topnav 64 + strip 16 = 80; bottom nav ~60 + safe area */
+  .rn-shell .flux-messages {
+    height: calc(100dvh - 80px - 60px - env(safe-area-inset-bottom));
+  }
 }
 
 /* ---- thread list (rec.net sidebar) ---- */
@@ -38,13 +54,13 @@
 .rn-shell .fm-sync-note strong { color: var(--fm-blue); font-weight: 800; }
 .rn-shell .fm-icon-btn {
   display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px;
-  border: 0; background: transparent; color: #fff;
+  border: 0; background: transparent; color: var(--fm-text);
 }
 .rn-shell .fm-icon-btn:hover { background: var(--fm-card); color: var(--fm-blue); }
 .rn-shell .fm-search { padding: 0 14px 12px; position: relative; }
 .rn-shell .fm-search input {
   width: 100%; height: 42px; border-radius: 999px; border: 1px solid var(--fm-line);
-  background: var(--fm-bg); color: #fff; padding: 0 16px 0 42px; font-size: 15px; outline: none;
+  background: var(--fm-bg); color: var(--fm-text); padding: 0 16px 0 42px; font-size: 15px; outline: none;
 }
 .rn-shell .fm-search input:focus { border-color: var(--fm-blue); box-shadow: 0 0 0 2px var(--fm-blue-soft); }
 .rn-shell .fm-search svg { position: absolute; left: 28px; top: 13px; color: var(--fm-grey-2); }
@@ -56,13 +72,13 @@
   display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
   padding: 11px 14px; border: 0; background: transparent; color: inherit;
 }
-.rn-shell .fm-results button:hover, .rn-shell .fm-thread:hover { background: rgba(255,255,255,.05); }
+.rn-shell .fm-results button:hover, .rn-shell .fm-thread:hover { background: var(--fm-hover); }
 .rn-shell .fm-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 16px; }
 .rn-shell .fm-thread.is-active { background: var(--fm-blue-soft); box-shadow: inset 3px 0 0 var(--fm-blue); }
 .rn-shell .fm-thread-main { flex: 1; min-width: 0; }
 .rn-shell .fm-thread-top { display: flex; align-items: baseline; gap: 8px; }
 .rn-shell .fm-thread-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; font-weight: 800; }
-.rn-shell .fm-thread.is-unread .fm-thread-name { color: #fff; }
+.rn-shell .fm-thread.is-unread .fm-thread-name { color: var(--fm-text); }
 .rn-shell .fm-thread-time { flex: none; font-size: 12px; color: var(--fm-grey-2); }
 .rn-shell .fm-thread.is-unread .fm-thread-time { color: var(--fm-blue); font-weight: 800; }
 .rn-shell .fm-thread-preview {
@@ -72,7 +88,7 @@
 .rn-shell .fm-thread-preview span:first-child {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.rn-shell .fm-thread.is-unread .fm-thread-preview { color: #fff; font-weight: 700; }
+.rn-shell .fm-thread.is-unread .fm-thread-preview { color: var(--fm-text); font-weight: 700; }
 .rn-shell .fm-unread-badge {
   flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   background: var(--fm-blue); color: #fff; font-size: 11.5px; font-weight: 900;
@@ -90,11 +106,11 @@
 .rn-shell .fm-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rn-shell .fm-avatar.sm { width: 38px; height: 38px; font-size: 14px; }
 .rn-shell .fm-empty { padding: 44px 28px; text-align: center; color: var(--fm-grey); }
-.rn-shell .fm-empty h2 { color: #fff; font-size: 19px; margin: 14px 0 6px; }
+.rn-shell .fm-empty h2 { color: var(--fm-text); font-size: 19px; margin: 14px 0 6px; }
 .rn-shell .fm-empty p { font-size: 14px; line-height: 1.55; margin: 0; }
 .rn-shell .fm-error {
   margin: 14px; padding: 16px; border-radius: 14px; border: 1px solid var(--fm-blue);
-  background: var(--fm-blue-soft); color: #fff; font-size: 14px; line-height: 1.55;
+  background: var(--fm-blue-soft); color: var(--fm-text); font-size: 14px; line-height: 1.55;
 }
 .rn-shell .fm-btn-blue {
   display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px;
@@ -128,7 +144,7 @@
 .rn-shell .fm-sender { font-size: 12px; font-weight: 800; color: var(--fm-grey); margin: 0 0 3px 12px; }
 .rn-shell .fm-bubble {
   padding: 9px 15px; border-radius: 20px; font-size: 15px; line-height: 1.45;
-  white-space: pre-wrap; word-break: break-word; background: var(--fm-card); color: #fff;
+  white-space: pre-wrap; word-break: break-word; background: var(--fm-card); color: var(--fm-text);
 }
 .rn-shell .fm-bubble + .fm-bubble { margin-top: 3px; }
 .rn-shell .fm-row.mine .fm-bubble { background: var(--fm-blue); }
@@ -136,12 +152,12 @@
 .rn-shell .fm-meta { font-size: 11px; color: var(--fm-grey-2); margin-top: 4px; }
 .rn-shell .fm-composer {
   flex: none; border-top: 1px solid var(--fm-line); background: var(--fm-panel);
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
 }
 .rn-shell .fm-composer-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: flex-end; gap: 10px; }
 .rn-shell .fm-composer textarea {
   flex: 1; min-width: 0; resize: none; height: 44px; max-height: 130px; line-height: 1.35; border-radius: 22px;
-  border: 1px solid var(--fm-line); background: var(--fm-bg); color: #fff;
+  border: 1px solid var(--fm-line); background: var(--fm-bg); color: var(--fm-text);
   padding: 11px 17px; font-size: 15px; font-family: inherit; outline: none;
 }
 .rn-shell .fm-composer textarea:focus { border-color: var(--fm-blue); box-shadow: 0 0 0 2px var(--fm-blue-soft); }
@@ -160,7 +176,7 @@
 }
 .rn-shell .fm-back { display: none; }
 
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .rn-shell .fm-list { width: 100%; border-right: 0; }
   .rn-shell .flux-messages.has-active .fm-list { display: none; }
   .rn-shell .flux-messages:not(.has-active) .fm-conv { display: none; }
@@ -168,10 +184,38 @@
   .rn-shell .fm-bubbles { max-width: 82%; }
 }
 
+
+.rn-shell .fm-readonly p {
+  max-width: 760px; margin: 0 auto; text-align: center;
+  font-size: 13.5px; line-height: 1.55; color: var(--fm-grey);
+}
+.rn-shell .fm-readonly strong { color: var(--fm-blue); }
+
+/* ---- photo / attachment payloads (<image:N> never renders literally) ---- */
+.rn-shell .fm-bubble.has-attachment { padding: 6px; }
+.rn-shell .fm-bubble.has-attachment .fm-bubble-text { display: block; padding: 4px 9px 3px; }
+.rn-shell .fm-attachment-img { display: block; border-radius: 15px; overflow: hidden; }
+.rn-shell .fm-attachment-img img {
+  display: block; width: min(280px, 68vw); max-height: 340px; object-fit: cover;
+}
+.rn-shell .fm-attachment {
+  display: flex; align-items: center; gap: 12px; min-width: min(240px, 62vw);
+  padding: 10px 12px; border-radius: 14px;
+  border: 1px dashed var(--fm-line); background: var(--fm-hover);
+}
+.rn-shell .fm-row.mine .fm-attachment { border-color: rgba(255,255,255,.55); }
+.rn-shell .fm-attachment svg { flex: none; color: var(--fm-blue); }
+.rn-shell .fm-row.mine .fm-attachment svg { color: #fff; }
+.rn-shell .fm-attachment b { display: block; font-size: 14.5px; line-height: 1.3; }
+.rn-shell .fm-attachment small { display: block; font-size: 12.5px; opacity: .75; margin-top: 1px; }
+.rn-shell .fm-conv-head .fm-avatar, .rn-shell .fm-conv-head .fm-icon-btn { flex: none; }
+.rn-shell .fm-list, .rn-shell .fm-conv { min-width: 0; }
+.rn-shell .flux-messages * { box-sizing: border-box; }
+
 /* ---- new message / group dialog ---- */
-.rn-shell .fm-dialog { background: var(--fm-panel, #232323); color: #fff; }
+.rn-shell .fm-dialog { background: var(--fm-panel, #232323); color: var(--fm-text); }
 .fm-dialog input {
-  width: 100%; height: 44px; border-radius: 12px; border: 1px solid #3d3d3d;
-  background: #1b1b1b; color: #fff; padding: 0 14px; font-size: 15px; outline: none;
+  width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--fm-line);
+  background: var(--fm-bg); color: var(--fm-text); padding: 0 14px; font-size: 15px; outline: none;
 }
 .fm-dialog input:focus { border-color: #1d9bf0; box-shadow: 0 0 0 2px rgba(29,155,240,.16); }

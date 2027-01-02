@@ -27,7 +27,7 @@ import { fluxDestinations } from "@/lib/flux-navigation";
 import { isNavPathActive, profilePath } from "@/lib/routes";
 import { cn, formatCount } from "@/lib/utils";
 import { toast } from "sonner";
-const visiblePaths = ["/groups", "/stories", "/live", "/create", "/flux-rec"];
+const visiblePaths = ["/clubs", "/stories", "/live", "/create", "/flux-rec"];
 export function MobileDrawer({
   open,
   onClose,
@@ -90,7 +90,7 @@ export function MobileDrawer({
       >
         <DialogTitle className="sr-only">Flux menu</DialogTitle>
         <DialogDescription className="sr-only">
-          Your profile, communities, creator tools and account settings.
+          Your profile, clubs, creator tools and account settings.
         </DialogDescription>
         <header className="flux-drawer-brand">
           <Logo size={36} onClick={onClose} />

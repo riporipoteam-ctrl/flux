@@ -70,7 +70,7 @@ function RecRoomLinkContent() {
         <section className="w-full overflow-hidden rounded-[30px] border border-white/10 bg-[#0a1019] shadow-2xl">
           <div className="border-b border-white/8 p-6 sm:p-8">
             <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-300/10 text-emerald-200"><ShieldCheck className="h-6 w-6" /></div>
-            <p className="mt-5 text-[10px] font-black uppercase tracking-[.18em] text-white/35">RipoTeam Rec Room Revival</p>
+            <p className="mt-5 text-[10px] font-black uppercase tracking-[.18em] text-white/35">Flux Rec Room Revival</p>
             <h1 className="mt-2 text-3xl font-black tracking-tight">Link this device</h1>
             <p className="mt-3 text-sm leading-6 text-white/55">You scanned a Flux Rec Room device link. Sign into the Flux account you want to use for the revival and confirm the pairing.</p>
           </div>

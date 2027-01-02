@@ -191,9 +191,9 @@ export default function AskAIProduct() {
     const name = (match?.[1] || text.replace(/.*\bgroup\b/i, "")).trim().slice(0, 50) || "New Flux Group";
     setStatus("Creating group");
     const groupId = await createGroup({ ownerId: user.uid, name, description: `Created from AskAI: ${text.slice(0, 220)}`, isPrivate: false });
-    setArtifacts([{ id: groupId, type: "group", title: name, href: `/groups/${groupId}` }]);
+    setArtifacts([{ id: groupId, type: "group", title: name, href: `/club?clubId=${groupId}` }]);
     setLastEngine("local");
-    await append(conversationId, "assistant", `Created **${name}**. Open it to add members, posts and community details.`);
+    await append(conversationId, "assistant", `Created **${name}**. Open it to add members, announcements and club details.`);
   };
 
   const createAgent = async (conversationId: string, text: string) => {

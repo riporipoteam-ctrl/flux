@@ -751,8 +751,7 @@ export default function FluxRecPage() {
           <SkeletonGrid />
         ) : roomsError && tabRooms.length === 0 ? (
           <p className="frx-empty">
-            Couldn&apos;t reach the game backend — stats would be wrong, so
-            nothing is shown.{" "}
+            Couldn&apos;t reach Flux Rec right now, so nothing is shown.{" "}
             <button type="button" className="frx-retry" onClick={() => void loadRooms()}>
               Try again
             </button>

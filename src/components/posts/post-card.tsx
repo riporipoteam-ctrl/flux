@@ -23,6 +23,13 @@ import type { PostWithAuthor } from "@/types";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { SafeImg } from "@/components/shared/safe-img";
 import {
+  PHOTO_FEED_SIZES,
+  PHOTO_FEED_SRCSET,
+  photoFullUrl,
+  photoSrcSet,
+  photoVariant,
+} from "@/lib/photo-url";
+import {
   BusinessBadge,
   ShopFlairBadge,
   VerifiedBadge,
@@ -91,7 +98,10 @@ export function PostCard({
     ? formatDistanceToNowStrict(post.createdAt.toDate(), { addSuffix: false })
     : "";
   const imageUrls = useMemo(
-    () => post.media?.filter((item) => item.type !== "video").map((item) => item.url) || [],
+    () =>
+      post.media
+        ?.filter((item) => item.type !== "video")
+        .map((item) => photoFullUrl(item.url)) || [],
     [post.media]
   );
 
@@ -384,7 +394,13 @@ export function PostCard({
                   }}
                   aria-label="View image"
                 >
-                  <SafeImg src={media.url} alt="" hideOnError />
+                  <SafeImg
+                    src={photoVariant(media.url, 1024)}
+                    srcSet={photoSrcSet(media.url, PHOTO_FEED_SRCSET) || undefined}
+                    sizes={PHOTO_FEED_SIZES}
+                    alt=""
+                    hideOnError
+                  />
                   {media.type === "gif" ? <span style={{ position: "absolute" }} /> : null}
                 </button>
               ))}
