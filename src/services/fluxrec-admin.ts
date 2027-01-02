@@ -248,8 +248,14 @@ export interface OnlinePlayer {
   accountId: number;
   room: string | null;
   roomId: number | null;
-  device?: string | null;
-  platform?: string | null;
+  // deviceFields() from players/online — was device/platform, which
+  // the API never sends, so online rows always showed no device.
+  signupDevice?: string | null;
+  signupPlatform?: string | null;
+  lastDevice?: string | null;
+  lastPlatform?: string | null;
+  currentDevice?: string | null;
+  currentPlatform?: string | null;
   isVerified?: boolean;
 }
 

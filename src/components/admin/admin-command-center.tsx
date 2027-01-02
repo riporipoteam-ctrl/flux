@@ -316,7 +316,7 @@ function NewAccountsPanel() {
           .map((pl) => {
             const base = byId.get(pl.accountId);
             return base ? { ...base, online: true, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : base.currentRoom }
-              : { accountId: pl.accountId, username: pl.username, displayName: pl.username, profileImage: "", createdAt: null, lastLoginTime: null, online: true, level: 1, xp: 0, websiteLinked: false, source: "game" as const, isDeveloper: false, isModerator: false, isVerified: Boolean(pl.isVerified), signupDevice: null, signupPlatform: null, lastDevice: pl.device ?? null, lastPlatform: pl.platform ?? null, currentDevice: pl.device ?? null, currentPlatform: pl.platform ?? null, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : null };
+              : { accountId: pl.accountId, username: pl.username, displayName: pl.username, profileImage: "", createdAt: null, lastLoginTime: null, online: true, level: 1, xp: 0, websiteLinked: false, source: "game" as const, isDeveloper: false, isModerator: false, isVerified: Boolean(pl.isVerified), signupDevice: pl.signupDevice ?? null, signupPlatform: pl.signupPlatform ?? null, lastDevice: pl.lastDevice ?? null, lastPlatform: pl.lastPlatform ?? null, currentDevice: pl.currentDevice ?? null, currentPlatform: pl.currentPlatform ?? null, currentRoom: pl.roomId && pl.room ? { roomId: pl.roomId, name: pl.room } : null };
           });
         // If backend already filtered correctly, prefer its richer rows.
         const backendFiltered = nextAccounts.filter((a) => a.online);
