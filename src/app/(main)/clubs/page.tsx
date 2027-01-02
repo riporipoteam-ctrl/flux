@@ -20,6 +20,7 @@ import {
   hasClubSession,
   listClubs,
   myClubs,
+  updateClub,
   type GameClub,
 } from "@/services/game-clubs";
 
@@ -34,15 +35,16 @@ export default function ClubsPage() {
   const [category, setCategory] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [count, setCount] = useState(60);
   const requestSeq = useRef(0);
 
-  const load = useCallback(async (q: string, cat: string) => {
+  const load = useCallback(async (q: string, cat: string, take = 60) => {
     const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     try {
       const [browse, my] = await Promise.all([
-        listClubs({ query: q.trim() || undefined, category: cat || undefined }),
+        listClubs({ query: q.trim() || undefined, category: cat || undefined, count: take }),
         hasClubSession() ? myClubs().catch(() => null) : Promise.resolve(null),
       ]);
       if (seq !== requestSeq.current) return;
@@ -63,9 +65,9 @@ export default function ClubsPage() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => void load(query, category), query ? 350 : 0);
+    const timer = setTimeout(() => void load(query, category, count), query ? 350 : 0);
     return () => clearTimeout(timer);
-  }, [load, query, category]);
+  }, [load, query, category, count]);
 
   const myIds = new Set(mine.map((c) => c.ClubId));
   const discover = clubs.filter((c) => !myIds.has(c.ClubId));
@@ -103,7 +105,7 @@ export default function ClubsPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setCount(60); }}
             placeholder="Search clubs"
             aria-label="Search clubs"
             className="pl-9"
@@ -116,7 +118,7 @@ export default function ClubsPage() {
               type="button"
               role="tab"
               aria-selected={category === cat}
-              onClick={() => setCategory(cat)}
+              onClick={() => { setCategory(cat); setCount(60); }}
               style={category === cat ? { color: "#fff" } : undefined}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-sm font-bold ${
                 category === cat
@@ -183,6 +185,17 @@ export default function ClubsPage() {
                 ))}
               </ul>
             )}
+            {total > clubs.length && count < 100 ? (
+              <div className="mt-4 flex justify-center">
+                <Button
+                  variant="outline"
+                  disabled={loading}
+                  onClick={() => setCount(100)}
+                >
+                  Load more clubs
+                </Button>
+              </div>
+            ) : null}
           </section>
         </div>
       )}
@@ -194,6 +207,11 @@ export default function ClubsPage() {
         submitLabel="Create club in Flux Rec"
         onSubmit={async (input) => {
           const club = await createClub(input);
+          if (input.customTags && input.customTags.length > 0) {
+            await updateClub(club.ClubId, { customTags: input.customTags }).catch(
+              () => undefined
+            );
+          }
           toast.success(`“${club.Name}” created — it's in Flux Rec now.`);
           router.push(clubPath(club.ClubId));
         }}

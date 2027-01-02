@@ -1,0 +1,148 @@
+/* Feed posts: exact rec.net home-feed card (measured 2027-01-02,
+   theirs-home-deep-1920.json feedCard/feedChildren), Flux blue accent.
+   Card: paper, radius16, 1px border, pad0. Header h88 pad16, avatar
+   40 circle in 56 box +16 margin, title/sub 14/20. Media full-bleed
+   1135x638 (16:9). Actions h64 pad16/24, buttons 32h Noto 14/600.
+   Caption content pad 0 24 24, 16/24. Photo-first, no X row. */
+
+.rn-shell .rn-post {
+  box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0;
+  background: var(--rn-card); border: 1px solid var(--rn-line);
+  border-radius: 16px; padding: 0; margin: 0 0 16px;
+  color: var(--rn-text); overflow: hidden; overflow-wrap: anywhere;
+  font-family: Roboto, "Noto Sans", sans-serif;
+}
+.rn-shell .rn-post:hover { background: var(--rn-card); }
+.rn-shell .rn-post .rn-post { margin: 0; border: 0; border-radius: 0; }
+
+/* Header */
+.rn-shell .rn-post-head {
+  display: flex; align-items: center; min-height: 88px;
+  padding: 16px; box-sizing: border-box; min-width: 0;
+}
+.rn-shell .rn-post-avatar {
+  flex: 0 0 56px; width: 56px; height: 56px; margin-right: 16px;
+  padding: 8px; box-sizing: border-box; display: block;
+}
+.rn-shell .rn-post-avatar > span,
+.rn-shell .rn-post-avatar > span > *:first-child {
+  width: 40px !important; height: 40px !important; aspect-ratio: 1;
+  border-radius: 50% !important; display: block; overflow: hidden; flex: none;
+}
+.rn-shell .rn-post-avatar img, .rn-shell .rn-post-avatar svg {
+  width: 100% !important; height: 100% !important; aspect-ratio: 1;
+  object-fit: cover; border-radius: 50%; display: block;
+}
+.rn-shell .rn-post-who { flex: 1 1 auto; min-width: 0; }
+.rn-shell .rn-post-name {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 14px; line-height: 20px; font-weight: 600; color: var(--rn-text);
+}
+.rn-shell .rn-post-name a {
+  color: inherit; text-decoration: none; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rn-shell .rn-post-name a:hover { color: var(--rn-accent); }
+.rn-shell .rn-post-sub {
+  display: block; font-size: 14px; line-height: 20px; font-weight: 400;
+  color: var(--rn-grey); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rn-shell .rn-post .xxpost-menuwrap { margin-left: auto; flex: none; position: relative; }
+.rn-shell .rn-post-pinline, .rn-shell .rn-post-repostline {
+  display: flex; align-items: center; gap: 8px; padding: 12px 16px 0;
+  color: var(--rn-grey); font-size: 14px; line-height: 20px;
+}
+.rn-shell .rn-post-pinline svg, .rn-shell .rn-post-repostline svg { width: 16px; height: 16px; flex: none; }
+
+/* Media: full-bleed photo-first */
+.rn-shell .rn-post-media { display: block; width: 100%; min-width: 0; background: var(--rn-card-2); }
+.rn-shell .rn-post-media > button, .rn-shell .rn-post-media > a {
+  display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in;
+}
+.rn-shell .rn-post-media img, .rn-shell .rn-post-media video {
+  display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9;
+  height: auto; object-fit: cover; border-radius: 0; background: var(--rn-card-2);
+}
+.rn-shell .rn-post-media-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+.rn-shell .rn-post-media-grid img, .rn-shell .rn-post-media-grid video { aspect-ratio: 4 / 3; }
+
+/* Actions: rec.net bar, not an X icon row */
+.rn-shell .rn-post-actions {
+  display: flex; align-items: center; gap: 8px; min-height: 64px;
+  padding: 16px 24px; box-sizing: border-box; min-width: 0;
+}
+.rn-shell .rn-post-act {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px;
+  padding: 0 12px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--rn-text); cursor: pointer; flex: 0 1 auto; min-width: 0;
+  font-family: "Noto Sans", Roboto, sans-serif; font-size: 14px; font-weight: 600; line-height: 20px;
+}
+.rn-shell .rn-post-act svg { width: 20px; height: 20px; flex: none; display: block; }
+.rn-shell .rn-post-act:hover { background: var(--rn-accent-soft); color: var(--rn-accent); }
+.rn-shell .rn-post-act.is-on { color: var(--rn-accent); }
+.rn-shell .rn-post-act.is-on svg { fill: currentColor; }
+.rn-shell .rn-post-act-count { font-weight: 600; }
+.rn-shell .rn-post-act-spacer { flex: 1 1 auto; }
+.rn-shell .rn-post-act-icon { padding: 0 8px; color: var(--rn-grey); }
+.rn-shell .rn-post-act-icon:hover { color: var(--rn-accent); }
+.rn-shell .rn-post-act.like-burst svg { animation: rn-cheer-pop .45s ease; }
+@keyframes rn-cheer-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+/* Caption below actions, measured content pad */
+.rn-shell .rn-post-body { padding: 0 24px 24px; min-width: 0; }
+.rn-shell .rn-post-body:empty { display: none; }
+.rn-shell .rn-post-text {
+  margin: 0; font-size: 16px; line-height: 24px; font-weight: 400;
+  color: var(--rn-text); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+}
+.rn-shell .rn-post-text a { color: var(--rn-accent); text-decoration: none; overflow-wrap: anywhere; }
+.rn-shell .rn-post-text a:hover { text-decoration: underline; }
+.rn-shell .rn-post-roomchip {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+  padding: 5px 15px; border: 1px solid rgba(29,155,240,.5); border-radius: 8px;
+  color: var(--rn-accent); text-decoration: none;
+  font-family: "Noto Sans", Roboto, sans-serif; font-size: 14px; font-weight: 600; line-height: 20px;
+}
+.rn-shell .rn-post-roomchip:hover { background: var(--rn-accent-soft); }
+.rn-shell .rn-post .xxpost-quote {
+  margin-top: 12px; background: var(--rn-card-2); border: 1px solid var(--rn-line);
+  border-radius: 12px; padding: 12px; color: var(--rn-text);
+}
+
+/* Text-only post: clean card, caption in body position, no empty media */
+.rn-shell .rn-post--text .rn-post-body { padding-top: 4px; }
+
+/* Composer above feed: same card geometry */
+.rn-shell .rn-composer-card {
+  background: var(--rn-card); border: 1px solid var(--rn-line); border-radius: 16px;
+  padding: 16px; margin: 0 0 16px; box-sizing: border-box; max-width: 100%;
+}
+.rn-shell .rn-composer-card .flux-composer { padding: 0; margin: 0; border: 0; }
+.rn-shell .rn-composer-card textarea {
+  font-family: Roboto, "Noto Sans", sans-serif !important;
+  font-size: 16px !important; line-height: 24px !important; color: var(--rn-text) !important;
+}
+.rn-shell .rn-composer-card .flux-post-btn {
+  border-radius: 8px !important; background: var(--rn-accent) !important; color: #fff !important;
+  font-family: "Noto Sans", Roboto, sans-serif; font-size: 14px; font-weight: 600;
+  height: 32px !important; min-width: 80px; padding: 0 16px;
+}
+.rn-shell .rn-composer-card .flux-post-btn:disabled { opacity: .45; }
+
+/* Loading skeleton matches card: header, 16:9 media, caption line */
+.rn-shell .rn-skel-card {
+  background: var(--rn-card); border: 1px solid var(--rn-line); border-radius: 16px;
+  padding: 0; margin: 0 0 16px; overflow: hidden; box-sizing: border-box; max-width: 100%;
+}
+.rn-shell .rn-skel-card .rn-skel-line { margin: 16px 24px; height: 14px; }
+.rn-shell .rn-skel-card .rn-skel-media { aspect-ratio: 16 / 9; width: 100%; border-radius: 0; }
+
+@media (max-width: 640px) {
+  .rn-shell .rn-post-head { min-height: 72px; padding: 12px 16px; }
+  .rn-shell .rn-post-actions { padding: 12px 16px; min-height: 56px; gap: 4px; }
+  .rn-shell .rn-post-act { padding: 0 8px; }
+  .rn-shell .rn-post-act-label { display: none; }
+  .rn-shell .rn-post-act-icon { padding: 0 6px; }
+  .rn-shell .rn-post-body { padding: 0 16px 16px; }
+  .rn-shell .rn-composer-card { padding: 12px 16px; }
+}

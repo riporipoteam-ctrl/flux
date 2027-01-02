@@ -80,7 +80,12 @@ import {
 } from "@/lib/photo-url";
 import { absoluteAppUrl, eventPath, photoPath, profilePath, roomPath } from "@/lib/routes";
 import { getEventsByHost, type FluxEvent } from "@/services/events";
-import { listGameFriends } from "@/services/game-messages";
+import { listGameFriends, type GamePlayer } from "@/services/game-messages";
+import {
+  listMyPublishedRooms,
+  roomThumbUrl,
+  setPublishedRoomPrivate,
+} from "@/services/game-rooms";
 
 type ProfileTab = "feed" | "photos" | "rooms" | "events";
 
@@ -90,6 +95,10 @@ const TAB_DEFS: { id: ProfileTab; label: string }[] = [
   { id: "rooms", label: "Rooms" },
   { id: "events", label: "Events" },
 ];
+
+/** A profile room card: game room, or a site-gallery room the owner
+ *  published (publishedId set — only those can publish/unpublish here). */
+type ProfileRoom = FluxRecRoom & { publishedId?: string };
 
 export default function ProfilePage(
   { usernameOverride }: { usernameOverride?: string } = {}
@@ -121,7 +130,13 @@ export default function ProfilePage(
   const [gameTokens, setGameTokens] = useState<number | null>(null);
   const [gameProfile, setGameProfile] = useState<PublicGameProfile | null>(null);
   const [bannerFailed, setBannerFailed] = useState<string[]>([]);
-  const [rooms, setRooms] = useState<FluxRecRoom[] | null>(null);
+  const [rooms, setRooms] = useState<ProfileRoom[] | null>(null);
+  const [roomToggleBusy, setRoomToggleBusy] = useState<string | null>(null);
+  // My real game friends (signed-in viewer): drives the own-profile
+  // Friends list/count and Message-vs-Add-Friend in every people list.
+  const [myFriends, setMyFriends] = useState<GamePlayer[] | null>(null);
+  const [sentRequests, setSentRequests] = useState<Set<string>>(new Set());
+  const [subscribedIds, setSubscribedIds] = useState<Set<string>>(new Set());
   const [events, setEvents] = useState<FluxEvent[] | null>(null);
 
   useEffect(() => {
@@ -233,20 +248,67 @@ export default function ProfilePage(
 
   const isOwn = !!(me?.uid && profile?.uid === me.uid);
 
-  // Rooms tab + Room Showcase: own linked rooms when signed in as owner,
-  // otherwise the public game-backend rooms created by this username.
+  // Rooms tab + Room Showcase.
+  // Owner: public AND private rooms — linked game rooms (the accounts
+  // worker returns private ones only to the owner session) merged with
+  // rooms published to the site gallery. Without a game session the
+  // private game rooms are unreachable, so public game rooms + gallery
+  // rooms show and the tab says why. Other viewers: public rooms only,
+  // matched by creator account id (creatorName is a display name, which
+  // silently missed rooms when it differed from the username).
   useEffect(() => {
     if (!profile) return;
     let cancelled = false;
     setRooms(null);
-    const loadRooms = async () => {
-      const token = isOwn ? readStoredFluxToken() : null;
-      if (token) return fetchLinkedRooms(token);
+    const publicGameRooms = async (): Promise<ProfileRoom[]> => {
       const all = (await fetchFluxRecRooms()) || [];
       const uname = profile.username.toLowerCase();
       return all.filter(
-        (r) => !r.isPrivate && (r.creatorName || "").toLowerCase() === uname,
+        (r) =>
+          !r.isPrivate &&
+          ((profile.fluxRecAccountId &&
+            r.creatorAccountId === profile.fluxRecAccountId) ||
+            (r.creatorName || "").toLowerCase() === uname),
       );
+    };
+    const loadRooms = async (): Promise<ProfileRoom[]> => {
+      if (!isOwn) return publicGameRooms();
+      const token = readStoredFluxToken();
+      const [gameRooms, galleryRooms] = await Promise.all([
+        token
+          ? fetchLinkedRooms(token).catch(() => [] as FluxRecRoom[])
+          : publicGameRooms(),
+        isGameOnlyUid(profile.uid)
+          ? Promise.resolve([])
+          : listMyPublishedRooms(profile.uid),
+      ]);
+      const merged: ProfileRoom[] = [...gameRooms];
+      const seen = new Set(merged.map((r) => r.name.trim().toLowerCase()));
+      for (const room of galleryRooms) {
+        // A gallery twin of a game room would duplicate the card (and a
+        // toggle on it would not change the game room) — game wins.
+        if (seen.has(room.name.trim().toLowerCase())) continue;
+        seen.add(room.name.trim().toLowerCase());
+        merged.push({
+          id: `published-${room.id}`,
+          roomId: 0,
+          name: room.name,
+          description: room.description,
+          imageUrl: roomThumbUrl(room),
+          maxPlayers: 0,
+          isRRO: false,
+          tags: room.tags,
+          visits: room.visits,
+          cheers: room.cheers,
+          favorites: 0,
+          creatorAccountId: profile.fluxRecAccountId ?? null,
+          creatorName: profile.username,
+          creatorAvatarUrl: null,
+          isPrivate: Boolean(room.isPrivate),
+          publishedId: room.id,
+        });
+      }
+      return merged;
     };
     void loadRooms()
       .then((list) => {
@@ -258,7 +320,34 @@ export default function ProfilePage(
     return () => {
       cancelled = true;
     };
-  }, [profile?.uid, profile?.username, isOwn]);
+  }, [profile?.uid, profile?.username, profile?.fluxRecAccountId, isOwn]);
+
+  // Publish / unpublish a site-gallery room (Firestore isPrivate).
+  // Game rooms have no website visibility endpoint; their toggle lives
+  // in Flux Rec, and the Rooms tab note says so.
+  const toggleRoomPublished = async (room: ProfileRoom) => {
+    if (!room.publishedId || roomToggleBusy) return;
+    const nextPrivate = !room.isPrivate;
+    setRoomToggleBusy(room.id);
+    setRooms((prev) =>
+      prev?.map((r) => (r.id === room.id ? { ...r, isPrivate: nextPrivate } : r)) ?? prev
+    );
+    try {
+      await setPublishedRoomPrivate(room.publishedId, nextPrivate);
+      toast.success(
+        nextPrivate
+          ? `^${room.name} is now private — only you can see it here`
+          : `^${room.name} is now public`
+      );
+    } catch {
+      setRooms((prev) =>
+        prev?.map((r) => (r.id === room.id ? { ...r, isPrivate: room.isPrivate } : r)) ?? prev
+      );
+      toast.error("Couldn't change that room's visibility — try again.");
+    } finally {
+      setRoomToggleBusy(null);
+    }
+  };
 
   // Events tab: real events service, hosted by this user.
   useEffect(() => {
@@ -282,30 +371,49 @@ export default function ProfilePage(
   }, [profile?.uid]);
   const canSeePrivate = isOwn || !profile?.isPrivate || followsMe;
 
+  // The viewer's real game friends, fetched once per signed-in viewer.
+  // Drives: Message-vs-Add-Friend on this profile and in every people
+  // list, plus the own-profile Friends count/list. Null = unknown
+  // (signed out, no game session, or backend down) — never faked.
   useEffect(() => {
-    if (!user || !profile || isOwn) {
-      setIsGameFriend(null);
+    if (!user) {
+      setMyFriends(null);
       return;
     }
     let cancelled = false;
     listGameFriends()
       .then(({ friends }) => {
-        if (cancelled) return;
-        setIsGameFriend(
-          friends.some(
-            (f) =>
-              (profile.fluxRecAccountId && f.accountId === profile.fluxRecAccountId) ||
-              f.username.toLowerCase() === profile.username.toLowerCase()
-          )
-        );
+        if (!cancelled) setMyFriends(friends);
       })
       .catch(() => {
-        if (!cancelled) setIsGameFriend(false);
+        if (!cancelled) setMyFriends(null);
       });
     return () => {
       cancelled = true;
     };
-  }, [user, profile, isOwn]);
+  }, [user]);
+
+  const myFriendIds = new Set((myFriends ?? []).map((f) => f.accountId));
+  const myFriendNames = new Set(
+    (myFriends ?? []).map((f) => f.username.toLowerCase())
+  );
+  const isMyFriend = (accountId?: number | null, username?: string | null) =>
+    myFriends !== null &&
+    ((accountId != null && myFriendIds.has(accountId)) ||
+      (username != null && myFriendNames.has(username.toLowerCase())));
+
+  useEffect(() => {
+    if (!user || !profile || isOwn) {
+      setIsGameFriend(null);
+      return;
+    }
+    // Unknown friend list reads as not-friends: Add Friend is the safe
+    // action, Message stays friends-only.
+    setIsGameFriend(
+      isMyFriend(profile.fluxRecAccountId, profile.username)
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, profile, isOwn, myFriends]);
 
   const addFriend = async () => {
     if (!profile) return;
@@ -416,6 +524,122 @@ export default function ProfilePage(
     } finally {
       setListLoading(false);
     }
+  };
+
+  // One row shape for Friends / Subscribers / Subscribed lists.
+  type PersonRow = {
+    key: string;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+    accountId: number | null;
+    uid: string | null;
+    decorations?: UserProfile["decorations"];
+  };
+
+  const personAction = async (person: PersonRow) => {
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    if (person.accountId) {
+      // Real game friend request; only mark sent when the game
+      // backend accepted it.
+      const ok = await mirrorGameSocial(
+        "friend-request",
+        person.accountId,
+        readStoredFluxToken()
+      );
+      if (ok) {
+        setSentRequests((prev) => new Set(prev).add(person.key));
+        toast.success(`Friend request sent to @${person.username} in Flux Rec`);
+      } else {
+        toast.error("Sign in with your Flux Rec account to add this player");
+      }
+      return;
+    }
+    if (person.uid) {
+      // No game account to friend-request: subscribe on Flux social.
+      try {
+        await followUser(user.uid, person.uid);
+        setSubscribedIds((prev) => new Set(prev).add(person.key));
+        toast.success(`Subscribed to @${person.username}`);
+      } catch {
+        toast.error("Could not subscribe — try again.");
+      }
+    }
+  };
+
+  const renderPersonRow = (person: PersonRow) => {
+    const isMe =
+      (me?.uid && person.uid === me.uid) ||
+      (me?.username &&
+        person.username.toLowerCase() === me.username.toLowerCase());
+    const friend = isMyFriend(person.accountId, person.username);
+    const sent = sentRequests.has(person.key);
+    const subscribed = subscribedIds.has(person.key);
+    return (
+      <div key={person.key} className="rn-people-row">
+        <Link
+          href={profilePath(person.username)}
+          onClick={() => setListOpen(null)}
+          className="rn-people-id"
+        >
+          <UserAvatar
+            user={{
+              displayName: person.displayName,
+              username: person.username,
+              avatarUrl: person.avatarUrl,
+            }}
+            decorations={person.decorations}
+            size="md"
+            clickable={false}
+          />
+          <span>
+            <b>{person.displayName}</b>
+            <small>@{person.username}</small>
+          </span>
+        </Link>
+        {isMe ? (
+          <span className="rn-people-you">You</span>
+        ) : friend ? (
+          <Link
+            href={
+              person.accountId
+                ? `/messages?player=${person.accountId}`
+                : `/messages?to=${encodeURIComponent(person.username)}`
+            }
+            onClick={() => setListOpen(null)}
+            className="rn-people-action"
+          >
+            <MessageCircle size={16} /> Message
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="rn-people-action is-primary"
+            disabled={sent || subscribed}
+            onClick={() => void personAction(person)}
+          >
+            {sent ? (
+              <>
+                <UserCheck size={16} /> Request sent
+              </>
+            ) : subscribed ? (
+              <>
+                <UserCheck size={16} /> Subscribed
+              </>
+            ) : person.accountId || !user ? (
+              <>
+                <UserPlus size={16} /> Add Friend
+              </>
+            ) : (
+              "Subscribe"
+            )}
+          </button>
+        )}
+      </div>
+    );
   };
 
   const shareProfile = async () => {
@@ -589,13 +813,25 @@ export default function ProfilePage(
             <button type="button" onClick={() => openList("following")}>
               <b>{formatCount(profile.followingCount)}</b> <span>Subscribed</span>
             </button>
-            {gameProfile?.friendCount !== null &&
-            gameProfile?.friendCount !== undefined ? (
+            {isOwn || profile.fluxRecAccountId ? (
               <>
                 {"  ·  "}
                 <button type="button" onClick={() => openList("friends")}>
-                  <b>{formatCount(gameProfile.friendCount)}</b>{" "}
-                  <span>Friends</span>
+                  {(() => {
+                    const count = isOwn
+                      ? (myFriends?.length ??
+                        gameProfile?.friendCount ??
+                        gameProfile?.friends?.length)
+                      : (gameProfile?.friendCount ??
+                        gameProfile?.friends?.length);
+                    return count !== null && count !== undefined ? (
+                      <>
+                        <b>{formatCount(count)}</b> <span>Friends</span>
+                      </>
+                    ) : (
+                      <span>Friends</span>
+                    );
+                  })()}
                 </button>
               </>
             ) : null}
@@ -744,7 +980,14 @@ export default function ProfilePage(
                               <span className="rn-room-art" aria-hidden="true" />
                             )}
                             <span className="rn-room-foot">
-                              <b>^{room.name}</b>
+                              <b>
+                                ^{room.name}{" "}
+                                {room.isPrivate ? (
+                                  <span className="rn-room-private-badge">
+                                    <LockKeyhole size={12} /> Private
+                                  </span>
+                                ) : null}
+                              </b>
                               <small>
                                 {formatCompact(room.cheers)} cheers · {formatCompact(room.visits)} visits
                               </small>
@@ -818,36 +1061,66 @@ export default function ProfilePage(
                     <h3>No rooms yet</h3>
                     <p>
                       {isOwn
-                        ? "Rooms you create in Flux Rec will show up here."
+                        ? readStoredFluxToken()
+                          ? "Rooms you create in Flux Rec — public and private — will show up here."
+                          : "Sign in with your Flux Rec account to see your rooms here, including private ones."
                         : `@${profile.username} has no public Flux Rec rooms yet.`}
                     </p>
                   </div>
                 ) : (
-                  <div className="rn-rooms-grid">
-                    {rooms.map((room) => (
-                      <Link
-                        key={room.id}
-                        href={roomPath(room.name)}
-                        className="rn-room-card"
-                      >
-                        {room.imageUrl ? (
-                          <SafeImg src={room.imageUrl} alt="" />
-                        ) : (
-                          <span className="rn-room-art" aria-hidden="true" />
-                        )}
-                        <span className="rn-room-foot">
-                          <b>^{room.name}</b>
-                          <small>
-                            {formatCompact(room.cheers)} cheers · {formatCompact(room.visits)} visits
-                            {room.isPrivate ? " · Private" : ""}
-                          </small>
-                          {room.description ? (
-                            <small className="rn-room-desc">{room.description}</small>
+                  <>
+                    {isOwn ? (
+                      <p className="rn-rooms-note">
+                        Private rooms are only visible to you.
+                        {readStoredFluxToken()
+                          ? " Change a game room's visibility in Flux Rec; rooms published here can be published or unpublished below."
+                          : " Sign in with your Flux Rec account to see your private game rooms here."}
+                      </p>
+                    ) : null}
+                    <div className="rn-rooms-grid">
+                      {rooms.map((room) => (
+                        <div key={room.id} className="rn-room-card-wrap">
+                          <Link href={roomPath(room.name)} className="rn-room-card">
+                            {room.imageUrl ? (
+                              <SafeImg src={room.imageUrl} alt="" />
+                            ) : (
+                              <span className="rn-room-art" aria-hidden="true" />
+                            )}
+                            <span className="rn-room-foot">
+                              <b>
+                                ^{room.name}{" "}
+                                {room.isPrivate ? (
+                                  <span className="rn-room-private-badge">
+                                    <LockKeyhole size={12} /> Private
+                                  </span>
+                                ) : null}
+                              </b>
+                              <small>
+                                {formatCompact(room.cheers)} cheers · {formatCompact(room.visits)} visits
+                              </small>
+                              {room.description ? (
+                                <small className="rn-room-desc">{room.description}</small>
+                              ) : null}
+                            </span>
+                          </Link>
+                          {isOwn && room.publishedId ? (
+                            <button
+                              type="button"
+                              className="rn-room-toggle"
+                              disabled={roomToggleBusy === room.id}
+                              onClick={() => void toggleRoomPublished(room)}
+                            >
+                              {roomToggleBusy === room.id
+                                ? "Saving…"
+                                : room.isPrivate
+                                  ? "Publish room"
+                                  : "Unpublish room"}
+                            </button>
                           ) : null}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
                 )
               ) : events === null ? (
                 <div aria-label="Loading events">
@@ -913,72 +1186,73 @@ export default function ProfilePage(
           </DialogHeader>
           <div className="max-h-96 overflow-y-auto py-2">
             {listOpen === "friends" ? (
-              gameProfile?.friends?.length ? (
-                gameProfile.friends.map((f) => (
-                  <Link
-                    key={f.accountId ?? f.username}
-                    href={profilePath(f.username)}
-                    onClick={() => setListOpen(null)}
-                    className="flex items-center gap-3 px-4 py-2.5 transition"
-                    style={{ textDecoration: "none", color: "inherit" }}
-                  >
-                    <UserAvatar
-                      user={{
-                        displayName: f.displayName,
-                        username: f.username,
-                        avatarUrl: f.avatarUrl,
-                      }}
-                      size="md"
-                      clickable={false}
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-[15px] font-bold leading-tight">
-                        {f.displayName}
-                      </p>
-                      <p className="truncate text-sm" style={{ color: "var(--xx-gray)" }}>
-                        @{f.username}
-                      </p>
-                    </div>
-                  </Link>
-                ))
-              ) : (
-                <p className="px-4 py-8 text-center text-sm" style={{ color: "var(--xx-gray)" }}>
-                  {formatCount(gameProfile?.friendCount ?? 0)} friends in Flux
-                  Rec — the friend list itself isn&apos;t public yet.
-                </p>
-              )
+              (() => {
+                // Own list is the viewer's real game friends; another
+                // player's list only exists if the backend exposes it.
+                const rows: PersonRow[] | null = isOwn
+                  ? myFriends?.map((f) => ({
+                      key: `game-${f.accountId}`,
+                      username: f.username,
+                      displayName: f.displayName || f.username,
+                      avatarUrl: f.avatarUrl,
+                      accountId: f.accountId,
+                      uid: null,
+                    })) ?? null
+                  : (gameProfile?.friends?.map((f) => ({
+                      key: `game-${f.accountId ?? f.username}`,
+                      username: f.username,
+                      displayName: f.displayName || f.username,
+                      avatarUrl: f.avatarUrl,
+                      accountId: f.accountId,
+                      uid: null,
+                    })) ?? null);
+                if (rows?.length) return rows.map(renderPersonRow);
+                const known = isOwn
+                  ? (myFriends?.length ?? gameProfile?.friendCount ?? 0)
+                  : (gameProfile?.friendCount ?? 0);
+                return (
+                  <p className="px-4 py-8 text-center text-sm" style={{ color: "var(--xx-gray)" }}>
+                    {rows === null && known > 0
+                      ? `${formatCount(known)} friends in Flux Rec — the friend list itself isn't public yet.`
+                      : isOwn
+                        ? myFriends === null
+                          ? "Sign in with your Flux Rec account to see your friends here."
+                          : "No friends yet — add friends in Flux Rec and they'll show up here."
+                        : "No friends yet."}
+                  </p>
+                );
+              })()
             ) : listLoading ? (
               <p className="flex items-center justify-center gap-2 py-8 text-sm" style={{ color: "var(--xx-gray)" }}>
                 <Loader2 className="h-4 w-4 animate-spin" /> Loading…
               </p>
             ) : listUsers.length === 0 ? (
-              <p className="py-8 text-center text-sm" style={{ color: "var(--xx-gray)" }}>
+              <p className="px-4 py-8 text-center text-sm" style={{ color: "var(--xx-gray)" }}>
                 {profile && isGameOnlyUid(profile.uid)
                   ? "This player is in Flux Rec — their subscriber list lives in the game."
-                  : "No users yet"}
+                  : listOpen === "followers" &&
+                      (gameProfile?.subscriberCount ?? 0) > 0
+                    ? `${formatCount(gameProfile?.subscriberCount ?? 0)} subscribers in Flux Rec — the list itself lives in the game.`
+                    : listOpen === "followers"
+                      ? isOwn
+                        ? "No subscribers yet."
+                        : `@${profile.username} has no subscribers yet.`
+                      : isOwn
+                        ? "You're not subscribed to anyone yet."
+                        : `@${profile.username} isn't subscribed to anyone yet.`}
               </p>
             ) : (
-              listUsers.map((u) => (
-                <Link
-                  key={u.uid}
-                  href={profilePath(u.username)}
-                  onClick={() => setListOpen(null)}
-                  className="flex items-center gap-3 px-4 py-2.5 transition"
-                  style={{ textDecoration: "none", color: "inherit" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--xx-card-hover)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                >
-                  <UserAvatar user={u} decorations={u.decorations} size="md" clickable={false} />
-                  <div className="min-w-0">
-                    <p className="truncate text-[15px] font-bold leading-tight">
-                      {u.displayName}
-                    </p>
-                    <p className="truncate text-sm" style={{ color: "var(--xx-gray)" }}>
-                      @{u.username}
-                    </p>
-                  </div>
-                </Link>
-              ))
+              listUsers.map((u) =>
+                renderPersonRow({
+                  key: u.uid,
+                  username: u.username,
+                  displayName: u.displayName,
+                  avatarUrl: u.avatarUrl ?? null,
+                  accountId: u.fluxRecAccountId ?? null,
+                  uid: u.uid,
+                  decorations: u.decorations,
+                })
+              )
             )}
           </div>
         </DialogContent>

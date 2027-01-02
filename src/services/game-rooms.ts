@@ -139,6 +139,45 @@ export async function listMyPrivateRooms(uid: string): Promise<PublishedRoom[]> 
   }
 }
 
+/**
+ * Every room the signed-in user published to the site gallery, public
+ * AND private (owner-only read; profile Rooms tab). Unlike
+ * listMyPrivateRooms this keeps the public ones too, so the owner sees
+ * their full list in one place.
+ */
+export async function listMyPublishedRooms(
+  uid: string
+): Promise<PublishedRoom[]> {
+  if (!uid) return [];
+  try {
+    const q = query(
+      collection(db, "publishedRooms"),
+      where("authorId", "==", uid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapRoom(d.id, d.data()));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Publish / unpublish a site-gallery room the caller owns. This flips
+ * the Firestore `isPrivate` flag the public gallery filters on; it does
+ * not change the in-game room's Accessibility (no website endpoint for
+ * that exists — game rooms stay as set in Flux Rec).
+ */
+export async function setPublishedRoomPrivate(
+  roomId: string,
+  isPrivate: boolean
+): Promise<void> {
+  await updateDoc(doc(db, "publishedRooms", roomId), {
+    isPrivate,
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export async function seedOfficialRoomsIfEmpty(uid: string) {
   const existing = await getDocs(query(collection(db, "publishedRooms"), limit(1)));
   if (!existing.empty) return;

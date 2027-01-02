@@ -145,10 +145,11 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             className="rn-hamburger"
-            aria-label="Open menu"
+            aria-label={drawerOpen ? "Close menu" : "Open menu"}
             aria-expanded={drawerOpen}
             aria-controls="rn-drawer"
-            onClick={() => setDrawerOpen(true)}
+            aria-haspopup="dialog"
+            onClick={() => setDrawerOpen((open) => !open)}
           >
             <Menu size={24} />
           </button>
@@ -356,10 +357,11 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
 type DrawerItem = { label: string; href: string; icon: LucideIcon; match?: string };
 
 /**
- * Phone sidebar/drawer (Lane H): hamburger in the top nav opens the full
- * rec.net-style navigation. Slide-in from the left, overlay tap, Esc and
- * the close button all dismiss it. Signed-out variant leads with
- * Login / Sign up and keeps the public pages reachable.
+ * Sidebar drawer (Lane H phone, Lane A desktop+phone): the hamburger
+ * left of the logo in the top nav opens the full rec.net-style
+ * navigation on every screen size. Slide-in from the left, overlay
+ * tap, Esc and the close button all dismiss it. Signed-out variant
+ * leads with Login / Sign up and keeps the public pages reachable.
  */
 function MobileDrawer({
   pathname,
@@ -397,6 +399,7 @@ function MobileDrawer({
         { label: "Rooms", href: "/rooms", icon: DoorOpen },
         { label: "Events", href: "/events", icon: CalendarDays },
         { label: "News", href: "/news", icon: Megaphone },
+        { label: "Clubs", href: "/clubs", icon: Users },
         { label: "Shop", href: "/shop", icon: ShoppingCart },
         { label: "Creator Hub", href: "/creators", icon: Rocket, match: "/creator" },
         { label: "Settings", href: "/settings", icon: Settings },
@@ -407,9 +410,11 @@ function MobileDrawer({
       ]
     : [
         { label: "Home", href: "/home", icon: Home },
+        { label: "Explore", href: "/explore", icon: Compass },
         { label: "Rooms", href: "/rooms", icon: DoorOpen },
         { label: "Events", href: "/events", icon: CalendarDays },
         { label: "News", href: "/news", icon: Megaphone },
+        { label: "Clubs", href: "/clubs", icon: Users },
         { label: "Shop", href: "/shop", icon: ShoppingCart },
         { label: "Creator Hub", href: "/creators", icon: Rocket, match: "/creator" },
         { label: "Download", href: "/download/", icon: Download },
@@ -428,7 +433,7 @@ function MobileDrawer({
         aria-label="Close menu"
         onClick={onClose}
       />
-      <aside id="rn-drawer" className="rn-drawer" aria-label="Menu">
+      <aside id="rn-drawer" className="rn-drawer" role="dialog" aria-modal="true" aria-label="Menu">
         <div className="rn-drawer-head">
           <Link href="/home" aria-label="Flux Rec home" onClick={onClose}>
             <FluxRecLogo size={40} />
@@ -480,7 +485,7 @@ function MobileDrawer({
           {signedIn ? (
             <>
               <hr className="rn-drawer-divider" />
-              <button type="button" onClick={onSignOut}>
+              <button type="button" className="rn-drawer-signout" onClick={onSignOut}>
                 <LogOut size={22} aria-hidden="true" /> Sign out
               </button>
             </>

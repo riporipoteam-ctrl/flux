@@ -46,6 +46,8 @@ import "@/styles/flux-recnet-room-phone.css";
 import "@/styles/flux-recnet-clean.css";
 /* Lane I: Light / Dim / Lights-out token themes, imported last. */
 import "@/styles/flux-recnet-theme.css";
+/* Feed posts: exact rec.net photo-first card, imported last. */
+import "@/styles/flux-recnet-feed.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
