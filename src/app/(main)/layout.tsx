@@ -9,17 +9,16 @@ import {
   markStickyOnboardingComplete,
 } from "@/lib/onboarding-state";
 import { LoadingScreen } from "@/components/shared/loading-screen";
-import { Sidebar } from "@/components/layout/sidebar";
-import { MobileNav } from "@/components/layout/mobile-nav";
-import { MobileAppHeader } from "@/components/layout/mobile-app-header";
-import { RightRail } from "@/components/layout/right-rail";
+import { RecNetShell } from "@/components/layout/recnet-shell";
 import { IncomingCallBanner } from "@/components/messages/incoming-call-banner";
 import { RouteProgress } from "@/components/layout/route-progress";
-import Link from "next/link";
 
 // Info pages are readable with NO login (in-game Support "More Info" lands
-// on /creators). Only these exact paths are public; admin, profile,
-// messages, settings and every other (main) route stay login-gated.
+// on /creators). Rec.net-style public browsing pages (rooms, room, photo,
+// events, news, shop) are also readable signed out, matching
+// recroom.network; their data sources are public-read and every write
+// action prompts sign-in. Only these exact paths are public; admin,
+// profile, messages, settings and every other (main) route stay gated.
 const PUBLIC_INFO_PATHS = new Set([
   "/creators",
   "/creator",
@@ -33,6 +32,15 @@ const PUBLIC_INFO_PATHS = new Set([
   "/help",
   "/appeal",
   "/games/licenses",
+  "/rooms",
+  "/room",
+  "/photo",
+  "/events",
+  "/event",
+  "/news",
+  "/shop",
+  "/home",
+  "/profile",
 ]);
 
 export default function MainLayout({
@@ -49,19 +57,11 @@ export default function MainLayout({
   const isPublicLiveViewer =
     routePath === "/live/view" || routePath.endsWith("/live/view");
   const isPublicInfo = PUBLIC_INFO_PATHS.has(routePath);
-  const isMessages = pathname?.startsWith("/messages");
   const isCall = pathname?.startsWith("/messages/call");
-  const isFluxRec = pathname?.startsWith("/flux-rec");
   const isArcade = pathname?.startsWith("/games/arcade");
-  const isLive = pathname?.startsWith("/live");
   const isStudio = pathname?.startsWith("/studio");
   const isLiveRoom = pathname?.startsWith("/live/create") || isPublicLiveViewer;
   const isImmersive = isCall || isLiveRoom || isArcade;
-  const hideRail =
-    isMessages ||
-    isFluxRec ||
-    isLive ||
-    /^\/(settings|create|shop|premium|games)(\/|$)/.test(routePath);
   const profileCompleted = Boolean(
     profile &&
       (profile.onboardingComplete || String(profile.username || "").trim()),
@@ -114,52 +114,10 @@ export default function MainLayout({
   // page in a plain public shell instead of bouncing to /login.
   if (isPublicInfo && !profile && (!user || !loading)) {
     return (
-      <div className="flux-public-info" style={{ minHeight: "100dvh" }}>
-        <header
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 16,
-            alignItems: "center",
-            padding: "16px 24px",
-            borderBottom: "1px solid var(--xx-line, #2f3336)",
-          }}
-        >
-          <Link href="/" style={{ fontWeight: 900, fontSize: 20 }}>
-            Flux Rec
-          </Link>
-          <nav style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-            <Link href="/creators">Creators</Link>
-            <Link href="/moderators">Moderators</Link>
-            <Link href="/reporting">Reporting</Link>
-            <Link href="/code-of-conduct">Code of Conduct</Link>
-            <Link href="/support">Support</Link>
-            <Link href="/help">Help</Link>
-            <Link href="/download">Download</Link>
-          </nav>
-          <Link href="/login" style={{ marginLeft: "auto", fontWeight: 700 }}>
-            Sign in
-          </Link>
-        </header>
+      <RecNetShell>
+        <RouteProgress />
         {children}
-        <footer
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 14,
-            padding: "20px 24px",
-            borderTop: "1px solid var(--xx-line, #2f3336)",
-          }}
-        >
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/creators">Creators</Link>
-          <Link href="/moderators">Moderators</Link>
-          <Link href="/reporting">Reporting</Link>
-          <Link href="/conduct">Code of Conduct</Link>
-          <Link href="/support">Support</Link>
-        </footer>
-      </div>
+      </RecNetShell>
     );
   }
 
@@ -241,29 +199,10 @@ export default function MainLayout({
     );
 
   return (
-    <div
-      className="xxshell flux-app flux-social"
-      data-page={routePath.split("/")[1] || "home"}
-      data-wide={hideRail ? "true" : undefined}
-    >
-      <a href="#main-content" className="flux-skip-link">
-        Skip to content
-      </a>
+    <RecNetShell>
       <RouteProgress />
       <IncomingCallBanner />
-      <div className="xxshell-inner">
-        <Sidebar />
-        <main
-          className="xxmain-col flux-page-column"
-          id="main-content"
-          tabIndex={-1}
-        >
-          <MobileAppHeader />
-          {children}
-        </main>
-        {!hideRail ? <RightRail /> : null}
-      </div>
-      <MobileNav />
-    </div>
+      {children}
+    </RecNetShell>
   );
 }

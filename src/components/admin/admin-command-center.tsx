@@ -404,7 +404,7 @@ function NewAccountsPanel() {
               <button key={p.accountId} type="button" onClick={() => void openDetail(p.accountId)}
                 className="flex max-w-full items-center gap-1.5 rounded-full border border-border bg-white px-3 py-2 text-xs font-black hover:bg-muted dark:bg-[#101114]">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />@{p.username}{p.isVerified ? <VerifiedBadge /> : null}
-                <span className="truncate font-bold text-muted-foreground">{p.room ? `in ${p.room}` : "lobby/dorm"}{p.platform || p.device ? ` · ${p.platform || p.device}` : ""}</span>
+                <span className="truncate font-bold text-muted-foreground">{p.room ? `in ${p.room}` : "lobby/dorm"}{p.currentPlatform || p.currentDevice ? ` · ${p.currentPlatform || p.currentDevice}` : ""}</span>
               </button>
             ))}
           </div>

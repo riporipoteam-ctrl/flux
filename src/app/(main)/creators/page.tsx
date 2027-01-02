@@ -15,9 +15,20 @@ export const metadata = {
 
 export default function CreatorsPage() {
   return (
-    <main className="flux-apply">
+    <main className="flux-apply rn-page rn-shop-layout">
       <style>{APPLY_CSS}</style>
-      <div className="flux-apply-wrap">
+      <aside className="rn-side-nav" aria-label="Creator Hub">
+        <Link href="/creators" className="is-active">Creator Hub</Link>
+        <Link href="/moderators">Moderators</Link>
+        <Link href="/news">News</Link>
+        <Link href="/rooms">Rooms</Link>
+        <Link href="/events">Events</Link>
+        <Link href="/support">Support</Link>
+      </aside>
+      <div className="flux-apply-wrap rn-shop-main">
+        <h1 className="rn-page-title" style={{ fontSize: 32, lineHeight: "36px", margin: "0 0 24px" }}>
+          Creator Hub
+        </h1>
         <ApplyHero
           kicker="Flux Rec · Content Creator Program"
           titleA="Create. Get verified."

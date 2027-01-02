@@ -92,7 +92,7 @@ export default function GroupsPage() {
         bannerUrl,
         rules,
         extraRanks: extraRank.trim()
-          ? [{ name: extraRank.trim(), color: "#1d9bf0" }]
+          ? [{ name: extraRank.trim(), color: "#f16e46" }]
           : [],
       });
       toast.success("Group created");
@@ -264,7 +264,7 @@ export default function GroupsPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-[#1d9bf0]" />
+          <Loader2 className="h-6 w-6 animate-spin text-[#f16e46]" />
         </div>
       ) : groups.length === 0 ? (
         <EmptyState

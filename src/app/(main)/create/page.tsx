@@ -25,7 +25,7 @@ const creatorTools = [
     description:
       "Generate, code, preview and publish interactive browser projects on phones, tablets and desktops.",
     icon: Boxes,
-    accent: "from-sky-500 to-blue-700",
+    accent: "from-[#f16e46] to-[#a84d31]",
     wide: true,
   },
   {
@@ -35,7 +35,7 @@ const creatorTools = [
     description:
       "Create photo, video and text Stories with draggable stickers and 130 public-domain tracks.",
     icon: Images,
-    accent: "from-sky-500 to-blue-700",
+    accent: "from-[#f16e46] to-[#a84d31]",
   },
   {
     href: "/live/create",
@@ -44,7 +44,7 @@ const creatorTools = [
     description:
       "Broadcast your camera, microphone or screen with screen audio and live analytics.",
     icon: Radio,
-    accent: "from-sky-500 to-blue-700",
+    accent: "from-[#f16e46] to-[#a84d31]",
   },
   {
     href: "/studio/music",
@@ -52,7 +52,7 @@ const creatorTools = [
     eyebrow: "130 CC0 tracks",
     description: "Preview real MP3 music and attach it to a Studio project.",
     icon: Headphones,
-    accent: "from-cyan-500 to-blue-700",
+    accent: "from-[#f16e46] to-[#a84d31]",
   },
   {
     href: "/stickers",
@@ -61,7 +61,7 @@ const creatorTools = [
     description:
       "Basic and Premium creators can publish reusable PNG, WebP and GIF stickers.",
     icon: Sticker,
-    accent: "from-sky-500 to-blue-700",
+    accent: "from-[#f16e46] to-[#a84d31]",
   },
   {
     href: "/gifts",
@@ -70,7 +70,7 @@ const creatorTools = [
     description:
       "Send animated Flux gifts to users and creators using Flux Coins.",
     icon: Gift,
-    accent: "from-sky-500 to-blue-700",
+    accent: "from-[#f16e46] to-[#a84d31]",
   },
   {
     href: "/groups",
@@ -79,7 +79,7 @@ const creatorTools = [
     description:
       "Build and manage your Flux community. Each user can own one group.",
     icon: Users,
-    accent: "from-sky-500 to-cyan-700",
+    accent: "from-[#f16e46] to-[#a84d31]",
   },
 ];
 

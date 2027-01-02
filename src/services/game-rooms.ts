@@ -165,6 +165,59 @@ export async function cheerRoom(roomId: string) {
   });
 }
 
+/**
+ * Cheer a room that may only exist in the game backend (no
+ * publishedRooms doc yet). First cheer creates the doc with the real
+ * game counters as the base; later cheers increment it. Returns the
+ * publishedRooms doc id. Requires a signed-in user (rules: write if
+ * signedIn).
+ */
+export async function cheerRoomByName(input: {
+  name: string;
+  description?: string;
+  imageUrl?: string | null;
+  authorName?: string | null;
+  visits: number;
+  cheers: number;
+  tags?: string[];
+  publishedId?: string | null;
+}): Promise<string> {
+  if (input.publishedId) {
+    await cheerRoom(input.publishedId);
+    return input.publishedId;
+  }
+  const id = `game-${input.name.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const ref = doc(db, "publishedRooms", id);
+  const { getDoc } = await import("firebase/firestore");
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    await cheerRoom(id);
+    return id;
+  }
+  await setDoc(
+    ref,
+    stripUndefined({
+      name: input.name,
+      description: input.description || "",
+      imageUrl: input.imageUrl || null,
+      imageName: null,
+      authorId: null,
+      authorName: input.authorName || null,
+      visits: input.visits,
+      cheers: input.cheers + 1,
+      tags: input.tags || [],
+      isOfficial: false,
+      isPrivate: false,
+      buildId: "2026",
+      gameName: "Flux Rec",
+      source: "flux-rec",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  return id;
+}
+
 export async function visitRoom(roomId: string) {
   try {
     await updateDoc(doc(db, "publishedRooms", roomId), {

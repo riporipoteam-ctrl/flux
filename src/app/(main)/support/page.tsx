@@ -1,7 +1,7 @@
 import Link from "next/link";
 export default function SupportPage() {
   return (
-    <main style={{ maxWidth: 760, margin: "0 auto", padding: 32 }}>
+    <main className="rn-page rn-info-page">
       <h1>Flux Support</h1>
       <p>Need help with Flux Rec or your Flux account?</p>
       <ul>

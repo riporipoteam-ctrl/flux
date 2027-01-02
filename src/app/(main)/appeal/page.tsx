@@ -25,7 +25,7 @@ export default function AppealPage() {
 
   if (state === "sent") {
     return (
-      <main style={{ maxWidth: 640, margin: "0 auto", padding: 32 }}>
+      <main className="rn-page rn-info-page">
         <h1>Appeal sent ✅</h1>
         <p>We got your appeal. If it is approved, your ban lifts immediately — no game restart needed.</p>
       </main>
@@ -33,17 +33,17 @@ export default function AppealPage() {
   }
 
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: 32 }}>
+    <main className="rn-page rn-info-page">
       <h1>Appeal your ban</h1>
       <p>Enter your Flux Rec username, the appeal code from your ban screen (looks like FLUX-123), and why the ban should be lifted.</p>
       <div style={{ display: "grid", gap: 12, marginTop: 20 }}>
-        <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Flux Rec username" style={{ padding: 14, borderRadius: 14 }} />
-        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Appeal code (FLUX-…)" style={{ padding: 14, borderRadius: 14 }} />
-        <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Why should this ban be lifted?" rows={6} style={{ padding: 14, borderRadius: 14 }} />
+        <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Flux Rec username" style={{ padding: 12 }} />
+        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Appeal code (FLUX-…)" style={{ padding: 12 }} />
+        <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Why should this ban be lifted?" rows={6} style={{ padding: 12 }} />
         <button
           onClick={() => void submit()}
           disabled={state === "sending" || !username.trim() || !message.trim()}
-          style={{ padding: 14, borderRadius: 99, fontWeight: 900, background: "#1d9bf0", color: "#fff", border: 0 }}
+          className="rn-btn-primary" style={{ padding: "10px 24px" }}
         >
           {state === "sending" ? "Sending…" : "Send appeal"}
         </button>

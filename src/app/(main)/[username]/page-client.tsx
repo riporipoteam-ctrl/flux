@@ -11,7 +11,6 @@ import {
   Loader2,
   Globe,
   LockKeyhole,
-  MapPin,
   Send,
   MessageCircle,
   Share2,
@@ -21,6 +20,10 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { getUserByUsername } from "@/services/users";
 import {
+  fetchFluxRecRooms,
+  fetchLinkedRooms,
+  formatCompact,
+  type FluxRecRoom,
   fetchGameTokens,
   fetchPublicGameStats,
   type PublicGameStats,
@@ -62,16 +65,16 @@ import {
   getCatalogItem,
 } from "@/lib/shop-catalog";
 import { assetUrl } from "@/lib/asset-url";
-import { absoluteAppUrl, profilePath } from "@/lib/routes";
+import { absoluteAppUrl, eventPath, profilePath, roomPath } from "@/lib/routes";
+import { getEvents, type FluxEvent } from "@/services/events";
 
-type ProfileTab = "posts" | "replies" | "media" | "photos" | "likes";
+type ProfileTab = "feed" | "photos" | "rooms" | "events";
 
 const TAB_DEFS: { id: ProfileTab; label: string }[] = [
-  { id: "posts", label: "Posts" },
-  { id: "replies", label: "Replies" },
-  { id: "media", label: "Media" },
+  { id: "feed", label: "Feed" },
   { id: "photos", label: "Photos" },
-  { id: "likes", label: "Likes" },
+  { id: "rooms", label: "Rooms" },
+  { id: "events", label: "Events" },
 ];
 
 export default function ProfilePage(
@@ -84,7 +87,7 @@ export default function ProfilePage(
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [posts, setPosts] = useState<PostWithAuthor[]>([]);
-  const [tab, setTab] = useState<ProfileTab>("posts");
+  const [tab, setTab] = useState<ProfileTab>("feed");
   const [photoVisibility, setPhotoVisibility] = useState<"public" | "private">("public");
   const [loading, setLoading] = useState(true);
   const [tabLoading, setTabLoading] = useState(false);
@@ -98,6 +101,8 @@ export default function ProfilePage(
   const [bannerView, setBannerView] = useState(false);
   const [gameTokens, setGameTokens] = useState<number | null>(null);
   const [gameStats, setGameStats] = useState<PublicGameStats | null>(null);
+  const [rooms, setRooms] = useState<FluxRecRoom[] | null>(null);
+  const [events, setEvents] = useState<FluxEvent[] | null>(null);
 
   useEffect(() => {
     const accountId = profile?.fluxRecAccountId;
@@ -122,7 +127,7 @@ export default function ProfilePage(
   useEffect(() => {
     setProfile(null);
     setPosts([]);
-    setTab("posts");
+    setTab("feed");
     setPhotoVisibility("public");
   }, [username]);
 
@@ -153,13 +158,11 @@ export default function ProfilePage(
         setFollowsMe(theyFollow);
       }
       const canSeePrivate = user?.uid === p.uid || !p.isPrivate || (user ? await isFollowing(p.uid, user.uid) : false);
-      let list = canSeePrivate ? await getUserPosts(
-        p.uid,
-        tab as "posts" | "replies" | "media" | "likes",
-        user?.uid
-      ) : [];
+      let list = canSeePrivate
+        ? await getUserPosts(p.uid, "posts", user?.uid)
+        : [];
       // Pin first on posts tab
-      if (tab === "posts" && p.pinnedPostId) {
+      if (tab === "feed" && p.pinnedPostId) {
         const pin = list.find((x) => x.id === p.pinnedPostId);
         if (pin) {
           list = [pin, ...list.filter((x) => x.id !== pin.id)];
@@ -187,6 +190,50 @@ export default function ProfilePage(
   }, [load]);
 
   const isOwn = !!(me?.uid && profile?.uid === me.uid);
+
+  // Rooms tab + Room Showcase: own linked rooms when signed in as owner,
+  // otherwise the public game-backend rooms created by this username.
+  useEffect(() => {
+    if (!profile) return;
+    let cancelled = false;
+    setRooms(null);
+    const loadRooms = async () => {
+      const token = isOwn ? readStoredFluxToken() : null;
+      if (token) return fetchLinkedRooms(token);
+      const all = (await fetchFluxRecRooms()) || [];
+      const uname = profile.username.toLowerCase();
+      return all.filter(
+        (r) => !r.isPrivate && (r.creatorName || "").toLowerCase() === uname,
+      );
+    };
+    void loadRooms()
+      .then((list) => {
+        if (!cancelled) setRooms(list);
+      })
+      .catch(() => {
+        if (!cancelled) setRooms([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, isOwn]);
+
+  // Events tab: real events service, hosted by this user.
+  useEffect(() => {
+    if (!profile) return;
+    let cancelled = false;
+    setEvents(null);
+    void getEvents(60)
+      .then((all) => {
+        if (!cancelled) setEvents(all.filter((e) => e.hostId === profile.uid));
+      })
+      .catch(() => {
+        if (!cancelled) setEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
   const canSeePrivate = isOwn || !profile?.isPrivate || followsMe;
 
   const onFollow = async () => {
@@ -247,39 +294,35 @@ export default function ProfilePage(
 
   if (loading && !profile) {
     return (
-      <div>
-        <div className="xxprof-head">
-          <button type="button" className="xxprof-back" onClick={() => router.back()} aria-label="Go back">
-            <ArrowLeft />
-          </button>
-          <div><h1>{username ? `@${username}` : "Profile"}</h1></div>
-        </div>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="xxskel" aria-hidden="true">
-            <div className="xxskel-ava" />
-            <div className="xxskel-main">
-              <div className="xxskel-line" style={{ width: "35%" }} />
-              <div className="xxskel-line" style={{ width: "95%" }} />
-            </div>
+      <div className="rn-profile" aria-label="Loading profile">
+        <div className="rn-profile-banner" aria-hidden="true" />
+        <div className="rn-profile-body">
+          <div className="rn-identity">
+            <div className="rn-identity-avatar" aria-hidden="true" />
+            <div className="rn-skel-line" style={{ width: "60%", height: 30 }} />
+            <div className="rn-skel-line" style={{ width: "40%" }} />
           </div>
-        ))}
+          <div className="rn-profile-main">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="rn-skel-card" aria-hidden="true">
+                <div className="rn-skel-line" style={{ width: "38%" }} />
+                <div className="rn-skel-media" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div>
-        <div className="xxprof-head">
-          <button type="button" className="xxprof-back" onClick={() => router.back()} aria-label="Go back">
-            <ArrowLeft />
-          </button>
-          <div><h1>Profile</h1></div>
-        </div>
-        <div className="xxempty">
-          <h3>This account doesn&apos;t exist</h3>
-          <p>Try searching for something else.</p>
-        </div>
+      <div className="rn-empty">
+        <h3>This account doesn&apos;t exist</h3>
+        <p>Try searching for something else.</p>
+        <button type="button" className="rn-btn-secondary" onClick={() => router.back()}>
+          <ArrowLeft size={17} /> Go back
+        </button>
       </div>
     );
   }
@@ -291,243 +334,328 @@ export default function ProfilePage(
   const bannerDeco = getCatalogItem(profile.decorations?.bannerDecorationId);
   const shopFlair = flairForDecoration(profile.decorations?.badgeId);
   const isBusiness = profile.accountType === "business";
-  const accent = profile.profileAccent || "#1d9bf0";
   const bannerSrc = profile.bannerUrl ? assetUrl(profile.bannerUrl) : bannerDeco?.imageUrl ? assetUrl(bannerDeco.imageUrl) : null;
 
   const lastActive = profile.lastActiveAt?.toDate?.();
   const onlineNow = followsMe && lastActive ? Date.now() - lastActive.getTime() < 120000 : false;
 
+  const showcaseRooms = (rooms || []).slice(0, 4);
+
   return (
-    <div>
-      {/* Sticky header: back + name + post count */}
-      <div className="xxprof-head">
-        <button type="button" className="xxprof-back" onClick={() => router.back()} aria-label="Go back">
-          <ArrowLeft />
-        </button>
-        <div>
+    <div className="rn-profile">
+      {/* Full-width banner */}
+      <button
+        type="button"
+        className="rn-profile-banner"
+        onClick={() => { if (bannerSrc) setBannerView(true); }}
+        aria-label={bannerSrc ? "View banner" : undefined}
+        style={bannerSrc ? { cursor: "zoom-in" } : undefined}
+      >
+        {bannerSrc ? <SafeImg src={bannerSrc} alt="" loading="eager" /> : null}
+      </button>
+
+      <div className="rn-profile-body">
+        {/* Left identity rail */}
+        <aside className="rn-identity">
+          <div className="rn-identity-avatar">
+            <UserAvatar
+              user={profile}
+              size="xl"
+              decorations={profile.decorations}
+              clickable={false}
+            />
+          </div>
           <h1>
             {profile.displayName}{" "}
             {profile.isVerified ? (
-              <VerifiedBadge className="inline h-5 w-5 align-[-3px]" type={isBusiness ? "business" : profile.verifiedType || "flux"} />
+              <VerifiedBadge className="inline h-6 w-6 align-[-3px]" type={isBusiness ? "business" : profile.verifiedType || "flux"} />
             ) : null}
+            {isBusiness ? <BusinessBadge /> : null}
+            {shopFlair ? <ShopFlairBadge emoji={shopFlair.emoji} label={shopFlair.label} /> : null}
           </h1>
-          <p>{formatCount(profile.postsCount)} posts</p>
-        </div>
-      </div>
-
-      {/* Banner */}
-      <button
-        type="button"
-        className="xxprof-banner"
-        style={!bannerSrc ? { background: `color-mix(in srgb, ${accent} 16%, var(--xx-card))`, cursor: "default" } : undefined}
-        onClick={() => { if (bannerSrc) setBannerView(true); }}
-        aria-label={bannerSrc ? "View banner" : undefined}
-      >
-        {bannerSrc ? (
-          <SafeImg src={bannerSrc} alt="" loading="eager" />
-        ) : null}
-      </button>
-
-      {/* Avatar + actions */}
-      <div className="xxprof-ava-row">
-        <div className="xxprof-ava">
-          <UserAvatar
-            user={profile}
-            size="xl"
-            className="xxprof-ava-img"
-            decorations={profile.decorations}
-            clickable={false}
-          />
-        </div>
-        <div className="xxprof-actions">
-          {isOwn ? (
-            <>
-              <button type="button" className="xxprof-icobtn" onClick={shareProfile} aria-label="Share profile">
-                <Share2 />
-              </button>
-              <Link href="/settings/profile" className="xxbtn xxbtn-outline">
-                Edit profile
-              </Link>
-            </>
-          ) : (
-            <>
-              <button type="button" className="xxprof-icobtn" onClick={shareProfile} aria-label="Share profile">
-                <Share2 />
-              </button>
-              <button type="button" className="xxprof-icobtn" onClick={openDm} aria-label="Message">
-                <MessageCircle />
-              </button>
-              <button
-                type="button"
-                disabled={followLoading}
-                onClick={onFollow}
-                className={cn("xxbtn", following ? "xxbtn-outline" : "xxbtn-black")}
-                style={following ? { borderColor: "var(--xx-border)" } : undefined}
-              >
-                {followLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : following ? (
-                  "Following"
-                ) : followsMe ? (
-                  "Follow back"
-                ) : (
-                  "Follow"
-                )}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Identity */}
-      <div className="xxprof-body">
-        <h2 className="xxprof-name">
-          {profile.displayName}
-          {profile.isVerified ? (
-            <VerifiedBadge type={isBusiness ? "business" : profile.verifiedType || "flux"} />
-          ) : null}
-          {isBusiness ? <BusinessBadge /> : null}
-          {shopFlair ? <ShopFlairBadge emoji={shopFlair.emoji} label={shopFlair.label} /> : null}
-        </h2>
-        <p className="xxprof-handle">
-          @{profile.username}
-          {followsMe && !isOwn ? <span className="xxprof-followsyou">Follows you</span> : null}
-        </p>
-        {onlineNow ? (
-          <p className="xxprof-meta" style={{ marginTop: 8 }}>
-            <span><span style={{ width: 8, height: 8, borderRadius: 999, background: "#00ba7c", display: "inline-block" }} /> Online now</span>
+          <p className="rn-handle">
+            @{profile.username}
+            {followsMe && !isOwn ? " · Subscribes to you" : ""}
           </p>
-        ) : null}
-        {profile.bio ? <p className="xxprof-bio">{profile.bio}</p> : null}
+          <p className="rn-subscribers">
+            <button type="button" onClick={() => openList("followers")}>
+              <b>{formatCount(profile.followersCount)}</b> <span>Subscribers</span>
+            </button>
+            {"  ·  "}
+            <button type="button" onClick={() => openList("following")}>
+              <b>{formatCount(profile.followingCount)}</b> <span>Subscribed</span>
+            </button>
+          </p>
 
-        <div className="xxprof-meta">
-          {profile.location ? (
-            <span><MapPin />{profile.location}</span>
-          ) : null}
-          {profile.website || profile.socialLinks?.website ? (
-            <span>
-              <LinkIcon />
-              <a
-                href={normalizeUrl(profile.website || profile.socialLinks?.website || "")}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {(profile.website || profile.socialLinks?.website || "").replace(/^https?:\/\//, "").slice(0, 32)}
-              </a>
-            </span>
-          ) : null}
-          {joined ? (
-            <span><Calendar />Joined {joined}</span>
-          ) : null}
-        </div>
-
-        {profile.socialLinks?.instagram || profile.socialLinks?.tiktok || profile.socialLinks?.youtube || profile.socialLinks?.x ? (
-          <div className="xxprof-meta" style={{ marginTop: 6 }}>
-            {profile.socialLinks?.instagram ? <SocialLink label="Instagram" value={profile.socialLinks.instagram} /> : null}
-            {profile.socialLinks?.tiktok ? <SocialLink label="TikTok" value={profile.socialLinks.tiktok} /> : null}
-            {profile.socialLinks?.youtube ? <SocialLink label="YouTube" value={profile.socialLinks.youtube} /> : null}
-            {profile.socialLinks?.x ? <SocialLink label="X" value={profile.socialLinks.x} /> : null}
-          </div>
-        ) : null}
-
-        <div className="xxprof-stats">
-          <button type="button" onClick={() => openList("following")}>
-            <b>{formatCount(profile.followingCount)}</b> <span className="lbl">Following</span>
-          </button>
-          <button type="button" onClick={() => openList("followers")}>
-            <b>{formatCount(profile.followersCount)}</b> <span className="lbl">Followers</span>
-          </button>
-          {gameTokens !== null ? (
-            <span>
-              <b>{formatCount(gameTokens)}</b> <span className="lbl">Flux Rec tokens</span>
-            </span>
-          ) : null}
-          {gameStats ? (
-            <>
-              <span><b>Level {gameStats.level}</b> <span className="lbl">Flux Rec</span></span>
-              <span><b>{formatCount(gameStats.roomCount)}</b> <span className="lbl">Rooms</span></span>
-              <span><b>{formatCount(gameStats.friendCount)}</b> <span className="lbl">Friends</span></span>
-            </>
-          ) : null}
-        </div>
-
-        {profile.mood ? (() => {
-          const m = MOOD_OPTIONS.find((x) => x.id === profile.mood);
-          return m?.emoji ? (
-            <p className="xxprof-meta" style={{ marginTop: 8 }}>
-              <span>{m.emoji} {m.label}</span>
-            </p>
-          ) : null;
-        })() : null}
-      </div>
-
-      {/* Tabs */}
-      {!canSeePrivate ? (
-        <div className="xxempty">
-          <h3>These posts are protected</h3>
-          <p>Only approved followers can see @{profile.username}&apos;s posts.</p>
-        </div>
-      ) : (
-        <>
-          <div className="xxtabs" role="tablist" aria-label="Profile" style={{ borderBottom: "1px solid var(--xx-line)" }}>
-            {TAB_DEFS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={cn("xxtab", tab === t.id && "is-active")}
-              >
-                <span className="xxtab-inner">
-                  <span className="xxtab-label">{t.label}</span>
-                  <span className="xxtab-bar" aria-hidden="true" />
-                </span>
-              </button>
-            ))}
+          <div className="rn-profile-actions">
+            {isOwn ? (
+              <>
+                <Link href="/settings/profile" className="rn-btn-primary">
+                  Edit profile
+                </Link>
+                <button type="button" className="rn-btn-secondary" onClick={shareProfile}>
+                  <Share2 size={17} /> Share
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={followLoading || !user}
+                  onClick={onFollow}
+                  className={following ? "rn-btn-secondary" : "rn-btn-primary"}
+                >
+                  {followLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : following ? (
+                    "Subscribed"
+                  ) : (
+                    "Subscribe"
+                  )}
+                </button>
+                <button type="button" className="rn-btn-secondary" onClick={openDm} disabled={!user}>
+                  <MessageCircle size={17} /> Message
+                </button>
+                <button type="button" className="rn-btn-secondary" onClick={shareProfile} aria-label="Share profile">
+                  <Share2 size={17} />
+                </button>
+              </>
+            )}
           </div>
 
-          {tabLoading ? (
-            <div aria-label="Loading">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="xxskel" aria-hidden="true">
-                  <div className="xxskel-ava" />
-                  <div className="xxskel-main">
-                    <div className="xxskel-line" style={{ width: "35%" }} />
-                    <div className="xxskel-line" style={{ width: "95%" }} />
-                  </div>
-                </div>
-              ))}
+          <hr />
+          {profile.bio ? <p className="rn-bio">{profile.bio}</p> : null}
+          <div className="rn-identity-meta">
+            {joined ? (
+              <span><Calendar size={17} /> Joined {joined}</span>
+            ) : null}
+            {profile.website || profile.socialLinks?.website ? (
+              <span>
+                <LinkIcon size={17} />
+                <a
+                  href={normalizeUrl(profile.website || profile.socialLinks?.website || "")}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {(profile.website || profile.socialLinks?.website || "").replace(/^https?:\/\//, "").slice(0, 32)}
+                </a>
+              </span>
+            ) : null}
+            {onlineNow ? (
+              <span>
+                <span style={{ width: 9, height: 9, borderRadius: 999, background: "#00ba7c", display: "inline-block" }} />
+                Online now
+              </span>
+            ) : null}
+            {gameStats ? (
+              <span>
+                Level {gameStats.level} in Flux Rec · {formatCount(gameStats.roomCount)} rooms ·{" "}
+                {formatCount(gameStats.friendCount)} friends
+              </span>
+            ) : null}
+            {gameTokens !== null ? (
+              <span>{formatCount(gameTokens)} Flux Rec tokens</span>
+            ) : null}
+            {profile.mood ? (() => {
+              const m = MOOD_OPTIONS.find((x) => x.id === profile.mood);
+              return m?.emoji ? <span>{m.emoji} {m.label}</span> : null;
+            })() : null}
+          </div>
+          {profile.socialLinks?.instagram || profile.socialLinks?.tiktok || profile.socialLinks?.youtube || profile.socialLinks?.x ? (
+            <div className="rn-identity-meta">
+              {profile.socialLinks?.instagram ? <SocialLink label="Instagram" value={profile.socialLinks.instagram} /> : null}
+              {profile.socialLinks?.tiktok ? <SocialLink label="TikTok" value={profile.socialLinks.tiktok} /> : null}
+              {profile.socialLinks?.youtube ? <SocialLink label="YouTube" value={profile.socialLinks.youtube} /> : null}
+              {profile.socialLinks?.x ? <SocialLink label="X" value={profile.socialLinks.x} /> : null}
             </div>
-          ) : tab === "photos" ? (
-            <PhotosPanel
-              visibility={photoVisibility}
-              onVisibilityChange={setPhotoVisibility}
-              isOwn={isOwn}
-              authorId={user?.uid ?? null}
-              accountId={profile.fluxRecAccountId ?? null}
-            />
-          ) : posts.length === 0 ? (
-            <TabEmpty tab={tab} username={profile.username} isOwn={isOwn} />
+          ) : null}
+        </aside>
+
+        {/* Right: tabs + content */}
+        <section className="rn-profile-main">
+          {!canSeePrivate ? (
+            <div className="rn-empty rn-protected">
+              <h3>These posts are protected</h3>
+              <p>Only approved subscribers can see @{profile.username}&apos;s posts.</p>
+            </div>
           ) : (
-            <div>
-              {posts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  onChange={(updated) =>
-                    setPosts((prev) =>
-                      updated.isDeleted
-                        ? prev.filter((p) => p.id !== updated.id)
-                        : prev.map((p) => (p.id === updated.id ? updated : p))
-                    )
-                  }
+            <>
+              <div className="rn-profile-tabs" role="tablist" aria-label="Profile">
+                {TAB_DEFS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === t.id}
+                    onClick={() => setTab(t.id)}
+                    className={tab === t.id ? "is-active" : ""}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {tab === "feed" ? (
+                <>
+                  {showcaseRooms.length > 0 ? (
+                    <div className="rn-showcase">
+                      <h3>Room Showcase</h3>
+                      <div className="rn-showcase-grid">
+                        {showcaseRooms.map((room) => (
+                          <Link
+                            key={room.id}
+                            href={roomPath(room.name)}
+                            className="rn-room-card"
+                          >
+                            {room.imageUrl ? (
+                              <SafeImg src={room.imageUrl} alt="" />
+                            ) : (
+                              <span className="rn-room-art" aria-hidden="true" />
+                            )}
+                            <span className="rn-room-foot">
+                              <b>^{room.name}</b>
+                              <small>
+                                {formatCompact(room.cheers)} cheers · {formatCompact(room.visits)} visits
+                              </small>
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  {tabLoading ? (
+                    <div aria-label="Loading feed">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <div key={i} className="rn-skel-card" aria-hidden="true">
+                          <div className="rn-skel-line" style={{ width: "38%" }} />
+                          <div className="rn-skel-media" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : posts.length === 0 ? (
+                    <div className="rn-empty">
+                      <h3>No posts yet</h3>
+                      <p>
+                        {isOwn
+                          ? "Share your first post or in-game photo."
+                          : `@${profile.username} hasn't posted anything yet.`}
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      {posts.map((post) => (
+                        <PostCard
+                          key={post.id}
+                          post={post}
+                          onChange={(updated) =>
+                            setPosts((prev) =>
+                              updated.isDeleted
+                                ? prev.filter((x) => x.id !== updated.id)
+                                : prev.map((x) => (x.id === updated.id ? updated : x))
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : tab === "photos" ? (
+                <PhotosPanel
+                  visibility={photoVisibility}
+                  onVisibilityChange={setPhotoVisibility}
+                  isOwn={isOwn}
+                  authorId={user?.uid ?? null}
+                  accountId={profile.fluxRecAccountId ?? null}
                 />
-              ))}
-            </div>
+              ) : tab === "rooms" ? (
+                rooms === null ? (
+                  <div className="rn-rooms-grid" aria-label="Loading rooms">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="rn-skel-card" aria-hidden="true">
+                        <div className="rn-skel-media" />
+                        <div className="rn-skel-line" style={{ width: "55%" }} />
+                      </div>
+                    ))}
+                  </div>
+                ) : rooms.length === 0 ? (
+                  <div className="rn-empty">
+                    <h3>No rooms yet</h3>
+                    <p>
+                      {isOwn
+                        ? "Rooms you create in Flux Rec will show up here."
+                        : `@${profile.username} has no public Flux Rec rooms yet.`}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="rn-rooms-grid">
+                    {rooms.map((room) => (
+                      <Link
+                        key={room.id}
+                        href={roomPath(room.name)}
+                        className="rn-room-card"
+                      >
+                        {room.imageUrl ? (
+                          <SafeImg src={room.imageUrl} alt="" />
+                        ) : (
+                          <span className="rn-room-art" aria-hidden="true" />
+                        )}
+                        <span className="rn-room-foot">
+                          <b>^{room.name}</b>
+                          <small>
+                            {formatCompact(room.cheers)} cheers · {formatCompact(room.visits)} visits
+                            {room.isPrivate ? " · Private" : ""}
+                          </small>
+                          {room.description ? (
+                            <small className="rn-room-desc">{room.description}</small>
+                          ) : null}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )
+              ) : events === null ? (
+                <div aria-label="Loading events">
+                  {Array.from({ length: 2 }).map((_, i) => (
+                    <div key={i} className="rn-skel-card" aria-hidden="true">
+                      <div className="rn-skel-line" style={{ width: "45%" }} />
+                      <div className="rn-skel-line" style={{ width: "70%" }} />
+                    </div>
+                  ))}
+                </div>
+              ) : events.length === 0 ? (
+                <div className="rn-empty">
+                  <h3>No events yet</h3>
+                  <p>
+                    {isOwn
+                      ? "Events you host will show up here."
+                      : `@${profile.username} hasn't hosted any events yet.`}
+                  </p>
+                  <Link href="/events">Browse events</Link>
+                </div>
+              ) : (
+                <div>
+                  {events.map((event) => (
+                    <Link key={event.id} href={eventPath(event.id)} className="rn-event-card">
+                      {event.coverUrl ? <SafeImg src={event.coverUrl} alt="" /> : null}
+                      <span className="rn-event-foot">
+                        <b>{event.title}</b>
+                        <small>
+                          {event.startAt
+                            ? format(new Date(event.startAt), "EEE d MMM yyyy, HH:mm")
+                            : ""}
+                          {" · "}
+                          {event.attendeeCount} attending
+                        </small>
+                        {event.description ? <small>{event.description}</small> : null}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </section>
+      </div>
 
       <ImageViewer
         open={bannerView}
@@ -540,7 +668,7 @@ export default function ProfilePage(
         <DialogContent className="overflow-hidden rounded-2xl p-0 sm:max-w-md">
           <DialogHeader className="px-4 py-3" style={{ borderBottom: "1px solid var(--xx-line)" }}>
             <DialogTitle className="text-left text-[17px] font-extrabold">
-              {listOpen === "followers" ? "Followers" : "Following"}
+              {listOpen === "followers" ? "Subscribers" : "Subscribed"}
             </DialogTitle>
           </DialogHeader>
           <div className="max-h-96 overflow-y-auto py-2">
@@ -574,43 +702,6 @@ export default function ProfilePage(
           </div>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function TabEmpty({
-  tab,
-  username,
-  isOwn,
-}: {
-  tab: Exclude<ProfileTab, "photos">;
-  username: string;
-  isOwn: boolean;
-}) {
-  const who = isOwn ? "You" : `@${username}`;
-  const copy: Record<string, { title: string; description: string }> = {
-    replies: {
-      title: "No replies yet",
-      description: isOwn ? "When you reply to posts, they'll show up here." : `${who} hasn't replied to any posts yet.`,
-    },
-    media: {
-      title: "No media yet",
-      description: isOwn ? "Photos and videos you share will show up here." : `${who} hasn't shared any photos or videos yet.`,
-    },
-    likes: {
-      title: "No likes yet",
-      description: isOwn ? "Tap the heart on any post to show appreciation." : `${who} hasn't liked any posts yet.`,
-    },
-    posts: {
-      title: "No posts yet",
-      description: isOwn ? "Share your first post and start the conversation." : `${who} hasn't posted anything yet.`,
-    },
-  };
-  const c = copy[tab] || copy.posts;
-  return (
-    <div className="xxempty">
-      <h3>{c.title}</h3>
-      <p>{c.description}</p>
     </div>
   );
 }
@@ -684,25 +775,18 @@ function PhotosPanel({
   };
 
   return (
-    <div style={{ padding: "16px" }}>
+    <div>
       <div
-        className="mb-4 inline-flex rounded-full p-1 text-sm font-bold"
+        className="rn-vis-toggle"
         role="tablist"
         aria-label="Photo visibility"
-        style={{ background: "var(--xx-line)" }}
       >
         <button
           type="button"
           role="tab"
           aria-selected={visibility === "public"}
           onClick={() => onVisibilityChange("public")}
-          className={cn(
-            "rounded-full px-4 py-1.5 transition",
-            visibility === "public"
-              ? "text-[var(--xx-text)]"
-              : "text-[var(--xx-gray)]"
-          )}
-          style={visibility === "public" ? { background: "var(--xx-bg)", boxShadow: "0 1px 2px rgba(0,0,0,.12)" } : undefined}
+          className={visibility === "public" ? "is-active" : ""}
         >
           Public
         </button>
@@ -711,54 +795,39 @@ function PhotosPanel({
           role="tab"
           aria-selected={visibility === "private"}
           onClick={() => onVisibilityChange("private")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 transition",
-            visibility === "private"
-              ? "text-[var(--xx-text)]"
-              : "text-[var(--xx-gray)]"
-          )}
-          style={visibility === "private" ? { background: "var(--xx-bg)", boxShadow: "0 1px 2px rgba(0,0,0,.12)" } : undefined}
+          className={visibility === "private" ? "is-active" : ""}
         >
           <LockKeyhole className="h-3.5 w-3.5" />
           Private
         </button>
       </div>
       {loading ? (
-        <p style={{ color: "var(--xx-gray)" }}>Loading photos…</p>
+        <div aria-label="Loading photos">
+          <div className="rn-photo-grid">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="rn-skel-media" aria-hidden="true" />
+            ))}
+          </div>
+        </div>
       ) : shown.length > 0 ? (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
-            gap: 8,
-          }}
-        >
+        <div className="rn-photo-grid">
           {shown.map((photo, photoIndex) => (
-            <figure key={photo.id} style={{ margin: 0 }}>
+            <figure key={photo.id} className="rn-photo-cell">
               <button
                 type="button"
                 onClick={() => setViewIndex(photoIndex)}
                 aria-label="View photo"
-                style={{ display: "block", width: "100%", padding: 0, border: "none", background: "transparent", cursor: "zoom-in" }}
               >
                 <SafeImg
                   src={photo.url}
                   alt={photo.caption || "Flux Rec photo"}
-                  style={{
-                    width: "100%",
-                    aspectRatio: "4 / 3",
-                    objectFit: "cover",
-                    borderRadius: 12,
-                    display: "block",
-                  }}
                 />
               </button>
               {isOwn ? (
                 <button
                   type="button"
                   onClick={() => void toggle(photo)}
-                  className="mt-1 text-xs font-bold"
-                  style={{ color: "var(--xx-gray)" }}
+                  className="rn-photo-toggle"
                 >
                   {photo.visibility === "public" ? "Make private" : "Make public"}
                 </button>
@@ -767,8 +836,8 @@ function PhotosPanel({
           ))}
         </div>
       ) : (
-        <div className="xxempty" style={{ padding: "32px 16px" }}>
-          <h3 style={{ fontSize: 24 }}>{visibility === "public" ? "No public photos yet" : "No private photos yet"}</h3>
+        <div className="rn-empty">
+          <h3>{visibility === "public" ? "No public photos yet" : "No private photos yet"}</h3>
           <p>
             {visibility === "public"
               ? isOwn

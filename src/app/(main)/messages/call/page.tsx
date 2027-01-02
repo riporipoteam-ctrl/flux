@@ -424,14 +424,14 @@ function CallInner() {
   const isVideo = call?.mode === "video" || requestedMode === "video";
 
   return (
-    <main className="flux-call-screen relative flex h-[calc(100dvh_-_53px_-_env(safe-area-inset-top))] min-h-[520px] flex-col overflow-hidden bg-[#0f1419] text-white lg:h-[100dvh]">
+    <main className="flux-call-screen relative flex h-[calc(100dvh_-_53px_-_env(safe-area-inset-top))] min-h-[520px] flex-col overflow-hidden bg-[#1d1d1d] text-white lg:h-[100dvh]">
       {/* Always mounted: this is what carries a voice call's audio. */}
       <audio ref={remoteAudio} autoPlay playsInline className="hidden" />
       {needsSound ? (
         <button
           type="button"
           onClick={() => { setNeedsSound(false); attachStreams(); }}
-          className="relative z-20 flex w-full items-center justify-center gap-2 bg-[#1d9bf0] px-4 py-3 text-sm font-black text-white"
+          className="relative z-20 flex w-full items-center justify-center gap-2 bg-[#f16e46] px-4 py-3 text-sm font-black text-white"
         >
           <Volume2 className="h-4 w-4" /> Tap to turn on call audio
         </button>
@@ -460,7 +460,7 @@ function CallButton({ onClick, active, label, children }: { onClick: () => void;
 }
 
 function CallLoading() {
-  return <div className="grid min-h-[70vh] place-items-center bg-[#0f1419] text-white"><div className="text-center"><Loader2 className="mx-auto h-7 w-7 animate-spin" /><p className="mt-3 text-sm text-white/55">Opening call…</p></div></div>;
+  return <div className="grid min-h-[70vh] place-items-center bg-[#1d1d1d] text-white"><div className="text-center"><Loader2 className="mx-auto h-7 w-7 animate-spin" /><p className="mt-3 text-sm text-white/55">Opening call…</p></div></div>;
 }
 
 function formatDuration(total: number): string {

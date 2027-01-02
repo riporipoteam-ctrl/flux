@@ -1,49 +1,58 @@
 "use client";
 
-import { FluxMark } from "@/components/shared/logo";
+import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
 
+/** Rec.net-style loading skeleton: top bar, grey strip, hero cards,
+ *  section pills, featured panel + feed cards. Dark paper, orange accent. */
 export function LoadingScreen({ label = "Loading Flux" }: { label?: string }) {
   return (
     <div
-      className="flux-loading-screen"
+      className="flux-loading-screen rn-standalone"
       role="status"
       aria-live="polite"
       aria-label={label}
     >
-      <header>
-        <FluxMark size={36} />
-        <strong>flux</strong>
-        <span className="flux-loading-search" />
+      <header className="rn-topbar">
+        <span className="rn-topbar-brand">
+          <FluxRecLogo size={56} />
+        </span>
+        <nav aria-hidden="true">
+          <span>Shop</span>
+          <span>Creator Hub</span>
+        </nav>
       </header>
-      <div className="flux-loading-layout">
-        <aside>
-          <span className="flux-loading-line" />
-          {Array.from({ length: 6 }).map((_, i) => (
-            <span key={i} className="flux-loading-nav" />
+      <div className="rn-topbar-strip" aria-hidden="true" />
+      <div className="rn-loading-band" aria-hidden="true">
+        <div className="rn-loading-hero">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i}>
+              <span className="rn-skel-media" />
+              <span className="rn-skel-line" style={{ width: "55%" }} />
+            </div>
           ))}
+        </div>
+        <div className="rn-loading-pills">
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+      <div className="rn-loading-cols" aria-hidden="true">
+        <aside className="rn-skel-card">
+          <span className="rn-skel-line" style={{ width: "60%" }} />
+          <span className="rn-skel-media" />
+          <span className="rn-skel-line" style={{ width: "80%" }} />
+          <span className="rn-skel-line" style={{ width: "45%" }} />
         </aside>
         <main>
-          <div className="flux-loading-heading">
-            <span />
-            <small />
-          </div>
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div className="flux-loading-post" key={i}>
-              <span className="flux-loading-avatar" />
-              <div>
-                <span className="flux-loading-line" />
-                <span className="flux-loading-copy" />
-                <span className="flux-loading-copy short" />
-                {i === 1 ? <span className="flux-loading-media" /> : null}
-              </div>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div className="rn-skel-card" key={i}>
+              <span className="rn-skel-line" style={{ width: "35%" }} />
+              <span className="rn-skel-media" />
+              <span className="rn-skel-line" style={{ width: "70%" }} />
             </div>
           ))}
         </main>
-        <aside>
-          <span className="flux-loading-line" />
-          <span className="flux-loading-copy" />
-          <span className="flux-loading-copy short" />
-        </aside>
       </div>
       <span className="sr-only">{label}</span>
     </div>

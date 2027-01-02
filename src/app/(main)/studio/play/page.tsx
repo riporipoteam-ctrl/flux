@@ -52,7 +52,7 @@ export default function StudioPlayPage() {
     <main className="flex h-[calc(100dvh_-_53px_-_env(safe-area-inset-top))] flex-col overflow-hidden bg-black text-white lg:h-[100dvh]">
       <header className="flex min-h-16 items-center gap-3 border-b border-white/10 bg-[#0b0c0f] px-3 sm:px-5">
         <Link href="/games" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/8" aria-label="Back to games"><ArrowLeft className="h-5 w-5" /></Link>
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500"><Gamepad2 className="h-5 w-5" /></span>
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#f16e46]"><Gamepad2 className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1"><h1 className="truncate font-black">{game.title}</h1><p className="truncate text-[11px] text-white/40">Community game · {game.visits + 1} plays</p></div>
         {game.multiplayer ? <span className="hidden items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1.5 text-[10px] font-black text-emerald-300 sm:flex"><Users className="h-3.5 w-3.5" />Up to {game.maxPlayers}</span> : null}
         <Button variant="outline" onClick={() => document.querySelector("iframe")?.requestFullscreen?.()} className="h-10 rounded-xl border-white/12 bg-transparent text-white hover:bg-white/8"><Maximize2 className="h-4 w-4" /><span className="hidden sm:inline">Fullscreen</span></Button>

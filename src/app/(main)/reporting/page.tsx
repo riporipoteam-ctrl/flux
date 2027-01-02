@@ -1,5 +1,4 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
 
 export const metadata = {
   title: "Reporting in Flux Rec — Flux",
@@ -7,16 +6,9 @@ export const metadata = {
     "How to report a player, room or message in Flux Rec and on Flux, what happens after you report, and how to appeal. No sign-in needed.",
 };
 
-const wrap: CSSProperties = {
-  maxWidth: 760,
-  margin: "0 auto",
-  padding: "32px 24px 64px",
-  lineHeight: 1.7,
-};
-
 export default function ReportingPage() {
   return (
-    <main style={wrap}>
+    <main className="rn-page rn-info-page">
       <h1>Reporting in Flux Rec</h1>
       <p>
         If someone breaks the <Link href="/conduct">Code of Conduct</Link>,

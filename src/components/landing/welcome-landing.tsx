@@ -1,35 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FLUXREC_MARK_DATA_URL } from "@/components/shared/fluxrec-mark";
 import Link from "next/link";
-import {
-  PLATFORM_DOWNLOADS,
-  WINDOWS_DOWNLOAD,
-  ITCH_DOWNLOAD,
-} from "@/components/landing/platform-downloads";
+import { CalendarDays, ChevronRight, Download, Newspaper, Warehouse } from "lucide-react";
+import { WINDOWS_DOWNLOAD } from "@/components/landing/platform-downloads";
+import { assetUrl } from "@/lib/asset-url";
+import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
 
 /**
- * Signed-out welcome experience for flux.sitey.my root.
- * Slide 1: Welcome to Flux (the social site).
- * Slide 2: Welcome to Flux Rec (the game) + download.
+ * Signed-out landing for flux.sitey.my root, rec.net home structure:
+ * top bar + grey strip, hero band with three cards, News/Events/Rooms
+ * pills, featured panel + feed panel. Only branding swap is the Flux
+ * Rec snow logo + FLUX REC wordmark. Download stays reachable in the
+ * top bar, hero card and CTA. No mobile platform claims.
  *
- * The download button always resolves the LATEST launcher release from
- * GitHub at runtime, so publishing a new release updates the button
- * automatically — no site redeploy needed.
+ * The download button always resolves the LATEST Windows launcher
+ * release from GitHub at runtime, so publishing a new release updates
+ * the button automatically — no site redeploy needed. Never use
+ * releases/latest: it can point at another platform's release.
  */
-
-// IMPORTANT: never use releases/latest here. The repo also publishes
-// iOS/Android/Quest releases, and GitHub's "latest" can point at one of
-// those (it pointed at the iOS IPA, so the Windows button downloaded an
-// .ipa). Always pick the newest Windows launcher release explicitly.
 const RELEASES_API =
   "https://api.github.com/repos/riporipoteam-ctrl/rrflux/releases?per_page=100";
-// Fallback if the GitHub API is unreachable / rate-limited: a known-good
-// Windows launcher installer, never another platform's file.
 const FALLBACK_DOWNLOAD = WINDOWS_DOWNLOAD;
-
-
 
 type ReleaseInfo = { version: string; url: string; sizeMb: string | null };
 
@@ -50,8 +42,6 @@ function useLatestRelease(): ReleaseInfo {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((releases) => {
         if (cancelled || !Array.isArray(releases)) return;
-        // Newest Windows launcher release only: tag ripo-team-launcher-v*
-        // with a FluxRec-Setup.exe asset. No fallback to other platforms.
         for (const rel of releases) {
           const tag = String(rel?.tag_name ?? "");
           if (!/^ripo-team-launcher-v/i.test(tag)) continue;
@@ -80,217 +70,157 @@ function useLatestRelease(): ReleaseInfo {
   return info;
 }
 
-const SLIDES = [
-  {
-    id: "flux",
-    kicker: "The social side",
-    title: "Welcome to Flux",
-    body: "Post, share photos, follow friends and build your profile — one account for the whole Flux world. Your Flux Rec character, rooms and photos live here too.",
-    image: "/flux-logo.png",
-    imageAlt: "Flux logo",
-    features: [
-      "Posts, photos and memes in one feed",
-      "Profiles synced with your Flux Rec account",
-      "Daily challenges, coins and rewards",
-      "Your in-game photos, straight to your profile",
-    ],
-  },
-  {
-    id: "fluxrec",
-    kicker: "The game",
-    title: "Welcome to Flux Rec",
-    body: "The public Rec Room revival. Hang out in rooms, play games with friends, build your own worlds with the Maker Pen and earn tokens as you play.",
-    image: FLUXREC_MARK_DATA_URL,
-    imageAlt: "Flux Rec logo",
-    features: [
-      "Rooms, games and hangouts with friends",
-      "Create your own rooms and inventions",
-      "Custom clothing, backpack items and a store",
-      "Challenges that pay real in-game tokens",
-    ],
-  },
-] as const;
+const SNOW_LOGO = "/brand/flux-rec-snow-logo.png";
+
+function TopBar() {
+  return (
+    <>
+      <header className="rn-topbar">
+        <Link className="rn-topbar-brand" href="/" aria-label="Flux Rec home">
+          <FluxRecLogo size={56} />
+        </Link>
+        <nav aria-label="Flux Rec">
+          <Link href="/shop">Shop</Link>
+          <Link href="/creators">Creator Hub</Link>
+        </nav>
+        <div className="rn-topbar-right">
+          <Link className="rn-login-pill" href="/login">Login</Link>
+          <Link className="rn-download-pill" href="/download/">
+            <Download className="h-5 w-5" aria-hidden /> Download
+          </Link>
+        </div>
+      </header>
+      <div className="rn-topbar-strip" aria-hidden="true" />
+    </>
+  );
+}
 
 export function WelcomeLanding() {
-  const [slide, setSlide] = useState(0);
   const release = useLatestRelease();
-
-  useEffect(() => {
-    const t = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 7000);
-    return () => clearInterval(t);
-  }, [slide]);
-
-  const current = SLIDES[slide];
-
   return (
-    <main className="flux-landing">
-      <style>{`
-        .flux-landing{min-height:100dvh;background:#050b14;color:#e7f3fe;font-family:inherit;display:flex;flex-direction:column}
-        .flux-landing-top{display:flex;align-items:center;justify-content:space-between;padding:18px clamp(16px,4vw,44px)}
-        .flux-landing-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.2px}
-        .flux-landing-brand img{width:48px;height:48px;object-fit:contain;display:block;background:transparent!important;border-radius:0!important;box-shadow:none!important}.flux-landing-brand small{display:block;font-size:11px;letter-spacing:.22em;color:#5db9f5;font-weight:800}.flux-landing-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.flux-landing-links a{color:#d7ebfb;text-decoration:none;font-weight:700;font-size:15px;padding:9px 14px;border-radius:999px}.flux-landing-links a:hover{background:rgba(29,155,240,.16);color:#fff}@media(max-width:760px){.flux-landing-links{display:none}}
-        .flux-landing-signin{color:#e7f3fe;text-decoration:none;font-weight:700;border:1px solid rgba(125,190,245,.45);padding:9px 18px;border-radius:999px;background:rgba(13,32,54,.55)}
-        .flux-landing-signin:hover{border-color:#1d9bf0}
-        .flux-landing-hero{flex:1;display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(20px,4vw,56px);align-items:center;padding:12px clamp(16px,4vw,44px) 8px;max-width:1240px;width:100%;margin:0 auto;box-sizing:border-box}
-        @media(max-width:860px){.flux-landing-hero{grid-template-columns:1fr;text-align:center}}
-        .flux-landing-kicker{color:#5db9f5;font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:13px;margin:0 0 10px}
-        .flux-landing-title{font-size:clamp(40px,6.5vw,72px);line-height:1.02;margin:0 0 16px;font-weight:900}
-        .flux-landing-title span{color:#1d9bf0}
-        .flux-landing-body{font-size:clamp(16px,2vw,19px);line-height:1.55;color:#b9d6ee;margin:0 0 22px;max-width:34em}
-        @media(max-width:860px){.flux-landing-body{margin-inline:auto}}
-        .flux-landing-features{list-style:none;margin:0 0 30px;padding:0;display:grid;gap:10px;text-align:left}
-        @media(max-width:860px){.flux-landing-features{max-width:420px;margin-inline:auto;margin-bottom:30px}}
-        .flux-landing-features li{display:flex;gap:10px;align-items:flex-start;color:#d7ebfb;font-size:15.5px}
-        .flux-landing-features li::before{content:"";flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#1d9bf0;margin-top:7px;}
-        .flux-landing-ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-        @media(max-width:860px){.flux-landing-ctas{justify-content:center}}
-        .flux-landing-download{display:inline-flex;flex-direction:column;align-items:center;gap:1px;background:#1d9bf0;color:#fff;text-decoration:none;font-weight:900;font-size:18px;padding:14px 30px;border-radius:12px;transition:background .15s ease}
-        .flux-landing-download:hover{background:#1283d6}
-        .flux-landing-download small{font-weight:600;font-size:12.5px;opacity:.92}
-        .flux-landing-create{display:inline-flex;align-items:center;color:#e7f3fe;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:12px;border:1px solid #24405e;background:transparent}
-        .flux-landing-create:hover{border-color:#1d9bf0}
-        .flux-landing-discord{display:inline-flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:12px;background:#5865F2;transition:background .15s ease}
-        .flux-landing-discord:hover{background:#4752c4}
-        .flux-landing-platforms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px;max-width:640px}
-        @media(max-width:860px){.flux-landing-platforms{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:auto}}
-        .flux-landing-platform{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:1px solid rgba(125,190,245,.28);background:rgba(10,24,42,.62);color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease,background .15s ease}
-        .flux-landing-platform:hover{border-color:#1d9bf0;transform:translateY(-2px);background:rgba(16,42,70,.78)}
-        .flux-landing-platform strong{font-size:15px}
-        .flux-landing-platform.is-itch{border-color:rgba(250,92,92,.55)}
-        .flux-landing-platform.is-itch:hover{border-color:#fa5c5c}
-        .flux-landing-download:focus-visible,.flux-landing-create:focus-visible,.flux-landing-discord:focus-visible,.flux-landing-platform:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
-        .flux-landing-platform small{color:#93b9d8;font-size:12px;line-height:1.35}
-        .flux-landing-art{display:flex;align-items:center;justify-content:center;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
-        .flux-landing-art img{width:min(420px,80%);height:auto;object-fit:contain;display:block;background:transparent!important;border-radius:0!important;box-shadow:none!important;animation:fluxLandingFade .45s ease both}
-        .flux-apply-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;max-width:1240px;width:100%;margin:8px auto 0;padding:10px clamp(16px,4vw,44px) 4px;box-sizing:border-box}.flux-apply-cards a{display:block;padding:22px;border-radius:14px;border:1px solid #1b2f47;background:#0a1420;color:#e7f3fe;text-decoration:none;transition:border-color .15s ease,transform .15s ease}.flux-apply-cards a:hover{border-color:#1d9bf0;transform:translateY(-2px)}.flux-apply-cards strong{display:block;font-size:20px;margin-bottom:7px}.flux-apply-cards span{color:#a9cbe8;font-size:15px;line-height:1.55}.flux-apply-cards em{display:block;margin-top:12px;color:#5db9f5;font-style:normal;font-weight:900}
-        @keyframes fluxLandingIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:scale(1)}}
-        .flux-landing-fade{animation:fluxLandingFade .45s ease both}
-        @keyframes fluxLandingFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-        .flux-landing-nav{display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 16px 6px}
-        .flux-landing-arrow{width:40px;height:40px;border-radius:50%;border:1px solid rgba(125,190,245,.45);background:rgba(13,32,54,.6);color:#e7f3fe;font-size:18px;cursor:pointer}
-        .flux-landing-arrow:hover{border-color:#1d9bf0}
-        .flux-landing-dot{width:10px;height:10px;border-radius:999px;border:0;background:rgba(125,190,245,.35);cursor:pointer;padding:0;transition:all .2s ease}
-        .flux-landing-dot.active{width:30px;background:#1d9bf0}
-        .flux-landing-foot{text-align:center;color:#7fa8c9;font-size:13.5px;padding:10px 16px 26px}
-        .flux-landing-foot a{color:#5db9f5}
-      `}</style>
+    <main className="flux-landing rn-standalone">
+      <TopBar />
 
-      <header className="flux-landing-top">
-        <div className="flux-landing-brand">
-          <img src={FLUXREC_MARK_DATA_URL} alt="Flux Rec logo" />
-          <span>Flux Rec<small>FLUX SOCIAL</small></span>
-        </div>
-        <nav className="flux-landing-links" aria-label="Flux Rec">
-          <Link href="/download/">Download</Link>
-          <Link href="/creators">Creators</Link>
-          <Link href="/moderators">Moderators</Link>
-          <Link href="/support">Support</Link>
-        </nav>
-        <Link className="flux-landing-signin" href="/login">
-          Sign in
-        </Link>
-      </header>
-
-      <section className="flux-landing-hero">
-        <div key={current.id} className="flux-landing-fade">
-          <p className="flux-landing-kicker">{current.kicker}</p>
-          <h1 className="flux-landing-title">
-            Welcome to{" "}
-            <span>{current.id === "flux" ? "Flux" : "Flux Rec"}</span>
-          </h1>
-          <p className="flux-landing-body">{current.body}</p>
-          <ul className="flux-landing-features">
-            {current.features.map((f) => (
-              <li key={f}>{f}</li>
-            ))}
-          </ul>
-          <div className="flux-landing-ctas">
-            <Link className="flux-landing-download" href="/download/">
-              Download — OUT NOW
-              <small>
-                Out now · Windows launcher
-                {release.version ? ` · ${release.version}` : ""}
-                {release.sizeMb ? ` · ${release.sizeMb}` : ""} · free
-              </small>
+      <section className="rn-hero-band" aria-label="Welcome to Flux Rec">
+        <div className="rn-hero-inner">
+          <h1 className="rn-landing-title">Welcome to Flux Rec</h1>
+          <p className="rn-landing-sub">
+            The public Rec Room revival. Hang out in rooms, play games with
+            friends, build your own worlds and share your photos — one
+            account for the game and the social side.
+          </p>
+          <div className="rn-hero-row">
+            <Link href="/creators" className="rn-hero-card">
+              <span className="rn-hero-art">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={assetUrl(SNOW_LOGO)} alt="" className="is-logo" />
+              </span>
+              <span className="rn-hero-caption">
+                <span>Creator Hub<small>Programs, rewards and creator tools</small></span>
+                <ChevronRight aria-hidden />
+              </span>
             </Link>
-            <Link className="flux-landing-create" href="/signup">
-              Create account
+            <Link href="/download/" className="rn-hero-card">
+              <span className="rn-hero-art">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={assetUrl("/game-thumbs/FluxRecPoster.jpg")} alt="" />
+              </span>
+              <span className="rn-hero-caption">
+                <span>
+                  Download For Free
+                  <small>
+                    Windows launcher{release.version ? ` · ${release.version}` : ""}
+                    {release.sizeMb ? ` · ${release.sizeMb}` : ""}
+                  </small>
+                </span>
+                <ChevronRight aria-hidden />
+              </span>
             </Link>
-            <a className="flux-landing-discord" href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer">
-              Join our Discord
-            </a>
+            <Link href="/rooms" className="rn-hero-card">
+              <span className="rn-hero-art">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={assetUrl("/game-thumbs/flux-farming-hero.png")} alt="" />
+              </span>
+              <span className="rn-hero-caption">
+                <span>Rooms<small>See what players are building</small></span>
+                <ChevronRight aria-hidden />
+              </span>
+            </Link>
           </div>
-          <div className="flux-landing-platforms" aria-label="Download Flux Rec by platform">
-            {PLATFORM_DOWNLOADS.map((p) => (
-              <Link
-                key={p.id}
-                className="flux-landing-platform"
-                href="/download/"
-              >
-                <strong>{p.label}</strong>
-                <small>{p.detail}</small>
-              </Link>
-            ))}
-            <a className="flux-landing-platform is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">
-              <strong>itch.io</strong>
-              <small>Windows · Out now</small>
-            </a>
-          </div>
-        </div>
-
-        <div className="flux-landing-art">
-          <img
-            key={current.id}
-            src={current.image}
-            alt={current.imageAlt}
-            className="contain"
-          />
         </div>
       </section>
 
-      <section className="flux-apply-cards" aria-label="Apply to Flux Rec programs">
-        <Link href="/creators">
-          <strong>★ Content Creator Program</strong>
-          <span>Verified badge in game + Support button for your fans. 200–500 followers can qualify, 1,000+ can qualify directly.</span>
-          <em>Apply as a Creator →</em>
-        </Link>
-        <Link href="/moderators">
-          <strong>🛡 Volunteer Moderators</strong>
-          <span>Help keep Flux Rec safe and friendly. See what moderators do, the time it takes, and how to apply.</span>
-          <em>Apply as a Moderator →</em>
-        </Link>
-      </section>
-
-      <nav className="flux-landing-nav" aria-label="Welcome slides">
-        <button
-          type="button"
-          className="flux-landing-arrow"
-          aria-label="Previous slide"
-          onClick={() => setSlide((s) => (s + SLIDES.length - 1) % SLIDES.length)}
-        >
-          ‹
-        </button>
-        {SLIDES.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-label={s.title}
-            className={`flux-landing-dot${i === slide ? " active" : ""}`}
-            onClick={() => setSlide(i)}
-          />
-        ))}
-        <button
-          type="button"
-          className="flux-landing-arrow"
-          aria-label="Next slide"
-          onClick={() => setSlide((s) => (s + 1) % SLIDES.length)}
-        >
-          ›
-        </button>
+      <nav className="rn-section-pills" aria-label="Sections">
+        <Link href="/news"><Newspaper className="h-4 w-4" aria-hidden /> News</Link>
+        <Link href="/events"><CalendarDays className="h-4 w-4" aria-hidden /> Events</Link>
+        <Link href="/rooms"><Warehouse className="h-4 w-4" aria-hidden /> Rooms</Link>
       </nav>
 
-      <footer className="flux-landing-foot">
-        One account for Flux and Flux Rec — sign in with your game username and password. <Link href="/creators">Creators</Link> · <Link href="/moderators">Moderators</Link> · <Link href="/download/">Download</Link> · <Link href="/conduct">Code of Conduct</Link> · <Link href="/support">Support</Link>
+      <div className="rn-landing-body">
+        <div className="rn-landing-cols">
+          <aside className="rn-featured-panel" aria-label="Why Flux Rec">
+            <h2>Why Flux Rec</h2>
+            <hr className="rn-divider" />
+            <ul className="rn-feature-list">
+              <li>Rooms, games and hangouts with friends</li>
+              <li>Create your own rooms and inventions</li>
+              <li>Custom clothing, backpack items and a store</li>
+              <li>Challenges that pay real in-game tokens</li>
+              <li>Your in-game photos, straight to your profile</li>
+            </ul>
+            <div className="rn-landing-ctas">
+              <Link className="rn-download-cta" href="/download/">
+                Download — OUT NOW
+                <small>Free · Windows launcher{release.version ? ` · ${release.version}` : ""}</small>
+              </Link>
+            </div>
+          </aside>
+
+          <section className="rn-feed-panel" aria-label="Get started">
+            <h2>Take a look at what&apos;s happening in Flux Rec</h2>
+            <hr className="rn-divider" />
+            <p style={{ color: "#bdbdbd", margin: "0 0 16px" }}>
+              Browse rooms, events and news without an account, or create a
+              free account to post photos, follow friends and sync your
+              Flux Rec profile.
+            </p>
+            <div className="rn-landing-ctas" style={{ marginTop: 0 }}>
+              <Link className="rn-download-cta" href="/signup">Create account</Link>
+              <a
+                className="rn-login-pill"
+                href="https://discord.gg/VaRBcQMbB"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ padding: "10px 20px", fontSize: 15 }}
+              >
+                Join our Discord
+              </a>
+            </div>
+            <div className="rn-apply-row">
+              <Link href="/creators" className="rn-apply-card">
+                <strong>Content Creator Program</strong>
+                <span>Verified badge in game + Support button for your fans. 200–500 followers can qualify, 1,000+ can qualify directly.</span>
+                <em>Apply as a Creator →</em>
+              </Link>
+              <Link href="/moderators" className="rn-apply-card">
+                <strong>Volunteer Moderators</strong>
+                <span>Help keep Flux Rec safe and friendly. See what moderators do, the time it takes, and how to apply.</span>
+                <em>Apply as a Moderator →</em>
+              </Link>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer className="rn-landing-foot">
+        <span>One account for Flux and Flux Rec — sign in with your game username and password.</span>
+        <Link href="/download/">Download</Link>
+        <Link href="/creators">Creators</Link>
+        <Link href="/moderators">Moderators</Link>
+        <Link href="/radio">Radio</Link>
+        <Link href="/conduct">Code of Conduct</Link>
+        <Link href="/support">Support</Link>
+        <a href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer">Discord</a>
       </footer>
     </main>
   );
@@ -301,23 +231,8 @@ export function DownloadBanner() {
   const release = useLatestRelease();
   return (
     <section aria-label="Download Flux Rec" className="flux-dl-banner">
-      <style>{`
-        .flux-dl-banner{display:grid;grid-template-areas:"icon text button";grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 18px;margin:12px 16px;border-radius:20px;background:#0a1420;border:1px solid #1b2f47;color:#fff;box-sizing:border-box}
-        .flux-dl-banner-icon{grid-area:icon;width:52px;height:52px;object-fit:contain;display:block;background:transparent!important;border-radius:0!important;box-shadow:none!important}
-        .flux-dl-banner-text{grid-area:text;min-width:0}
-        .flux-dl-banner-text strong{display:block;font-size:18px;line-height:1.25;overflow-wrap:break-word}
-        .flux-dl-banner-text span{display:block;margin-top:3px;opacity:.85;font-size:14px;line-height:1.45;overflow-wrap:break-word}
-        .flux-dl-banner-btn{grid-area:button;background:#1d9bf0;color:#fff;font-weight:800;font-size:15px;line-height:1.2;padding:12px 20px;border-radius:999px;white-space:nowrap;text-decoration:none;text-align:center;box-sizing:border-box}
-        .flux-dl-banner-btn:hover{background:#1283d6}
-        @media(max-width:640px){
-          .flux-dl-banner{grid-template-areas:"icon text" "button button";grid-template-columns:48px minmax(0,1fr);gap:10px 12px;padding:14px;margin:10px 12px;border-radius:18px}
-          .flux-dl-banner-icon{width:48px;height:48px}
-          .flux-dl-banner-text strong{font-size:17px}
-          .flux-dl-banner-text span{font-size:13.5px}
-          .flux-dl-banner-btn{width:100%;padding:13px 16px;font-size:16px}
-        }
-      `}</style>
-      <img className="flux-dl-banner-icon" src={FLUXREC_MARK_DATA_URL} width={52} height={52} alt="Flux Rec" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="flux-dl-banner-icon" src={assetUrl(SNOW_LOGO)} width={52} height={52} alt="Flux Rec" />
       <div className="flux-dl-banner-text">
         <strong>Welcome to Flux Rec</strong>
         <span>

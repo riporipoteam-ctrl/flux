@@ -24,14 +24,14 @@ export default function ModPage() {
       .catch(() => setAllowed(false));
   }, []);
 
-  if (allowed === null) return <p style={{ padding: 24 }}>Checking moderator access…</p>;
-  if (!allowed) return <p style={{ padding: 24 }}>Volunteer moderators only. Sign in with your Flux Rec account.</p>;
+  if (allowed === null) return <section className="rn-page"><div className="rn-empty"><h3>Checking moderator access…</h3></div></section>;
+  if (!allowed) return <section className="rn-page"><div className="rn-empty"><h3>Volunteer moderators only</h3><p>Sign in with your Flux Rec account.</p></div></section>;
 
   return (
-    <section style={{ padding: 24, display: "grid", gap: 16 }}>
+    <section className="rn-page rn-info-page" style={{ display: "grid", gap: 16 }}>
       <h1>Moderator menu</h1>
       <p>View reports and propose bans. The owner reviews every proposal — nobody is banned until they confirm.</p>
-      <article>
+      <article className="x-card">
         <h2>Propose a ban</h2>
         <div style={{ display: "grid", gap: 8, maxWidth: 480 }}>
           <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Player username" />
@@ -49,7 +49,7 @@ export default function ModPage() {
           {msg ? <p>{msg}</p> : null}
         </div>
       </article>
-      <article>
+      <article className="x-card">
         <h2>Reports ({reports.length})</h2>
         {reports.map((r, i) => (
           <p key={i}>

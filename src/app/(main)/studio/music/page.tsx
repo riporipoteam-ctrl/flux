@@ -45,7 +45,7 @@ export default function StudioMusicPage() {
       <header className="sticky top-0 z-40 border-b border-white/8 bg-[#08090d]/90 backdrop-blur-2xl">
         <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-3 px-3 sm:px-5">
           <Link href="/studio" className="grid h-11 w-11 place-items-center rounded-2xl border border-white/8 bg-white/[.035] hover:bg-white/8" aria-label="Back to Studio"><ArrowLeft className="h-5 w-5" /></Link>
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-500 shadow-lg shadow-violet-500/20"><Headphones className="h-5 w-5" /></span>
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f16e46]"><Headphones className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1"><h1 className="font-black tracking-tight">Studio Audio Library</h1><p className="truncate text-[11px] text-white/38">Preview and attach public-domain music to creator projects</p></div>
           <Link href="/studio" className="hidden rounded-2xl border border-white/10 px-4 py-2.5 text-xs font-black hover:bg-white/7 sm:block">Open editor</Link>
         </div>
@@ -55,14 +55,14 @@ export default function StudioMusicPage() {
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <section className="overflow-hidden rounded-[28px] border border-white/9 bg-[#0d0f14]">
             <div className="border-b border-white/8 bg-[linear-gradient(145deg,rgba(124,92,255,.22),transparent_58%)] p-5">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/8"><FolderOpen className="h-5 w-5 text-violet-300" /></span>
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/8"><FolderOpen className="h-5 w-5 text-[#f16e46]" /></span>
               <h2 className="mt-5 text-2xl font-black tracking-[-.04em]">Add to project</h2>
               <p className="mt-2 text-xs leading-5 text-white/40">Choose one of your local Studio projects, preview music, then attach the selected track as a licensed project asset.</p>
             </div>
 
             <div className="p-3">
               <p className="px-2 pb-2 text-[9px] font-black uppercase tracking-[.15em] text-white/28">Your projects</p>
-              {projects.length ? <div className="space-y-1.5">{projects.map((item) => <button key={item.id} type="button" onClick={() => setProjectId(item.id)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition", item.id === projectId ? "border-violet-400/55 bg-violet-500/10" : "border-transparent hover:bg-white/5")}><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: item.thumbnail }}><Gamepad2 className="h-4 w-4" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.title}</strong><span className="block truncate text-[9px] text-white/32">{item.kind} · {item.selectedAssetIds.length} assets</span></span>{item.id === projectId ? <Check className="h-4 w-4 text-violet-300" /> : null}</button>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-5 text-center"><Sparkles className="mx-auto h-6 w-6 text-white/25" /><p className="mt-3 text-sm font-black">No Studio projects yet</p><p className="mt-1 text-[10px] leading-4 text-white/30">Generate a game or website in Studio first.</p><Link href="/studio" className="mt-4 inline-flex rounded-full bg-white px-4 py-2 text-[10px] font-black text-black">Create project</Link></div>}
+              {projects.length ? <div className="space-y-1.5">{projects.map((item) => <button key={item.id} type="button" onClick={() => setProjectId(item.id)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition", item.id === projectId ? "border-[#f16e46]/60 bg-[#f16e46]/10" : "border-transparent hover:bg-white/5")}><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: item.thumbnail }}><Gamepad2 className="h-4 w-4" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.title}</strong><span className="block truncate text-[9px] text-white/32">{item.kind} · {item.selectedAssetIds.length} assets</span></span>{item.id === projectId ? <Check className="h-4 w-4 text-[#f16e46]" /> : null}</button>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-5 text-center"><Sparkles className="mx-auto h-6 w-6 text-white/25" /><p className="mt-3 text-sm font-black">No Studio projects yet</p><p className="mt-1 text-[10px] leading-4 text-white/30">Generate a game or website in Studio first.</p><Link href="/studio" className="mt-4 inline-flex rounded-full bg-white px-4 py-2 text-[10px] font-black text-black">Create project</Link></div>}
             </div>
 
             <div className="border-t border-white/8 p-4">

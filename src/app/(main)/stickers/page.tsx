@@ -133,7 +133,7 @@ export default function StickersPage() {
       <div className="mx-auto grid w-full gap-5 px-3 py-6 sm:px-5 sm:py-9 ">
         <aside>
           <div className="x-card p-5">
-            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-500/12 text-violet-600 dark:text-violet-300"><ImagePlus className="h-5 w-5" /></span><div><h2 className="font-black">Create sticker</h2><p className="text-[10px] text-muted-foreground">5 MB maximum</p></div></div>
+            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f16e46]/10 text-[#f16e46]"><ImagePlus className="h-5 w-5" /></span><div><h2 className="font-black">Create sticker</h2><p className="text-[10px] text-muted-foreground">5 MB maximum</p></div></div>
             {!canCreate ? <div className="mt-5 rounded-2xl bg-amber-500/10 p-4 text-sm leading-6 text-amber-800 dark:text-amber-200"><Lock className="mb-2 h-5 w-5" />Flux Basic or Premium is required to publish stickers.</div> : null}
             <input ref={fileRef} type="file" accept="image/png,image/webp,image/gif,image/jpeg" className="hidden" onChange={(event) => chooseFile(event.target.files?.[0] || null)} />
             <button type="button" onClick={() => fileRef.current?.click()} disabled={!canCreate} className="mt-5 grid aspect-square w-full place-items-center overflow-hidden rounded-[24px] border border-dashed border-border bg-muted/35 disabled:opacity-45">
