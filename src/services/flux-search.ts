@@ -4,12 +4,11 @@ import {
   limit,
   orderBy,
   query,
-  where,
   type DocumentData,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { groupPath, postPath, profilePath } from "@/lib/routes";
-import { getUser } from "@/services/users";
+import { getUser, getUserByUsername } from "@/services/users";
 
 export type FluxSearchKind = "person" | "group" | "post";
 export type FluxSearchCardType = "user" | "group" | "post";
@@ -74,7 +73,7 @@ function mapPeople(docs: Array<{ id: string; data: () => DocumentData }>, queryT
         meta: `${Number(data.followersCount || 0)} followers`,
       };
     })
-    .filter((item) => item.score > 0);
+    .filter((item) => item.score > 0 && item.subtitle !== "@user");
 }
 
 function mapGroups(docs: Array<{ id: string; data: () => DocumentData }>, queryText: string): FluxSearchResult[] {
@@ -146,7 +145,11 @@ export async function searchFlux(
 
   const [peopleSnap, groupsSnap, postsSnap] = await Promise.all([
     kinds.includes("person")
-      ? getDocs(query(collection(db, "users"), where("onboardingComplete", "==", true), limit(120))).catch(() => null)
+      ? // No onboardingComplete filter: game-linked profiles may not
+        // carry that field and were silently excluded from People
+        // search (signed-out "Ripo" returned empty). users is
+        // public-read in firestore.rules.
+        getDocs(query(collection(db, "users"), limit(200))).catch(() => null)
       : Promise.resolve(null),
     kinds.includes("group")
       ? getDocs(query(collection(db, "groups"), limit(100))).catch(() => null)
@@ -157,6 +160,25 @@ export async function searchFlux(
   ]);
 
   const people = peopleSnap ? mapPeople(peopleSnap.docs, clean) : [];
+  // Exact username reservation resolves even past the 200-doc scan window
+  // (usernames/users are public-read, so this works signed out).
+  if (kinds.includes("person")) {
+    const exact = await getUserByUsername(clean).catch(() => null);
+    if (exact && !people.some((p) => p.id === exact.uid)) {
+      people.unshift({
+        id: exact.uid,
+        kind: "person",
+        type: "user",
+        title: exact.displayName || exact.username,
+        subtitle: `@${exact.username}`,
+        description: (exact.bio || "Flux member").slice(0, 180),
+        imageUrl: exact.avatarUrl || null,
+        href: profilePath(exact.username),
+        score: 1000,
+        meta: `${exact.followersCount || 0} followers`,
+      });
+    }
+  }
   const groups = groupsSnap ? mapGroups(groupsSnap.docs, clean) : [];
   const posts = postsSnap ? await mapPosts(postsSnap.docs, clean) : [];
 

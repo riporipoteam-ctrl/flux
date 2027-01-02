@@ -47,6 +47,16 @@ export function eventPath(eventId: string): string {
   return queryPath("/event", "eventId", eventId);
 }
 
+/** Static-export-safe room detail route (rec.net /room/{name} equivalent). */
+export function roomPath(roomName: string): string {
+  return queryPath("/room", "name", roomName.replace(/^\^/, ""));
+}
+
+/** Static-export-safe photo detail route (rec.net /image/{id} equivalent). */
+export function photoPath(photoId: string | number): string {
+  return queryPath("/photo", "id", String(photoId));
+}
+
 /** Absolute URL that also preserves Flux's GitHub Pages base path. */
 export function absoluteAppUrl(path: string): string {
   const scopedPath = assetUrl(path);
@@ -58,5 +68,6 @@ export function absoluteAppUrl(path: string): string {
 export function isNavPathActive(pathname: string, href: string): boolean {
   if (href === "/groups" && pathname.startsWith("/group")) return true;
   if (href === "/events" && pathname.startsWith("/event")) return true;
+  if (href === "/rooms" && pathname.startsWith("/room")) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }

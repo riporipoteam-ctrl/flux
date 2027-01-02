@@ -469,12 +469,43 @@ export async function getSuggestedUsers(excludeUid: string, max = 8): Promise<Us
 export async function searchUsers(term: string, max = 20): Promise<UserProfile[]> {
   const t = formatUsername(term);
   if (!t && !term.trim()) return [];
-  const snap = await getDocs(query(collection(db, "users"), where("onboardingComplete", "==", true), limit(60)));
-  const lower = term.toLowerCase();
-  return snap.docs
+  const lower = term.trim().toLowerCase().replace(/^@/, "");
+  // Stored usernames keep game case ("Ripo6000"), so matching must be
+  // case-insensitive on BOTH sides — the old `u.username.includes(t)`
+  // never matched a capitalised username, which is why signed-out
+  // People search for "Ripo" returned empty. users/usernames are
+  // public-read in firestore.rules, so this works signed out.
+  const [snap, exact] = await Promise.all([
+    // No onboardingComplete filter: game-linked profiles may not carry
+    // that field (mapUser treats them as complete), and the equality
+    // query silently excluded them from search.
+    getDocs(query(collection(db, "users"), limit(200))),
+    // Exact username reservation resolves even if the profile is past
+    // the scan window above.
+    getUserByUsername(term.trim()).catch(() => null),
+  ]);
+  const matches = snap.docs
     .map((d) => mapUser(d.id, d.data()))
-    .filter((u) => u.username.includes(t || lower) || u.displayName.toLowerCase().includes(lower))
-    .slice(0, max);
+    .filter(
+      (u) =>
+        u.username.toLowerCase().includes(lower) ||
+        u.displayName.toLowerCase().includes(lower)
+    );
+  const ranked = matches.sort((a, b) => {
+    const score = (u: UserProfile) =>
+      u.username.toLowerCase() === lower
+        ? 0
+        : u.username.toLowerCase().startsWith(lower)
+          ? 1
+          : u.displayName.toLowerCase().startsWith(lower)
+            ? 2
+            : 3;
+    return score(a) - score(b) || b.followersCount - a.followersCount;
+  });
+  const out = exact
+    ? [exact, ...ranked.filter((u) => u.uid !== exact.uid)]
+    : ranked;
+  return out.slice(0, max);
 }
 
 export async function muteUser(uid: string, targetId: string): Promise<void> {

@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCw, Compass } from "lucide-react";
-import { XEmpty } from "@/components/x/x-ui";
+import { CalendarDays, ChevronRight, Home as HomeIcon, Megaphone, RefreshCw } from "lucide-react";
+import { assetUrl } from "@/lib/asset-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useAuth } from "@/contexts/auth-context";
 import { ComposeBox } from "@/components/posts/compose-box";
-import { DownloadBanner } from "@/components/landing/welcome-landing";
 import { PostCard } from "@/components/posts/post-card";
 import { getForYouFeed, getFollowingFeed } from "@/services/posts";
 import type { PostWithAuthor } from "@/types";
-import { cn } from "@/lib/utils";
+import { SafeImg } from "@/components/shared/safe-img";
+import {
+  fetchFluxRecRooms,
+  formatCompact,
+  type FluxRecRoom,
+} from "@/data/flux-rec-rooms";
+import { roomPath } from "@/lib/routes";
 
 type FeedTab = "foryou" | "following";
 type FeedCache = { posts: PostWithAuthor[]; savedAt: number };
@@ -77,10 +82,39 @@ export default function HomePage() {
   // A slower request from another tab must never replace the active feed.
   const requestIdRef = useRef(0);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const [rooms, setRooms] = useState<FluxRecRoom[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchFluxRecRooms()
+      .then((list) => {
+        if (!cancelled) setRooms(list || []);
+      })
+      .catch(() => {
+        if (!cancelled) setRooms([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const load = useCallback(
     async (force = false) => {
-      if (!user) return;
+      if (!user) {
+        // Public home like rec.net: feed is public-read, no composer.
+        setLoading(true);
+        try {
+          const page = await withTimeout(getForYouFeed(null, 20), 12_000);
+          setPosts(page.posts);
+          cursorRef.current = page.lastDoc;
+          hasMoreRef.current = page.hasMore;
+        } catch {
+          setPosts([]);
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
       requestIdRef.current += 1;
       const requestId = requestIdRef.current;
       const isCurrent = () => requestId === requestIdRef.current;
@@ -209,173 +243,231 @@ export default function HomePage() {
       return next;
     });
 
+  const featuredRooms = (rooms || [])
+    .filter((room) => !room.isPrivate)
+    .slice()
+    .sort((a, b) => b.visits - a.visits)
+    .slice(0, 6);
+  const heroRoom = featuredRooms[0] || null;
+
   return (
-    <div>
-      {/* Sticky X tab header */}
-      <header className="xxhead">
-        <div className="flux-feed-heading flux-home-heading">
-          <div>
-            <h1>Home</h1>
-          </div>
-          <button
-            type="button"
-            className="flux-icon-button"
-            aria-label="Refresh timeline"
-            disabled={refreshing || loading}
-            onClick={() => void load(true)}
-          >
-            <RefreshCw size={17} className={refreshing ? "animate-spin" : ""} />
-          </button>
-        </div>
-        <div className="xxtabs" role="tablist" aria-label="Timeline">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "foryou"}
-            onClick={() => setTab("foryou")}
-            className={cn("xxtab", tab === "foryou" && "is-active")}
-          >
-            <span className="xxtab-inner">
-              <span className="xxtab-label">For you</span>
-              <span className="xxtab-bar" aria-hidden="true" />
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "following"}
-            onClick={() => setTab("following")}
-            className={cn("xxtab", tab === "following" && "is-active")}
-          >
-            <span className="xxtab-inner">
-              <span className="xxtab-label">Following</span>
-              <span className="xxtab-bar" aria-hidden="true" />
-            </span>
-          </button>
-        </div>
-      </header>
-
-      <DownloadBanner />
-
-      {/* Composer */}
-      <section className="xxcomposer" aria-label="Create a post">
-        <ComposeBox
-          onOptimistic={(post) =>
-            setPosts((current) =>
-              current.some((p) => p.id === post.id) ? current : [post, ...current]
-            )
-          }
-          onPostFailed={(postId) =>
-            setPosts((current) => current.filter((p) => p.id !== postId))
-          }
-          onSuccess={() => void load(false)}
-          placeholder="What's happening?"
-        />
+    <div className="rn-home">
+      {/* 3 hero/banner cards, rec.net home structure */}
+      <section className="rn-hero-row" aria-label="Highlights">
+        <Link href="/creators" className="rn-hero-card">
+          {featuredRooms[1]?.imageUrl ? (
+            <SafeImg src={featuredRooms[1].imageUrl} alt="" className="rn-hero-art" />
+          ) : (
+            <span className="rn-hero-fallback" aria-hidden="true" />
+          )}
+          <span className="rn-hero-label">
+            <b>View Creator Hub</b> <ChevronRight size={18} />
+          </span>
+        </Link>
+        <Link href="/download/" className="rn-hero-card">
+          <SafeImg
+            src={heroRoom?.imageUrl || assetUrl("/game-thumbs/FluxRecPoster.jpg")}
+            alt=""
+            className="rn-hero-art"
+          />
+          <span className="rn-hero-label">
+            <b>Download For Free</b> <ChevronRight size={18} />
+          </span>
+        </Link>
+        <Link href="/events" className="rn-hero-card">
+          {featuredRooms[2]?.imageUrl ? (
+            <SafeImg src={featuredRooms[2].imageUrl} alt="" className="rn-hero-art" />
+          ) : (
+            <span className="rn-hero-fallback is-promo" aria-hidden="true" />
+          )}
+          <span className="rn-hero-label">
+            <b>Flux Rec Events</b> <ChevronRight size={18} />
+          </span>
+        </Link>
       </section>
 
-      {/* Error */}
-      {error ? (
-        <div role="alert" className="xxerror">
-          <span style={{ flex: 1 }}>
-            {error}.{" "}
-            {posts.length ? "Showing your saved timeline." : "Try again."}
-          </span>
-          <button
-            type="button"
-            onClick={() => void load(true)}
-            className="xxbtn xxbtn-outline"
-            style={{ height: 32, fontSize: 14 }}
-          >
-            Retry
-          </button>
-        </div>
-      ) : null}
+      {/* News / Events / Rooms section pills */}
+      <nav className="rn-section-pills" aria-label="Sections">
+        <Link href="/news"><Megaphone size={18} /> News</Link>
+        <Link href="/events"><CalendarDays size={18} /> Events</Link>
+        <Link href="/rooms"><HomeIcon size={18} /> Rooms</Link>
+      </nav>
 
-      {/* Feed */}
-      {loading ? (
-        <div aria-label="Loading posts">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="xxskel" aria-hidden="true">
-              <div className="xxskel-ava" />
-              <div className="xxskel-main">
-                <div className="xxskel-line" style={{ width: "40%" }} />
-                <div className="xxskel-line" style={{ width: "100%" }} />
-                <div className="xxskel-line" style={{ width: "85%" }} />
-              </div>
+      <div className="rn-home-cols">
+        {/* Left: Featured Rooms (real game-backend rooms + visits/cheers) */}
+        <section aria-label="Featured Rooms" className="rn-featured-panel">
+          <h2 className="rn-col-title">Featured Rooms</h2>
+          <hr className="rn-divider" />
+          {rooms === null ? (
+            <div className="rn-room-stack" aria-label="Loading rooms">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="rn-skel-card" aria-hidden="true">
+                  <div className="rn-skel-media" />
+                  <div className="rn-skel-line" style={{ width: "55%" }} />
+                  <div className="rn-skel-line" style={{ width: "35%" }} />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      ) : posts.length === 0 ? (
-        <XEmpty
-          icon={Compass}
-          title={
-            tab === "following"
-              ? "Start with a few good follows"
-              : "Your next conversation starts here"
-          }
-          description={
-            tab === "following"
-              ? "Find people who share your interests. Their posts will fill this timeline."
-              : "Share a thought, or explore what people are talking about on Flux."
-          }
-          action={
-            <Link href="/explore" className="x-btn">
-              Explore Flux
-            </Link>
-          }
-        />
-      ) : (
-        <div>
-          {posts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onChange={(updated) =>
-                setPostList((previous) =>
-                  updated.isDeleted
-                    ? previous.filter((item) => item.id !== updated.id)
-                    : previous.map((item) =>
-                        item.id === updated.id ? updated : item,
-                      ),
+          ) : featuredRooms.length === 0 ? (
+            <div className="rn-empty">
+              <h3>No rooms yet</h3>
+              <p>Rooms from Flux Rec will show up here.</p>
+            </div>
+          ) : (
+            <div className="rn-room-stack">
+              {featuredRooms.map((room) => (
+                <Link
+                  key={room.id}
+                  href={roomPath(room.name)}
+                  className="rn-room-card"
+                >
+                  {room.imageUrl ? (
+                    <SafeImg src={room.imageUrl} alt="" />
+                  ) : (
+                    <span className="rn-room-art" aria-hidden="true" />
+                  )}
+                  <span className="rn-room-foot">
+                    <b>^{room.name}</b>
+                    <small>
+                      {room.creatorName ? `@${room.creatorName} · ` : ""}
+                      {formatCompact(room.visits)} visits · {formatCompact(room.cheers)} cheers
+                    </small>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Right: photo/post feed */}
+        <section aria-label="Feed" id="rn-feed">
+          <div className="rn-feed-head">
+            <h2>Take A Look At What&apos;s Happening Right Now In Flux Rec</h2>
+            {user ? (<div className="rn-feed-toggle" role="tablist" aria-label="Timeline">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "foryou"}
+                className={tab === "foryou" ? "is-active" : ""}
+                onClick={() => setTab("foryou")}
+              >
+                For you
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "following"}
+                className={tab === "following" ? "is-active" : ""}
+                onClick={() => setTab("following")}
+              >
+                Following
+              </button>
+            </div>) : null}
+            <button
+              type="button"
+              className="rn-icon-btn"
+              aria-label="Refresh timeline"
+              disabled={refreshing || loading}
+              onClick={() => void load(true)}
+            >
+              <RefreshCw size={19} className={refreshing ? "animate-spin" : ""} />
+            </button>
+          </div>
+
+          {user ? (<section className="rn-composer-card" aria-label="Create a post">
+            <ComposeBox
+              onOptimistic={(post) =>
+                setPosts((current) =>
+                  current.some((p) => p.id === post.id) ? current : [post, ...current]
                 )
               }
+              onPostFailed={(postId) =>
+                setPosts((current) => current.filter((p) => p.id !== postId))
+              }
+              onSuccess={() => void load(false)}
+              placeholder="What's happening in Flux Rec?"
             />
-          ))}
-        </div>
-      )}
+          </section>) : null}
 
-      <div ref={sentinelRef} className="h-1" aria-hidden="true" />
-      {loadingMore ? (
-        <div
-          className="flex items-center justify-center py-6 text-sm"
-          style={{ color: "var(--xx-gray)" }}
-        >
-          Loading more posts&hellip;
-        </div>
-      ) : null}
-      {moreError ? (
-        <div className="xxfeed-more-error" role="alert">
-          <span>We couldn&apos;t load more posts.</span>
-          <button
-            type="button"
-            onClick={() => {
-              moreErrorRef.current = false;
-              setMoreError(null);
-              void loadMore();
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      ) : null}
-      {refreshing && !loading ? (
-        <div
-          className="flex items-center justify-center py-4 text-[13px]"
-          style={{ color: "var(--xx-gray)" }}
-        >
-          Updating timeline&hellip;
-        </div>
-      ) : null}
+          {error ? (
+            <div role="alert" className="rn-empty" style={{ marginBottom: 20 }}>
+              <h3>Couldn&apos;t load the feed</h3>
+              <p>
+                {error}. {posts.length ? "Showing your saved timeline." : "Try again."}
+              </p>
+              <button type="button" className="rn-btn-secondary" onClick={() => void load(true)}>
+                Retry
+              </button>
+            </div>
+          ) : null}
+
+          {loading ? (
+            <div aria-label="Loading posts">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="rn-skel-card" aria-hidden="true">
+                  <div className="rn-skel-line" style={{ width: "38%" }} />
+                  <div className="rn-skel-media" />
+                  <div className="rn-skel-line" style={{ width: "60%" }} />
+                </div>
+              ))}
+            </div>
+          ) : posts.length === 0 ? (
+            <div className="rn-empty">
+              <h3>
+                {tab === "following"
+                  ? "Start with a few good subscriptions"
+                  : "Your next photo starts here"}
+              </h3>
+              <p>
+                {tab === "following"
+                  ? "Subscribe to people and their posts will fill this feed."
+                  : "Share a thought or an in-game photo, or explore Flux Rec rooms."}
+              </p>
+              <Link href="/rooms">Explore Flux Rec rooms</Link>
+            </div>
+          ) : (
+            <div>
+              {posts.map((post) => (
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  onChange={(updated) =>
+                    setPostList((previous) =>
+                      updated.isDeleted
+                        ? previous.filter((item) => item.id !== updated.id)
+                        : previous.map((item) =>
+                            item.id === updated.id ? updated : item,
+                          ),
+                    )
+                  }
+                />
+              ))}
+            </div>
+          )}
+
+          <div ref={sentinelRef} className="h-1" aria-hidden="true" />
+          {loadingMore ? <p className="rn-search-note">Loading more posts…</p> : null}
+          {moreError ? (
+            <div className="rn-empty" role="alert">
+              <p>We couldn&apos;t load more posts.</p>
+              <button
+                type="button"
+                className="rn-btn-secondary"
+                onClick={() => {
+                  moreErrorRef.current = false;
+                  setMoreError(null);
+                  void loadMore();
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          ) : null}
+          {refreshing && !loading ? (
+            <p className="rn-search-note">Updating timeline…</p>
+          ) : null}
+        </section>
+      </div>
     </div>
   );
 }

@@ -1,11 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
+/**
+ * Photo page — rec.net /image/{id} structure, static-export-safe as
+ * /photo/?id=. Large centred 16:9 card, author row, ^Room link when
+ * the backend sends one, date, share copy-link with Flux Rec wording,
+ * download, own-photo publish/private + post-to-feed (existing
+ * services), related public photos from the same player below.
+ * There is no photo-cheer or photo-comment service in the backend, so
+ * neither is faked: cheers show only if the API sends a count, and
+ * comments live on the feed post.
+ */
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { LoadingScreen } from "@/components/shared/loading-screen";
-import { getFluxRecApiBase, FLUX_TOKEN_STORAGE_KEY } from "@/services/fluxrec-pairing";
+import { Download, Heart, MoreHorizontal, Send, Share2 } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  getFluxRecApiBase,
+  FLUX_TOKEN_STORAGE_KEY,
+} from "@/services/fluxrec-pairing";
 import { fetchCmoRead, markBackendHealthy } from "@/services/flux-fallback";
-import { profilePath } from "@/lib/routes";
+import {
+  fetchLinkedPhotos,
+  fetchPublicPhotos,
+  postPhotoToFeed,
+  setPhotoVisibility,
+  type FluxRecPhoto,
+} from "@/data/flux-rec-rooms";
+import { getUserByUsername } from "@/services/users";
+import { SafeImg } from "@/components/shared/safe-img";
+import { photoPath, profilePath, roomPath } from "@/lib/routes";
 
 interface SharedPhoto {
   id: number;
@@ -13,29 +37,33 @@ interface SharedPhoto {
   takenAt?: string | null;
   visibility: "public" | "private";
   owner: { username: string; displayName: string; profileImage?: string } | null;
+  roomName?: string | null;
+  caption?: string | null;
+  cheers?: number | null;
+  taggedPlayers?: string[] | null;
 }
 
-/** Landing page for in-game camera share links: /photo/?id=<imageId> */
 export default function PhotoPage() {
+  const { user } = useAuth();
   const [photo, setPhoto] = useState<SharedPhoto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [related, setRelated] = useState<FluxRecPhoto[]>([]);
+  const [ownPhoto, setOwnPhoto] = useState<FluxRecPhoto | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     const id = new URLSearchParams(window.location.search).get("id")?.trim();
     if (!id) {
       setError("No photo specified.");
       return;
     }
+    setError(null);
     const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
-    // CMO backup first (same shape, token passed through for private
-    // photos), Cloudflare second.
     void (async () => {
       const cmo = await fetchCmoRead<{ photo?: SharedPhoto }>(
         `/fluxsocial/photo/${encodeURIComponent(id)}`,
-        {
-          token: token ?? undefined,
-          validate: (d) => Boolean(d.photo),
-        }
+        { token: token ?? undefined, validate: (d) => Boolean(d.photo) }
       );
       if (cmo?.photo) {
         setPhoto(cmo.photo);
@@ -50,38 +78,241 @@ export default function PhotoPage() {
       if (!data.photo) throw new Error("not found");
       markBackendHealthy();
       setPhoto(data.photo as SharedPhoto);
-    })().catch(() =>
-      setError("This photo is private or no longer exists.")
-    );
+    })().catch(() => setError("This photo is private or no longer exists."));
   }, []);
+
+  useEffect(load, [load]);
+
+  useEffect(() => {
+    if (!photo?.owner?.username) return;
+    let alive = true;
+    getUserByUsername(photo.owner.username)
+      .then((profile) =>
+        profile?.fluxRecAccountId
+          ? fetchPublicPhotos(profile.fluxRecAccountId)
+          : []
+      )
+      .then((photos) => {
+        if (alive)
+          setRelated(photos.filter((p) => String(p.id) !== String(photo.id)).slice(0, 9));
+      })
+      .catch(() => alive && setRelated([]));
+    return () => {
+      alive = false;
+    };
+  }, [photo]);
+
+  useEffect(() => {
+    if (!photo || !user) return;
+    const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+    if (!token) return;
+    let alive = true;
+    fetchLinkedPhotos(token)
+      .then((photos) => {
+        if (alive)
+          setOwnPhoto(photos.find((p) => String(p.id) === String(photo.id)) ?? null);
+      })
+      .catch(() => alive && setOwnPhoto(null));
+    return () => {
+      alive = false;
+    };
+  }, [photo, user]);
+
+  const onShare = async () => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(`Check out this photo in Flux Rec! ${url}`);
+      toast.success("Photo link copied");
+    } catch {
+      toast.message(url);
+    }
+  };
+
+  const onToggleVisibility = async () => {
+    const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+    if (!token || !ownPhoto || busy) return;
+    const next = ownPhoto.visibility === "public" ? "private" : "public";
+    setBusy(true);
+    const ok = await setPhotoVisibility(token, ownPhoto.id, next);
+    setBusy(false);
+    if (ok) {
+      setOwnPhoto({ ...ownPhoto, visibility: next });
+      setPhoto((p) => (p ? { ...p, visibility: next } : p));
+      toast.success(next === "public" ? "Photo is public" : "Photo is private");
+    } else {
+      toast.error("Couldn't change that photo's visibility.");
+    }
+    setMenuOpen(false);
+  };
+
+  const onPostToFeed = async () => {
+    if (!ownPhoto || !user || busy) return;
+    const token = window.localStorage.getItem(FLUX_TOKEN_STORAGE_KEY);
+    setBusy(true);
+    try {
+      await postPhotoToFeed(ownPhoto, user.uid, "", token ?? undefined);
+      setOwnPhoto({ ...ownPhoto, visibility: "public", postedToFeed: true });
+      toast.success("Posted to your feed");
+    } catch {
+      toast.error("Couldn't post that photo — try again in a bit.");
+    } finally {
+      setBusy(false);
+      setMenuOpen(false);
+    }
+  };
 
   if (error) {
     return (
-      <div style={{ padding: 32, textAlign: "center" }}>
-        <h1>Photo unavailable</h1>
-        <p>{error}</p>
+      <div className="rn-page">
+        <div className="rn-empty" role="alert">
+          <h3>Photo unavailable</h3>
+          <p>{error}</p>
+          <Link href="/rooms">Browse rooms</Link>
+        </div>
       </div>
     );
   }
-  if (!photo) return <LoadingScreen label="Opening photo…" />;
+  if (!photo) {
+    return (
+      <div className="rn-page rn-photo-page" aria-label="Loading photo">
+        <div className="rn-skel-card">
+          <div className="rn-skel-line" style={{ width: "35%" }} />
+          <div className="rn-skel-media" />
+          <div className="rn-skel-line" style={{ width: "25%" }} />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ maxWidth: 900, margin: "0 auto", padding: 16 }}>
-      {photo.owner ? (
-        <p>
-          <Link href={profilePath(photo.owner.username)}>
-            @{photo.owner.username}
-          </Link>
-          {photo.takenAt ? ` · ${new Date(photo.takenAt).toLocaleString()}` : ""}
-        </p>
-      ) : null}
-      {photo.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={photo.imageUrl}
-          alt="In-game photo"
-          style={{ width: "100%", borderRadius: 16 }}
-        />
+    <div className="rn-page rn-photo-page">
+      <article className="rn-photo-card">
+        <header className="rn-photo-head">
+          {photo.owner ? (
+            <>
+              {photo.owner.profileImage ? (
+                <SafeImg src={photo.owner.profileImage} alt="" className="rn-photo-avatar" />
+              ) : (
+                <span className="rn-photo-avatar rn-search-thumb-empty" aria-hidden="true" />
+              )}
+              <span className="rn-photo-author">
+                <Link href={profilePath(photo.owner.username)}>
+                  <b>{photo.owner.displayName || photo.owner.username}</b>{" "}
+                  <small>@{photo.owner.username}</small>
+                </Link>
+                {photo.roomName ? (
+                  <Link href={roomPath(photo.roomName)} className="rn-room-name">
+                    ^{photo.roomName.replace(/^\^/, "")}
+                  </Link>
+                ) : null}
+              </span>
+            </>
+          ) : (
+            <span className="rn-photo-author">
+              <b>Flux Rec photo</b>
+            </span>
+          )}
+          <span className="rn-photo-head-actions">
+            <button type="button" className="rn-icon-btn" aria-label="Share photo" onClick={() => void onShare()}>
+              <Share2 size={21} />
+            </button>
+            <span className="rn-menu-wrap">
+              <button
+                type="button"
+                className="rn-icon-btn"
+                aria-label="Photo options"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen(!menuOpen)}
+              >
+                <MoreHorizontal size={22} />
+              </button>
+              {menuOpen ? (
+                <span className="rn-menu" role="menu">
+                  {photo.imageUrl ? (
+                    <a href={photo.imageUrl} download target="_blank" rel="noopener noreferrer">
+                      <Download size={17} /> Download photo
+                    </a>
+                  ) : null}
+                  <button type="button" onClick={() => void onShare()}>
+                    <Share2 size={17} /> Copy link
+                  </button>
+                  {ownPhoto ? (
+                    <>
+                      <button type="button" disabled={busy} onClick={() => void onToggleVisibility()}>
+                        {ownPhoto.visibility === "public" ? "Make private" : "Make public"}
+                      </button>
+                      {!ownPhoto.postedToFeed ? (
+                        <button type="button" disabled={busy} onClick={() => void onPostToFeed()}>
+                          <Send size={17} /> Post to feed
+                        </button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
+            </span>
+          </span>
+        </header>
+
+        {photo.imageUrl ? (
+          <SafeImg src={photo.imageUrl} alt={photo.caption || "In-game photo"} className="rn-photo-main" />
+        ) : (
+          <div className="rn-photo-main rn-photo-missing">Photo image unavailable</div>
+        )}
+
+        <footer className="rn-photo-foot">
+          <span className="rn-photo-meta">
+            {typeof photo.cheers === "number" ? (
+              <span>
+                <Heart size={16} /> {photo.cheers} cheers
+              </span>
+            ) : null}
+            {photo.takenAt ? (
+              <span>
+                {new Date(photo.takenAt).toLocaleDateString(undefined, {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </span>
+            ) : null}
+            <span>{photo.visibility === "public" ? "Public" : "Private"}</span>
+          </span>
+          {photo.caption ? <p className="rn-photo-caption">{photo.caption}</p> : null}
+          {photo.taggedPlayers && photo.taggedPlayers.length > 0 ? (
+            <p className="rn-photo-tagged">
+              With{" "}
+              {photo.taggedPlayers.map((name, i) => (
+                <span key={name}>
+                  {i > 0 ? ", " : ""}
+                  <Link href={profilePath(name)}>@{name}</Link>
+                </span>
+              ))}
+            </p>
+          ) : null}
+          <p className="rn-photo-comments-note">
+            {user
+              ? "Comments live on the feed post for this photo."
+              : "Log in to view comments for this photo."}
+          </p>
+        </footer>
+      </article>
+
+      {related.length > 0 ? (
+        <section aria-label="More photos">
+          <h2 className="rn-col-title">More Photos</h2>
+          <div className="rn-photo-grid">
+            {related.map((p) => (
+              <Link key={p.id} href={photoPath(p.id)} className="rn-photo-cell-link">
+                <SafeImg src={p.url} alt={p.caption || "In-game photo"} />
+                {p.createdAt ? (
+                  <small>{new Date(p.createdAt).toLocaleDateString()}</small>
+                ) : null}
+              </Link>
+            ))}
+          </div>
+        </section>
       ) : null}
     </div>
   );

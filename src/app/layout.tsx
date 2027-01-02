@@ -30,6 +30,8 @@ import "@/styles/flux-v28-clean.css";
 /* Download page only: every selector is scoped to .flux-dl, so the
    posts/social UI stays on the v16 look above, untouched. */
 import "@/styles/flux-download-rockstar.css";
+/* RecNet-style social shell (slice 1): final layer, scoped under .rn-shell. */
+import "@/styles/flux-recnet.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const release = process.env.NEXT_PUBLIC_RELEASE_SHA || "local";
@@ -101,6 +103,13 @@ export default function RootLayout({
     >
       <head>
         <meta name="flux-compat-ui" content="x5" data-flux-ui="x5" />
+        {/* rec.net type stack: Jost headings, Roboto body, Noto Sans labels */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Noto+Sans:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap"
+        />
         <link rel="preconnect" href="https://img.ripo-ripoteam.workers.dev" />
         <link rel="preconnect" href="https://accounts.ripo-ripoteam.workers.dev" />
         <link rel="preconnect" href="https://firestore.googleapis.com" />
