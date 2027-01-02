@@ -59,6 +59,19 @@ security check flagged executing/building inside it); apply + test it in
 rrflux with the accounts integration tests (`fluxsocial.test.ts` harness:
 seed a session + thread, assert list/send/read + push payload).
 
+## Friends-only (2027-01-02)
+
+Messaging is friends-only, enforced server-side in the accounts module:
+actual game friends only (`relationship_type = Friend`). Creating a
+DM/group with a non-friend returns 403, sending in an existing
+non-friend DM returns 403, and threads carry `canMessage` so the
+website renders non-friend DMs read-only (history visible, like the
+game inbox — not hidden). Group/club/party threads stay writable.
+`GET /fluxsocial/messages/friends` lists the caller's game friends for
+compose/search/profile gating. Deploy accounts before (or with) the
+website build that gates on it; on an older backend the website hides
+Message actions it cannot verify as friends.
+
 ## Deploy order (important)
 
 1. Apply the module in rrflux, run accounts tests, deploy **accounts only**

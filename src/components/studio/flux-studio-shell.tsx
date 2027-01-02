@@ -109,7 +109,7 @@ export default function FluxStudioShell() {
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
               <header className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-blue-500 shadow-lg shadow-blue-500/20">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#1d9bf0] shadow-lg shadow-blue-500/20">
                   <Bot className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -151,7 +151,7 @@ export default function FluxStudioShell() {
                   <button type="button" onClick={() => setMode("instant")} className={cn("rounded-2xl border p-3 text-left", mode === "instant" ? "border-sky-400/60 bg-sky-400/12" : "border-white/8 bg-white/[.035]")}>
                     <Sparkles className="h-4 w-4" /><strong className="mt-2 block text-sm">Instant</strong><span className="mt-1 block text-[11px] text-white/40">Faster, simpler scenes</span>
                   </button>
-                  <button type="button" onClick={() => setMode("pro")} className={cn("rounded-2xl border p-3 text-left", mode === "pro" ? "border-violet-400/60 bg-violet-400/12" : "border-white/8 bg-white/[.035]")}>
+                  <button type="button" onClick={() => setMode("pro")} className={cn("rounded-2xl border p-3 text-left", mode === "pro" ? "border-[#1d9bf0]/60 bg-[#1d9bf0]/12" : "border-white/8 bg-white/[.035]")}>
                     <WandSparkles className="h-4 w-4" /><strong className="mt-2 block text-sm">Pro</strong><span className="mt-1 block text-[11px] text-white/40">Better planning and detail</span>
                   </button>
                 </section>
@@ -179,7 +179,7 @@ export default function FluxStudioShell() {
                   type="button"
                   disabled={!prompt.trim() && !busy}
                   onClick={() => busy ? stop() : void generate()}
-                  className={cn("flex h-13 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black shadow-xl", busy ? "bg-white text-black" : "bg-gradient-to-r from-violet-500 via-blue-500 to-sky-500 text-white shadow-blue-500/20", !prompt.trim() && !busy && "opacity-40")}
+                  className={cn("flex h-13 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black shadow-xl", busy ? "bg-white text-black" : "bg-[#1d9bf0] text-white shadow-blue-500/20", !prompt.trim() && !busy && "opacity-40")}
                 >
                   {busy ? <><X className="h-4 w-4" />Stop generation</> : <><WandSparkles className="h-5 w-5" />Build this world</>}
                 </button>

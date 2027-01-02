@@ -77,7 +77,7 @@ export async function getFluxContext(uid?: string) {
     getDocs(
       query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(20))
     ).catch(() => null),
-    getDocs(query(collection(db, "groups"), limit(15))).catch(() => null),
+    import("@/services/game-clubs").then((m) => m.listClubs({ count: 15 })).then((r) => r.clubs).catch(() => []),
     getDocs(
       query(
         collection(db, "users"),
@@ -116,10 +116,9 @@ export async function getFluxContext(uid?: string) {
     .join("\n");
 
   const groups =
-    groupsSnap?.docs
-      .map((d) => {
-        const g = d.data();
-        return `- ${g.name} (${g.memberCount || 0} members, ${g.isPrivate ? "private" : "public"}): ${String(g.description || "").slice(0, 100)} [id:${d.id}]`;
+    (groupsSnap ?? [])
+      .map((club) => {
+        return `- ${club.Name} (${club.MemberCount || 0} members, ${club.Visibility === 0 ? "private" : "public"}): ${String(club.Description || "").slice(0, 100)} [clubId:${club.ClubId}]`;
       })
       .join("\n") || "None";
 
@@ -181,7 +180,7 @@ export async function aiCreateGroup(params: {
   if (aiGroupsCreated >= 1) {
     return {
       ok: false,
-      error: "You already used your free AI group creation (limit 1). Create more groups manually.",
+      error: "You already used your free AI club creation (limit 1). Create more clubs from the Clubs tab.",
     };
   }
 

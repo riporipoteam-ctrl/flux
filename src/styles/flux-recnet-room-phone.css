@@ -1,0 +1,28 @@
+/* Lane J room page phone fixes (2027-01-02): stats row alignment,
+   action-button text wrap, tabs clear of the create FAB (FAB itself is
+   the phone lane's; this only gives the room layout room to scroll). */
+@media (max-width: 900px) {
+  .rn-shell .rn-room-page { padding-bottom: 132px; }
+  .rn-shell .rn-stats-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px 8px; padding: 18px 0;
+  }
+  .rn-shell .rn-stats-row > div { padding: 0 8px; min-width: 0; }
+  .rn-shell .rn-stats-row dt {
+    font-size: 15px; line-height: 1.25; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .rn-shell .rn-stats-row dd { margin-top: 3px; font-size: 15px; }
+  .rn-shell .rn-room-actions {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  }
+  .rn-shell .rn-room-actions .rn-btn-primary,
+  .rn-shell .rn-room-actions .rn-btn-secondary {
+    flex: none; min-width: 0; min-height: 46px; height: auto;
+    padding: 10px 12px; font-size: 14.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rn-shell .rn-room-actions .rn-btn-primary { grid-column: 1 / -1; }
+  .rn-shell .rn-room-tabs { margin-top: 4px; }
+  .rn-shell .rn-room-tabs button { min-width: 0; padding: 12px 8px; }
+}

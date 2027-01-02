@@ -16,10 +16,14 @@ import {
   Bookmark,
   CalendarDays,
   Compass,
+  DoorOpen,
   Download,
-  Gamepad2,
   Home,
+  LayoutDashboard,
+  LogIn,
   LogOut,
+  Megaphone,
+  Menu,
   MessageCircle,
   Plus,
   Rocket,
@@ -27,10 +31,15 @@ import {
   ShoppingCart,
   Settings,
   User,
+  UserPlus,
   Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { useTheme } from "@/contexts/theme-context";
+import { updateUserProfile } from "@/services/users";
+import type { ThemeMode } from "@/types";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { SafeImg } from "@/components/shared/safe-img";
 import { FluxRecLogo } from "@/components/recnet/flux-rec-logo";
@@ -49,33 +58,100 @@ const SEARCH_TABS: { id: SearchTab; label: string }[] = [
   { id: "posts", label: "Posts" },
 ];
 
+const BACKGROUNDS: { id: Extract<ThemeMode, "light" | "dim" | "dark">; label: string }[] = [
+  { id: "light", label: "Light" },
+  { id: "dim", label: "Dim" },
+  { id: "dark", label: "Lights out" },
+];
+
 export function RecNetShell({ children }: { children: React.ReactNode }) {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, refreshProfile } = useAuth();
+  const { theme, resolved, setTheme } = useTheme();
+
+  const pickBackground = (next: ThemeMode) => {
+    setTheme(next);
+    if (user) {
+      void updateUserProfile(user.uid, { settings: { theme: next } })
+        .then(() => refreshProfile())
+        .catch(() => {
+          /* the local choice still stands */
+        });
+    }
+  };
   const pathname = usePathname() || "";
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [menu, setMenu] = useState<"gear" | "avatar" | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [fabHidden, setFabHidden] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSearchOpen(false);
         setMenu(null);
+        setDrawerOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Drawer: lock page scroll while open, close on navigation.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [drawerOpen]);
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  // Floating + hides while scrolling down so it never covers post
+  // actions; it returns on scroll up or near the top.
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (y > 240 && y > lastY + 2) setFabHidden(true);
+        else if (y < lastY - 2 || y <= 240) setFabHidden(false);
+        lastY = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   const signedIn = Boolean(user && profile?.username);
+  // Messages is a full-page inbox: no create FAB over the composer,
+  // no footer under the thread, no main padding eating its height.
+  const isMessages = pathname === "/messages" || pathname.startsWith("/messages/");
 
   return (
-    <div className="rn-shell">
+    <div className={`rn-shell${isMessages ? " rn-shell--messages" : ""}`}>
       <a href="#main-content" className="flux-skip-link">
         Skip to content
       </a>
       <header className="rn-topnav">
         <div className="rn-topnav-inner">
+          <button
+            type="button"
+            className="rn-hamburger"
+            aria-label="Open menu"
+            aria-expanded={drawerOpen}
+            aria-controls="rn-drawer"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu size={24} />
+          </button>
           <Link href="/home" className="rn-logo" aria-label="Flux Rec home">
             <FluxRecLogo size={54} />
           </Link>
@@ -126,8 +202,8 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
                       <Link href="/bookmarks" onClick={() => setMenu(null)}>
                         <Bookmark size={17} /> Bookmarks
                       </Link>
-                      <Link href="/groups" onClick={() => setMenu(null)}>
-                        <Users size={17} /> Communities
+                      <Link href="/clubs" onClick={() => setMenu(null)}>
+                        <Users size={17} /> Clubs
                       </Link>
                       <Link href="/settings" onClick={() => setMenu(null)}>
                         <Settings size={17} /> Settings
@@ -150,10 +226,11 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
                 Login
               </Link>
             )}
-            <Link href="/download/" className="rn-download-pill">
+            <Link href="/download/" className="rn-download-pill" aria-label="Download Flux Rec">
               <Download size={20} /> <span>Download</span>
             </Link>
-            <div className="rn-menu-wrap">
+            {/* Gear: desktop only; on phone Settings lives in the drawer. */}
+            <div className="rn-menu-wrap rn-gear-wrap">
               <button
                 type="button"
                 className="rn-icon-btn"
@@ -166,6 +243,27 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
               </button>
               {menu === "gear" ? (
                 <div className="rn-menu" role="menu">
+                  <div className="rn-menu-theme">
+                    <p>Background</p>
+                    <div className="rn-menu-theme-row" role="group" aria-label="Background">
+                      {BACKGROUNDS.map((background) => {
+                        const selected =
+                          theme === background.id ||
+                          (theme === "system" && resolved === background.id);
+                        return (
+                          <button
+                            key={background.id}
+                            type="button"
+                            aria-pressed={selected}
+                            className={selected ? "is-active" : ""}
+                            onClick={() => pickBackground(background.id)}
+                          >
+                            {background.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <Link href="/settings/display" onClick={() => setMenu(null)}>
                     Display
                   </Link>
@@ -190,6 +288,7 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
+      {isMessages ? null : (
       <footer className="rn-footer">
         <Link href="/home" aria-label="Flux Rec home"><FluxRecLogo size={34} /></Link>
         <Link href="/download/">Download Flux Rec</Link>
@@ -203,11 +302,35 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
         <Link href="/terms">Terms</Link>
         <Link href="/support">Support</Link>
       </footer>
+      )}
 
-      {signedIn ? (
-        <Link href="/create" className="rn-create-fab" aria-label="Create post">
+      {signedIn && !isMessages ? (
+        <Link
+          href="/create"
+          className={`rn-create-fab${fabHidden ? " is-hidden" : ""}`}
+          aria-label="Create post"
+          aria-hidden={fabHidden || undefined}
+          tabIndex={fabHidden ? -1 : undefined}
+        >
           <Plus size={28} />
         </Link>
+      ) : null}
+
+      {drawerOpen ? (
+        <MobileDrawer
+          pathname={pathname}
+          signedIn={signedIn}
+          profile={profile}
+          onClose={() => setDrawerOpen(false)}
+          onSearch={() => {
+            setDrawerOpen(false);
+            setSearchOpen(true);
+          }}
+          onSignOut={() => {
+            setDrawerOpen(false);
+            void signOut().then(() => router.replace("/login"));
+          }}
+        />
       ) : null}
 
       <nav className="rn-bottomnav" aria-label="Mobile">
@@ -227,6 +350,166 @@ export function RecNetShell({ children }: { children: React.ReactNode }) {
 
       {searchOpen ? <SearchModal onClose={() => setSearchOpen(false)} /> : null}
     </div>
+  );
+}
+
+type DrawerItem = { label: string; href: string; icon: LucideIcon; match?: string };
+
+/**
+ * Phone sidebar/drawer (Lane H): hamburger in the top nav opens the full
+ * rec.net-style navigation. Slide-in from the left, overlay tap, Esc and
+ * the close button all dismiss it. Signed-out variant leads with
+ * Login / Sign up and keeps the public pages reachable.
+ */
+function MobileDrawer({
+  pathname,
+  signedIn,
+  profile,
+  onClose,
+  onSearch,
+  onSignOut,
+}: {
+  pathname: string;
+  signedIn: boolean;
+  profile: ReturnType<typeof useAuth>["profile"];
+  onClose: () => void;
+  onSearch: () => void;
+  onSignOut: () => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  const isAdmin = Boolean(profile?.isAdmin || profile?.isOwner);
+  const items: DrawerItem[] = signedIn
+    ? [
+        { label: "Home", href: "/home", icon: Home },
+        { label: "Explore", href: "/explore", icon: Compass },
+        { label: "Notifications", href: "/notifications", icon: Bell },
+        { label: "Messages", href: "/messages", icon: MessageCircle },
+        {
+          label: "Profile",
+          href: profilePath(profile!.username),
+          icon: User,
+          match: profilePath(profile!.username),
+        },
+        { label: "Rooms", href: "/rooms", icon: DoorOpen },
+        { label: "Events", href: "/events", icon: CalendarDays },
+        { label: "News", href: "/news", icon: Megaphone },
+        { label: "Shop", href: "/shop", icon: ShoppingCart },
+        { label: "Creator Hub", href: "/creators", icon: Rocket, match: "/creator" },
+        { label: "Settings", href: "/settings", icon: Settings },
+        ...(isAdmin
+          ? [{ label: "Admin", href: "/admin", icon: LayoutDashboard } as DrawerItem]
+          : []),
+        { label: "Download", href: "/download/", icon: Download },
+      ]
+    : [
+        { label: "Home", href: "/home", icon: Home },
+        { label: "Rooms", href: "/rooms", icon: DoorOpen },
+        { label: "Events", href: "/events", icon: CalendarDays },
+        { label: "News", href: "/news", icon: Megaphone },
+        { label: "Shop", href: "/shop", icon: ShoppingCart },
+        { label: "Creator Hub", href: "/creators", icon: Rocket, match: "/creator" },
+        { label: "Download", href: "/download/", icon: Download },
+      ];
+
+  const isActive = (item: DrawerItem) => {
+    const match = (item.match || item.href).replace(/\/+$/, "");
+    return pathname === match || pathname.startsWith(`${match}/`);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="rn-drawer-overlay"
+        aria-label="Close menu"
+        onClick={onClose}
+      />
+      <aside id="rn-drawer" className="rn-drawer" aria-label="Menu">
+        <div className="rn-drawer-head">
+          <Link href="/home" aria-label="Flux Rec home" onClick={onClose}>
+            <FluxRecLogo size={40} />
+          </Link>
+          <button
+            ref={closeRef}
+            type="button"
+            className="rn-drawer-close"
+            aria-label="Close menu"
+            onClick={onClose}
+          >
+            <X size={24} />
+          </button>
+        </div>
+
+        {signedIn && profile ? (
+          <Link
+            href={profilePath(profile.username)}
+            className="rn-drawer-identity"
+            onClick={onClose}
+          >
+            <UserAvatar user={profile} size="md" clickable={false} />
+            <span>
+              <b>{profile.displayName || profile.username}</b>
+              <small>@{profile.username}</small>
+            </span>
+          </Link>
+        ) : (
+          <div className="rn-drawer-auth">
+            <Link href="/login" className="is-primary" onClick={onClose}>
+              <LogIn size={18} /> Login
+            </Link>
+            <Link href="/signup" className="is-outline" onClick={onClose}>
+              <UserPlus size={18} /> Sign up
+            </Link>
+          </div>
+        )}
+
+        <nav className="rn-drawer-nav" aria-label="All pages">
+          {items.slice(0, 2).map((item) => (
+            <DrawerLink key={item.label} item={item} active={isActive(item)} onClose={onClose} />
+          ))}
+          <button type="button" onClick={onSearch}>
+            <Search size={22} aria-hidden="true" /> Search
+          </button>
+          {items.slice(2).map((item) => (
+            <DrawerLink key={item.label} item={item} active={isActive(item)} onClose={onClose} />
+          ))}
+          {signedIn ? (
+            <>
+              <hr className="rn-drawer-divider" />
+              <button type="button" onClick={onSignOut}>
+                <LogOut size={22} aria-hidden="true" /> Sign out
+              </button>
+            </>
+          ) : null}
+        </nav>
+      </aside>
+    </>
+  );
+}
+
+function DrawerLink({
+  item,
+  active,
+  onClose,
+}: {
+  item: DrawerItem;
+  active: boolean;
+  onClose: () => void;
+}) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      className={active ? "is-active" : ""}
+      aria-current={active ? "page" : undefined}
+      onClick={onClose}
+    >
+      <Icon size={22} aria-hidden="true" /> {item.label}
+    </Link>
   );
 }
 
@@ -322,7 +605,7 @@ function SearchModal({ onClose }: { onClose: () => void }) {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => void run(query, tab), 250);
+    const t = setTimeout(() => void run(query, tab), 180);
     return () => clearTimeout(t);
   }, [query, tab, run]);
 
@@ -469,8 +752,8 @@ function SearchModal({ onClose }: { onClose: () => void }) {
             </div>
           ) : query.trim().length < 2 ? (
             <p className="rn-search-note">
-              Type at least 2 characters. People search matches usernames from
-              the start — try “Ripo”.
+              Type at least 2 characters to search Flux. People search
+              matches usernames from the start.
             </p>
           ) : error ? (
             <p className="rn-search-note rn-search-error" role="alert">{error}</p>

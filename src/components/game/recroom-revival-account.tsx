@@ -73,7 +73,7 @@ export function RecRoomRevivalAccount() {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-black text-white">RipoTeam Rec Room Revival account</p>
+            <p className="text-sm font-black text-white">Flux Rec Room Revival account</p>
             {identity?.linked ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-300/10 px-2 py-1 text-[10px] font-black text-emerald-200"><Check className="h-3 w-3" /> Linked</span>
             ) : null}

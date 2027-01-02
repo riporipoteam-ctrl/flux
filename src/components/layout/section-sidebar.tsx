@@ -1,55 +1,51 @@
 "use client";
 
 /**
- * Rec.net-style left sidebar (215px, Noto Sans 16/600, 56px rows, active
- * Flux blue) for internal sections that lacked structure: admin, mod,
- * settings, studio music, and the signed-in list pages. Shop and Creator
- * Hub already ship their own measured sidebar and are not wrapped here.
- * On phone the sidebar becomes a horizontal scroll strip so every section
- * stays reachable (rec.net drops it; Flux keeps navigation).
+ * Rec.net internal sidebar (Lane C) + Lane J account menu: desktop gets
+ * a proper vertical sidebar (avatar+name header, section nav rows,
+ * active Flux blue, sign out); phone gets a slim identity bar whose
+ * Menu button opens the shared AccountDrawer — the old chip grid is
+ * gone. /messages is NOT wrapped here: it is a full page of its own.
  */
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
   BadgeCheck,
   Bell,
-  Bookmark,
   Bot,
   CircleHelp,
   Coins,
-  Compass,
   Crown,
   Eye,
   FileWarning,
   Gamepad2,
-  Gift,
   LayoutDashboard,
-  List,
   Mail,
+  Menu,
   MessageSquareWarning,
   Music,
   Palette,
-  PenSquare,
   ScrollText,
   Settings,
   Shield,
   ShieldCheck,
   Sparkles,
-  Sticker,
   Trophy,
   User,
   UserCheck,
   Users,
-  type LucideIcon,
 } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  AccountDrawer,
+  AccountIdentity,
+  AccountNavSections,
+  accountSections,
+  type AccountNavSection,
+} from "@/components/layout/account-drawer";
 
-type Item = { label: string; href: string; icon: LucideIcon; tab?: string };
-type Section = { title: string; items: Item[] };
-
-const ADMIN: Section = {
+const ADMIN: AccountNavSection = {
   title: "Admin",
   items: [
     { label: "Overview", href: "/admin/?tab=overview", icon: LayoutDashboard, tab: "overview" },
@@ -64,7 +60,7 @@ const ADMIN: Section = {
   ],
 };
 
-const MOD: Section = {
+const MOD: AccountNavSection = {
   title: "Moderation",
   items: [
     { label: "Moderator menu", href: "/mod", icon: ShieldCheck },
@@ -75,7 +71,7 @@ const MOD: Section = {
   ],
 };
 
-const SETTINGS: Section = {
+const SETTINGS: AccountNavSection = {
   title: "Settings",
   items: [
     { label: "Overview", href: "/settings", icon: Settings },
@@ -88,26 +84,7 @@ const SETTINGS: Section = {
   ],
 };
 
-const YOU: Section = {
-  title: "You",
-  items: [
-    { label: "Explore", href: "/explore", icon: Compass },
-    { label: "Notifications", href: "/notifications", icon: Bell },
-    { label: "Messages", href: "/messages", icon: Mail },
-    { label: "Activity", href: "/activity", icon: Activity },
-    { label: "Groups", href: "/groups", icon: Users },
-    { label: "Lists", href: "/lists", icon: List },
-    { label: "Bookmarks", href: "/bookmarks", icon: Bookmark },
-    { label: "Create", href: "/create", icon: PenSquare },
-    { label: "Gifts", href: "/gifts", icon: Gift },
-    { label: "Rewards", href: "/rewards", icon: Trophy },
-    { label: "Stickers", href: "/stickers", icon: Sticker },
-    { label: "Premium", href: "/premium", icon: Crown },
-    { label: "Settings", href: "/settings", icon: Settings },
-  ],
-};
-
-const STUDIO: Section = {
+const STUDIO: AccountNavSection = {
   title: "Studio",
   items: [
     { label: "Studio", href: "/studio", icon: Sparkles },
@@ -118,7 +95,7 @@ const STUDIO: Section = {
   ],
 };
 
-const HELP: Section = {
+const HELP: AccountNavSection = {
   title: "Help",
   items: [
     { label: "Help", href: "/help", icon: CircleHelp },
@@ -130,7 +107,7 @@ const HELP: Section = {
   ],
 };
 
-const GAMES: Section = {
+const GAMES: AccountNavSection = {
   title: "Games",
   items: [
     { label: "Games", href: "/games", icon: Gamepad2 },
@@ -141,25 +118,40 @@ const GAMES: Section = {
   ],
 };
 
-export function sectionForPath(pathname: string): Section | null {
+type SectionKind = "you" | "admin" | "mod" | "settings" | "studio" | "help" | "games";
+
+function sectionKindForPath(pathname: string): SectionKind | null {
   const p = pathname.replace(/\/+$/, "") || "/";
-  if (p === "/admin") return ADMIN;
-  if (p === "/mod") return MOD;
-  if (p.startsWith("/settings")) return SETTINGS;
-  if (p === "/studio/music") return STUDIO;
-  if (["/help", "/support", "/reporting", "/report", "/code-of-conduct", "/conduct", "/appeal"].includes(p)) return HELP;
-  if (["/games", "/games/licenses", "/flux-rec"].includes(p)) return GAMES;
+  if (p === "/admin") return "admin";
+  if (p === "/mod") return "mod";
+  if (p.startsWith("/settings")) return "settings";
+  if (p === "/studio/music") return "studio";
+  if (["/help", "/support", "/reporting", "/report", "/code-of-conduct", "/conduct", "/appeal"].includes(p)) return "help";
+  if (["/games", "/games/licenses", "/flux-rec"].includes(p)) return "games";
+  // NOTE: /messages deliberately absent — full-page inbox, no sidebar.
   if (
-    ["/explore", "/notifications", "/messages", "/activity", "/groups", "/group", "/lists", "/bookmarks", "/create", "/gifts", "/rewards", "/stickers", "/premium"].includes(p)
+    ["/explore", "/notifications", "/messages", "/activity", "/clubs", "/club", "/groups", "/group", "/lists", "/bookmarks", "/create", "/gifts", "/rewards", "/stickers", "/premium"].includes(p)
   )
-    return YOU;
+    return "you";
   return null;
 }
 
+const KIND_SECTION: Record<Exclude<SectionKind, "you">, AccountNavSection> = {
+  admin: ADMIN,
+  mod: MOD,
+  settings: SETTINGS,
+  studio: STUDIO,
+  help: HELP,
+  games: GAMES,
+};
+
 export function SectionSidebarLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
-  const section = sectionForPath(pathname);
+  const router = useRouter();
+  const { user, profile, signOut } = useAuth();
+  const kind = sectionKindForPath(pathname);
   const [adminTab, setAdminTab] = useState<string>("overview");
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     const read = () =>
@@ -169,43 +161,68 @@ export function SectionSidebarLayout({ children }: { children: React.ReactNode }
     return () => window.removeEventListener("popstate", read);
   }, [pathname]);
 
-  if (!section) return <>{children}</>;
-  const routePath = pathname.replace(/\/+$/, "") || "/";
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  if (!kind) return <>{children}</>;
+
+  const signedIn = Boolean(user && profile?.username);
+  const account = accountSections(
+    signedIn ? profile!.username : null,
+    Boolean(profile?.isAdmin || profile?.isOwner),
+  );
+  const sections: AccountNavSection[] =
+    kind === "you" ? account : [KIND_SECTION[kind], ...account];
+  const title = kind === "you" ? "You" : KIND_SECTION[kind].title;
+  const doSignOut = () => {
+    void signOut().then(() => router.replace("/login"));
+  };
 
   return (
     <div className="rn-section">
-      <aside className="rn-side" aria-label={section.title}>
-        <p className="rn-side-title">{section.title}</p>
-        <nav className="rn-side-nav rn-section-nav">
-          {section.items.map((item) => {
-            const itemPath = item.href.split("?")[0].replace(/\/+$/, "") || "/";
-            const active = item.tab
-              ? routePath === "/admin" && adminTab === item.tab
-              : routePath === itemPath;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href + item.label}
-                href={item.href}
-                className={active ? "is-active" : ""}
-                aria-current={active ? "page" : undefined}
-                onClick={() => {
-                  if (item.tab) {
-                    setAdminTab(item.tab);
-                    window.dispatchEvent(
-                      new CustomEvent("flux-admin-tab", { detail: item.tab }),
-                    );
-                  }
-                }}
-              >
-                <Icon size={20} aria-hidden="true" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+      <aside className="rn-side" aria-label={title}>
+        {/* Desktop: identity header + vertical section nav + sign out. */}
+        <div className="rn-side-desktop">
+          {signedIn ? <AccountIdentity /> : <p className="rn-side-title">{title}</p>}
+          <AccountNavSections
+            sections={sections}
+            pathname={pathname}
+            activeTab={adminTab}
+            onSignOut={signedIn ? doSignOut : undefined}
+          />
+        </div>
+        {/* Phone: slim identity bar; Menu opens the shared drawer. */}
+        <div className="rn-side-phonebar">
+          {signedIn ? (
+            <AccountIdentity compact />
+          ) : (
+            <span className="rn-side-phonebar-title">{title}</span>
+          )}
+          <button
+            type="button"
+            className="rn-side-menu-btn"
+            aria-label="Open menu"
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            aria-controls="rn-drawer"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu size={22} aria-hidden="true" />
+            <span>Menu</span>
+          </button>
+        </div>
       </aside>
       <div className="rn-section-main rn-internal">{children}</div>
+      {drawerOpen ? (
+        <AccountDrawer
+          pathname={pathname}
+          signedIn={signedIn}
+          sections={sections}
+          onClose={() => setDrawerOpen(false)}
+          onSignOut={doSignOut}
+        />
+      ) : null}
     </div>
   );
 }

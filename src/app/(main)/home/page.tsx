@@ -13,10 +13,18 @@ import type { PostWithAuthor } from "@/types";
 import { SafeImg } from "@/components/shared/safe-img";
 import {
   fetchFluxRecRooms,
+  fetchPublicPhotoFeed,
   formatCompact,
+  type FluxRecPhoto,
   type FluxRecRoom,
 } from "@/data/flux-rec-rooms";
-import { roomPath } from "@/lib/routes";
+import { photoPath, profilePath, roomPath } from "@/lib/routes";
+import {
+  PHOTO_FEED_SIZES,
+  PHOTO_FEED_SRCSET,
+  photoSrcSet,
+  photoVariant,
+} from "@/lib/photo-url";
 
 type FeedTab = "foryou" | "following";
 type FeedCache = { posts: PostWithAuthor[]; savedAt: number };
@@ -70,11 +78,24 @@ export default function HomePage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<FeedTab>("foryou");
   const [posts, setPosts] = useState<PostWithAuthor[]>([]);
+  // Public in-game camera photos, merged into For You by date: marking
+  // a photo Public + Save in game posts it here with its caption.
+  const [gamePhotos, setGamePhotos] = useState<FluxRecPhoto[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPublicPhotoFeed(20)
+      .then((list) => alive && list && setGamePhotos(list))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const cursorRef = useRef<QueryDocumentSnapshot | null>(null);
   const hasMoreRef = useRef(true);
   const loadingMoreRef = useRef(false);
@@ -263,11 +284,14 @@ export default function HomePage() {
     <div className="rn-home">
       {/* 3 hero/banner cards, rec.net home structure */}
       <section className="rn-hero-row" aria-label="Highlights">
+        {/* Local poster fallbacks: hero cards must render on phone even
+            when the rooms feed is slow or remote room art fails. */}
         <Link href="/creators" className="rn-hero-card">
           <SafeImg
-            src={featuredRooms[1]?.imageUrl || assetUrl("/game-thumbs/22eefa3219f046fd9e2090814650ede3.png")}
-            fallbackSrc="/game-thumbs/22eefa3219f046fd9e2090814650ede3.png"
+            src={featuredRooms[1]?.imageUrl || assetUrl("/game-thumbs/DormRoomBucket.png")}
+            fallbackSrc={assetUrl("/game-thumbs/DormRoomBucket.png")}
             alt=""
+            loading="eager"
             className="rn-hero-art"
           />
           <span className="rn-hero-label">
@@ -277,9 +301,11 @@ export default function HomePage() {
         <Link href="/download/" className="rn-hero-card">
           <SafeImg
             src={heroRoom?.imageUrl || assetUrl("/game-thumbs/FluxRecPoster.jpg")}
-            fallbackSrc="/game-thumbs/FluxRecPoster.jpg"
+            fallbackSrc={assetUrl("/game-thumbs/FluxRecPoster.jpg")}
             alt=""
+            loading="eager"
             className="rn-hero-art"
+            fetchPriority="high"
           />
           <span className="rn-hero-label">
             <b>Download For Free</b> <ChevronRight size={18} />
@@ -287,9 +313,10 @@ export default function HomePage() {
         </Link>
         <Link href="/events" className="rn-hero-card">
           <SafeImg
-            src={featuredRooms[2]?.imageUrl || assetUrl("/game-thumbs/93a53ced93a04f658795a87f4a4aab85.png")}
-            fallbackSrc="/game-thumbs/93a53ced93a04f658795a87f4a4aab85.png"
+            src={featuredRooms[2]?.imageUrl || assetUrl("/game-thumbs/DefaultRoomImage.png")}
+            fallbackSrc={assetUrl("/game-thumbs/DefaultRoomImage.png")}
             alt=""
+            loading="eager"
             className="rn-hero-art"
           />
           <span className="rn-hero-label">
@@ -423,7 +450,7 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
-          ) : posts.length === 0 && error ? null : posts.length === 0 ? (
+          ) : posts.length === 0 && (tab !== "foryou" || gamePhotos.length === 0) ? (
             <div className="rn-empty">
               <h3>
                 {tab === "following"
@@ -439,10 +466,16 @@ export default function HomePage() {
             </div>
           ) : (
             <div>
-              {posts.map((post) => (
+              {(tab === "foryou"
+                ? mergeFeed(posts, gamePhotos)
+                : posts.map((post) => ({ kind: "post" as const, post, at: postTime(post) }))
+              ).map((item) =>
+                item.kind === "photo" ? (
+                  <FeedPhotoCard key={`photo-${item.photo.id}`} photo={item.photo} />
+                ) : (
                 <PostCard
-                  key={post.id}
-                  post={post}
+                  key={item.post.id}
+                  post={item.post}
                   onChange={(updated) =>
                     setPostList((previous) =>
                       updated.isDeleted
@@ -453,7 +486,8 @@ export default function HomePage() {
                     )
                   }
                 />
-              ))}
+                )
+              )}
             </div>
           )}
 
@@ -481,5 +515,83 @@ export default function HomePage() {
         </section>
       </div>
     </div>
+  );
+}
+
+function postTime(post: PostWithAuthor): number {
+  const raw = post.createdAt as unknown;
+  if (typeof raw === "number") return raw;
+  if (raw && typeof raw === "object" && "toMillis" in raw)
+    return (raw as { toMillis: () => number }).toMillis();
+  return 0;
+}
+
+type FeedItem =
+  | { kind: "post"; post: PostWithAuthor; at: number }
+  | { kind: "photo"; photo: FluxRecPhoto; at: number };
+
+/** Posts + public in-game photos, newest first; a photo already posted
+ *  to the feed from the profile shows once (as the post). */
+function mergeFeed(
+  posts: PostWithAuthor[],
+  photos: FluxRecPhoto[]
+): FeedItem[] {
+  const postedKeys = new Set(
+    posts.flatMap((post) =>
+      (post.media ?? []).map((m) => m.url.split("?")[0])
+    )
+  );
+  const items: FeedItem[] = posts.map((post) => ({
+    kind: "post",
+    post,
+    at: postTime(post),
+  }));
+  for (const photo of photos) {
+    if (postedKeys.has(photo.url.split("?")[0])) continue;
+    items.push({
+      kind: "photo",
+      photo,
+      at: photo.createdAt ? Date.parse(photo.createdAt) || 0 : 0,
+    });
+  }
+  return items.sort((a, b) => b.at - a.at);
+}
+
+function FeedPhotoCard({ photo }: { photo: FluxRecPhoto }) {
+  return (
+    <article className="rn-skel-card rn-feed-photo">
+      <Link href={photoPath(photo.id)} aria-label="View photo">
+        <SafeImg
+          src={photoVariant(photo.url, 1024)}
+          srcSet={photoSrcSet(photo.url, PHOTO_FEED_SRCSET) || undefined}
+          sizes={PHOTO_FEED_SIZES}
+          alt={photo.caption || "In-game photo"}
+          errorLabel="Photo unavailable"
+        />
+      </Link>
+      <div className="rn-feed-photo-meta">
+        {photo.username ? (
+          <Link href={profilePath(photo.username)}>
+            <b>@{photo.username}</b>
+          </Link>
+        ) : (
+          <b>Flux Rec</b>
+        )}
+        {photo.roomName ? (
+          <Link href={roomPath(photo.roomName)} className="rn-room-name">
+            ^{photo.roomName.replace(/^\^/, "")}
+          </Link>
+        ) : null}
+        {photo.createdAt ? (
+          <small>{new Date(photo.createdAt).toLocaleDateString()}</small>
+        ) : null}
+        {typeof photo.cheers === "number" ? (
+          <small>{photo.cheers} cheers</small>
+        ) : null}
+      </div>
+      {photo.caption ? (
+        <p className="rn-feed-photo-caption">{photo.caption}</p>
+      ) : null}
+    </article>
   );
 }

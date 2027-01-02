@@ -121,6 +121,8 @@ export async function setUserVerified(
   await updateDoc(doc(db, "users", targetUid), {
     isVerified,
     verifiedType: isVerified ? verifiedType : null,
+    // Provenance: only an explicit admin grant may show the check.
+    verifiedSource: isVerified ? "admin" : null,
     updatedAt: serverTimestamp(),
   });
   await logAdmin(adminId, "set_verified", targetUid, { isVerified, verifiedType });
@@ -357,6 +359,7 @@ export async function claimFirstAdmin(uid: string): Promise<boolean> {
     isOwner: true,
     isVerified: true,
     verifiedType: "flux",
+    verifiedSource: "owner",
     updatedAt: serverTimestamp(),
   });
   return true;

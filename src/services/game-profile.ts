@@ -165,46 +165,71 @@ const cache = new Map<number, Promise<PublicGameProfile | null>>();
 
 /**
  * Fetch (once per account per session) the public game profile.
- * Cloudflare first (CMO's profile/public hardcodes friendCount 0),
- * CMO backup second, bare /account identity for banner/avatar —
- * merging so a stats-only answer still gets its banner/avatar from the
- * identity endpoint and vice versa.
+ * The Cloudflare profile and the bare /account identity are fetched
+ * IN PARALLEL (they used to run one after the other, each with a 6s
+ * timeout, so a slow backend blocked profile/feed paint for up to
+ * ~18s with the CMO fallback). CMO is only asked when the parallel
+ * pair is incomplete. A 2-minute session cache paints repeat visits
+ * instantly while a refresh runs behind it.
  */
+const GAME_PROFILE_TIMEOUT_MS = 2500;
+const SESSION_CACHE_MS = 2 * 60_000;
+
+function readSessionCache(accountId: number): PublicGameProfile | null {
+  try {
+    const raw = sessionStorage.getItem(`flux-game-profile-${accountId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { at: number; profile: PublicGameProfile };
+    return Date.now() - parsed.at < SESSION_CACHE_MS ? parsed.profile : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache(profile: PublicGameProfile): void {
+  try {
+    sessionStorage.setItem(
+      `flux-game-profile-${profile.accountId}`,
+      JSON.stringify({ at: Date.now(), profile })
+    );
+  } catch {
+    /* private browsing */
+  }
+}
+
 export async function fetchPublicGameProfile(
   accountId: number,
   opts: { includeSubscriberCount?: boolean } = {}
 ): Promise<PublicGameProfile | null> {
+  const subscriberPromise = opts.includeSubscriberCount
+    ? fetchSubscriberCount(accountId)
+    : Promise.resolve(null);
   const baseProfile = await fetchPublicGameProfileBase(accountId);
-  if (
-    !baseProfile ||
-    !opts.includeSubscriberCount ||
-    baseProfile.subscriberCount !== null
-  )
-    return baseProfile;
-  // Game subscriber count: player_subscription table, served by the
-  // clubs worker on Cloudflare (host not in site config) and mirrored
-  // by the CMO backup at the same path. Bare integer or DTO. Only the
-  // profile page asks for it — post-author identity heals must not
-  // burn an extra request per author.
+  if (!baseProfile) return baseProfile;
+  if (baseProfile.subscriberCount !== null) return baseProfile;
+  const n = await subscriberPromise;
+  return n !== null ? { ...baseProfile, subscriberCount: n } : baseProfile;
+}
+
+async function fetchSubscriberCount(accountId: number): Promise<number | null> {
+  // Game subscriber count: player_subscription table, mirrored by the
+  // CMO backup. Bare integer or DTO. Only the profile page asks for
+  // it — post-author identity heals must not burn a request per author.
   try {
     const res = await fetch(
       `${getCmoApiBase()}/subscription/subscriberCount/${accountId}`,
-      { signal: AbortSignal.timeout(6000) }
+      { signal: AbortSignal.timeout(GAME_PROFILE_TIMEOUT_MS) }
     );
-    if (res.ok) {
-      const body: unknown = await res.json();
-      const n =
-        typeof body === "number"
-          ? body
-          : isRec(body)
-            ? num(body.subscriberCount, body.SubscriberCount)
-            : null;
-      if (n !== null) return { ...baseProfile, subscriberCount: n };
-    }
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    return typeof body === "number"
+      ? body
+      : isRec(body)
+        ? num(body.subscriberCount, body.SubscriberCount)
+        : null;
   } catch {
-    /* site follower count remains the displayed fallback */
+    return null;
   }
-  return baseProfile;
 }
 
 function fetchPublicGameProfileBase(
@@ -212,6 +237,7 @@ function fetchPublicGameProfileBase(
 ): Promise<PublicGameProfile | null> {
   let hit = cache.get(accountId);
   if (!hit) {
+    const sessionHit = readSessionCache(accountId);
     hit = (async () => {
       const holder: { best: PublicGameProfile | null } = { best: null };
       const consider = (data: unknown) => {
@@ -247,17 +273,20 @@ function fetchPublicGameProfileBase(
         base ? `${base}/fluxsocial/profile/public/${accountId}` : null,
         `https://accounts.ripo-ripoteam.workers.dev/account/${accountId}`,
       ].filter(Boolean) as string[];
-      for (const url of urls) {
-        if (holder.best?.username && holder.best?.level !== null && holder.best?.bannerUrl) break;
-        try {
-          const res = await fetch(url, {
-            signal: AbortSignal.timeout(6000),
-          });
-          if (res.ok) consider(await res.json());
-        } catch {
-          /* CMO below */
-        }
-      }
+      // Parallel, priority-ordered merge: profile/public first.
+      const bodies = await Promise.all(
+        urls.map(async (url) => {
+          try {
+            const res = await fetch(url, {
+              signal: AbortSignal.timeout(GAME_PROFILE_TIMEOUT_MS),
+            });
+            return res.ok ? await res.json().catch(() => null) : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      for (const body of bodies) consider(body);
       if (!holder.best?.username || holder.best?.bannerUrl === null || holder.best?.level === null) {
         const cmo = await fetchCmoRead<unknown>(
           `/fluxsocial/profile/public/${accountId}`,
@@ -265,13 +294,18 @@ function fetchPublicGameProfileBase(
         ).catch(() => null);
         consider(cmo);
       }
-      return holder.best;
+      const result = holder.best ?? sessionHit;
+      if (result) writeSessionCache(result);
+      return result;
     })();
     cache.set(accountId, hit);
     // A total miss (backend down) must not poison the session cache.
     void hit.then((v) => {
       if (!v && cache.get(accountId) === hit) cache.delete(accountId);
     });
+    // Paint from the session cache immediately; the fetch above
+    // refreshes the cache for the next paint.
+    if (sessionHit) return Promise.resolve(sessionHit);
   }
   return hit;
 }

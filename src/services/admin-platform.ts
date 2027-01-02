@@ -47,7 +47,7 @@ export async function adminSetPlan(
       limit: plan.askAILimit,
       resetAt: new Date(Date.now() + 7 * 86_400_000),
     },
-    ...(premium ? { isVerified: true, verifiedType: "flux" } : {}),
+    // Setting a plan never grants verification (admin/game grant only).
     updatedAt: serverTimestamp(),
   });
   await writeLog(adminId, "set_flux_plan", targetUid, { tier, days });

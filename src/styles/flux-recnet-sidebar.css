@@ -1,0 +1,145 @@
+/* Lane J (2027-01-02): rec.net account sidebar + phone drawer.
+   One implementation (account-drawer.tsx) for desktop internal pages
+   and the phone drawer. Replaces the "You" chip grid. Accent Flux blue
+   #1d9bf0; surfaces use --rn-* variables so lane I's light theme can
+   retoken without touching these rules (html.light overrides below). */
+
+.rn-shell {
+  --rn-side-bg: #1d1d1d;
+  --rn-side-panel: #232323;
+  --rn-side-card: #303030;
+  --rn-side-line: #424242;
+  --rn-side-text: #fff;
+  --rn-side-grey: #bdbdbd;
+  --rn-side-hover: rgba(255, 255, 255, .08);
+  --rn-side-active-bg: rgba(29, 155, 240, .14);
+}
+html.light .rn-shell {
+  --rn-side-bg: #fff;
+  --rn-side-panel: #fff;
+  --rn-side-card: #f0f3f5;
+  --rn-side-line: #cfd9de;
+  --rn-side-text: #0f1419;
+  --rn-side-grey: #536471;
+  --rn-side-hover: rgba(15, 20, 25, .06);
+  --rn-side-active-bg: rgba(29, 155, 240, .12);
+}
+
+/* ---- Identity header (avatar + name) ---- */
+.rn-shell .rn-drawer-identity {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 12px 8px; border-radius: 12px; color: var(--rn-side-text);
+  text-decoration: none;
+}
+.rn-shell .rn-drawer-identity:hover { background: var(--rn-side-hover); }
+.rn-shell .rn-drawer-identity > span { min-width: 0; display: flex; flex-direction: column; }
+.rn-shell .rn-drawer-identity b {
+  font-size: 17px; font-weight: 800; line-height: 1.25;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rn-shell .rn-drawer-identity small {
+  font-size: 14px; color: var(--rn-side-grey);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rn-shell .rn-drawer-identity.is-compact { padding: 6px 8px; flex: 1; }
+.rn-shell .rn-drawer-identity.is-compact b { font-size: 15.5px; }
+.rn-shell .rn-drawer-identity.is-compact small { font-size: 13px; }
+
+/* ---- Section nav rows (sidebar + drawer share these) ---- */
+.rn-shell .rn-drawer-nav { display: flex; flex-direction: column; }
+.rn-shell .rn-drawer-section { display: flex; flex-direction: column; }
+.rn-shell .rn-drawer-section-title {
+  margin: 18px 8px 4px; font-size: 12px; font-weight: 800;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--rn-side-grey);
+}
+.rn-shell .rn-drawer-section:first-child .rn-drawer-section-title { margin-top: 8px; }
+.rn-shell .rn-drawer-nav a,
+.rn-shell .rn-drawer-nav button {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  min-height: 52px; padding: 12px 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--rn-side-text); text-align: left;
+  font-family: "Noto Sans", Roboto, sans-serif; font-size: 16px; font-weight: 600;
+  line-height: 24px; text-decoration: none; cursor: pointer;
+}
+.rn-shell .rn-drawer-nav a:hover,
+.rn-shell .rn-drawer-nav button:hover { background: var(--rn-side-hover); }
+.rn-shell .rn-drawer-nav a.is-active {
+  color: #1d9bf0; background: var(--rn-side-active-bg);
+  box-shadow: inset 3px 0 0 #1d9bf0;
+}
+.rn-shell .rn-drawer-nav svg { flex: none; }
+.rn-shell .rn-drawer-nav span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rn-shell .rn-drawer-divider {
+  border: 0; border-top: 1px solid var(--rn-side-line); margin: 14px 8px 6px;
+}
+.rn-shell .rn-drawer-signout { color: var(--rn-side-text); }
+
+/* ---- Desktop internal sidebar ---- */
+.rn-shell .rn-side-phonebar { display: none; }
+.rn-shell .rn-side-desktop { display: block; }
+.rn-shell .rn-side .rn-drawer-identity { margin-bottom: 4px; }
+
+/* ---- Phone: identity bar + drawer (no chip grid) ---- */
+@media (max-width: 900px) {
+  .rn-shell .rn-section { grid-template-columns: 1fr; gap: 12px; padding: 12px 14px 24px; }
+  .rn-shell .rn-side { position: static; }
+  .rn-shell .rn-side-desktop { display: none; }
+  .rn-shell .rn-side-phonebar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px; border: 1px solid var(--rn-side-line); border-radius: 14px;
+    background: var(--rn-side-panel); color: var(--rn-side-text);
+  }
+  .rn-shell .rn-side-phonebar-title {
+    flex: 1; min-width: 0; padding-left: 8px;
+    font-family: Jost, Roboto, sans-serif; font-size: 20px; font-weight: 700;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .rn-shell .rn-side-menu-btn {
+    flex: none; display: inline-flex; align-items: center; gap: 7px;
+    min-height: 44px; padding: 9px 16px; border-radius: 999px; border: 0;
+    background: #1d9bf0; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer;
+  }
+}
+
+/* ---- Drawer ---- */
+.rn-shell .rn-drawer-overlay {
+  position: fixed; inset: 0; z-index: 95; border: 0; padding: 0;
+  background: rgba(0, 0, 0, .62); cursor: pointer;
+}
+.rn-shell .rn-drawer {
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 96;
+  width: min(320px, 86vw); overflow-y: auto; overscroll-behavior: contain;
+  padding: calc(10px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+  background: var(--rn-side-panel); color: var(--rn-side-text);
+  border-right: 1px solid var(--rn-side-line);
+  box-shadow: 18px 0 44px rgba(0, 0, 0, .45);
+  animation: rn-drawer-in .22s ease-out;
+}
+@keyframes rn-drawer-in { from { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .rn-shell .rn-drawer { animation: none; }
+}
+.rn-shell .rn-drawer-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 2px 8px;
+}
+.rn-shell .rn-drawer-close {
+  display: grid; place-items: center; width: 42px; height: 42px;
+  border: 0; border-radius: 999px; background: transparent;
+  color: var(--rn-side-text); cursor: pointer;
+}
+.rn-shell .rn-drawer-close:hover { background: var(--rn-side-hover); }
+.rn-shell .rn-drawer .rn-drawer-identity {
+  border: 1px solid var(--rn-side-line); background: var(--rn-side-card);
+  padding: 12px; margin-bottom: 6px;
+}
+.rn-shell .rn-drawer-auth { display: grid; gap: 10px; margin: 4px 0 10px; }
+.rn-shell .rn-drawer-auth a {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; border-radius: 999px; font-weight: 800; font-size: 15.5px;
+  text-decoration: none;
+}
+.rn-shell .rn-drawer-auth .is-primary { background: #1d9bf0; color: #fff; }
+.rn-shell .rn-drawer-auth .is-outline {
+  border: 1px solid var(--rn-side-line); color: var(--rn-side-text);
+}

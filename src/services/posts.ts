@@ -69,9 +69,19 @@ async function getAuthorCached(uid: string) {
   return profile;
 }
 const interactionCache = new Map<string, { likes: Set<string>; bookmarks: Set<string>; reposts: Set<string>; at: number }>();
+const interactionInflight = new Map<string, Promise<{ likes: Set<string>; bookmarks: Set<string>; reposts: Set<string>; at: number }>>();
 async function getInteractionSets(uid: string) {
   const hit = interactionCache.get(uid);
   if (hit && Date.now() - hit.at < 60_000) return hit;
+  const inflight = interactionInflight.get(uid);
+  if (inflight) return inflight;
+  const promise = loadInteractionSets(uid).finally(() =>
+    interactionInflight.delete(uid)
+  );
+  interactionInflight.set(uid, promise);
+  return promise;
+}
+async function loadInteractionSets(uid: string) {
   const [likes, bookmarks, reposts] = await Promise.all([
     getDocs(collection(db, "users", uid, "likes")).catch(() => null),
     getDocs(collection(db, "users", uid, "bookmarks")).catch(() => null),
@@ -92,22 +102,20 @@ async function attachAuthors(
   currentUid?: string | null
 ): Promise<PostWithAuthor[]> {
   const authorIds = [...new Set(posts.map((p) => p.authorId))];
-  const authors = await Promise.all(authorIds.map((id) => getAuthorCached(id)));
+  const [authors, sets] = await Promise.all([
+    Promise.all(authorIds.map((id) => getAuthorCached(id))),
+    currentUid
+      ? getInteractionSets(currentUid).catch(() => null)
+      : Promise.resolve(null),
+  ]);
   const authorMap = new Map(
     authors.filter(Boolean).map((a) => [a!.uid, a!])
   );
-
   const enriched = await Promise.all(
     posts.map(async (post) => {
-      let likedByMe = false;
-      let bookmarkedByMe = false;
-      let repostedByMe = false;
-      if (currentUid) {
-        const sets = await getInteractionSets(currentUid);
-        likedByMe = sets.likes.has(post.id);
-        bookmarkedByMe = sets.bookmarks.has(post.id);
-        repostedByMe = sets.reposts.has(post.id);
-      }
+      const likedByMe = sets?.likes.has(post.id) ?? false;
+      const bookmarkedByMe = sets?.bookmarks.has(post.id) ?? false;
+      const repostedByMe = sets?.reposts.has(post.id) ?? false;
 
       let quotedPost: PostWithAuthor | null = null;
       if (post.quoteOfId) {
@@ -116,7 +124,7 @@ async function attachAuthors(
           const qp = mapPost(qSnap.id, qSnap.data());
           quotedPost = {
             ...qp,
-            author: (await getUser(qp.authorId)) ?? null,
+            author: (await getAuthorCached(qp.authorId)) ?? null,
           };
         }
       }
@@ -306,15 +314,14 @@ export async function getForYouFeed(
   lastDoc: QueryDocumentSnapshot | null;
   hasMore: boolean;
 }> {
+  // Muted list loads alongside the first posts page instead of
+  // blocking it; it is only needed when filtering candidates.
+  const mutedPromise: Promise<Set<string>> = currentUid
+    ? getUser(currentUid)
+        .then((me) => new Set(me?.mutedUserIds || []))
+        .catch(() => new Set<string>())
+    : Promise.resolve(new Set<string>());
   let muted = new Set<string>();
-  if (currentUid) {
-    try {
-      const me = await getUser(currentUid);
-      muted = new Set(me?.mutedUserIds || []);
-    } catch {
-      /* ignore */
-    }
-  }
   const batchSize = Math.max(40, pageSize + 1);
   const candidates: Array<{ post: Post; snapshot: QueryDocumentSnapshot }> = [];
   let scanCursor = cursor ?? null;
@@ -353,6 +360,7 @@ export async function getForYouFeed(
       snap = await getDocs(query(collection(db, "posts"), ...constraints));
     }
 
+    muted = await mutedPromise;
     for (const snapshot of snap.docs) {
       const post = mapPost(snapshot.id, snapshot.data());
       const publicPost =
@@ -396,36 +404,32 @@ export async function getFollowingFeed(
     chunks.push(authorIds.slice(i, i + 10));
   }
 
-  const all: Post[] = [];
-  for (const chunk of chunks) {
-    try {
-      const snap = await getDocs(
-        query(
-          collection(db, "posts"),
-          where("authorId", "in", chunk),
-          where("isDeleted", "==", false),
-          where("isDraft", "==", false),
-          where("visibility", "==", "public"),
-          orderBy("createdAt", "desc"),
-          limit(pageSize)
-        )
-      );
-      all.push(...snap.docs.map((d) => mapPost(d.id, d.data())));
-    } catch {
-      const snap = await getDocs(
-        query(
-          collection(db, "posts"),
-          where("authorId", "in", chunk),
-          limit(pageSize)
-        )
-      );
-      all.push(
-        ...snap.docs
+  const chunkResults = await Promise.all(
+    chunks.map(async (chunk): Promise<Post[]> => {
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, "posts"),
+            where("authorId", "in", chunk),
+            where("isDeleted", "==", false),
+            where("isDraft", "==", false),
+            where("visibility", "==", "public"),
+            orderBy("createdAt", "desc"),
+            limit(pageSize)
+          )
+        );
+        return snap.docs.map((d) => mapPost(d.id, d.data()));
+      } catch {
+        const snap = await getDocs(
+          query(collection(db, "posts"), where("authorId", "in", chunk), limit(pageSize))
+        );
+        return snap.docs
           .map((d) => mapPost(d.id, d.data()))
-          .filter((p) => !p.isDeleted && !p.isDraft)
-      );
-    }
-  }
+          .filter((p) => !p.isDeleted && !p.isDraft);
+      }
+    })
+  );
+  const all: Post[] = chunkResults.flat();
 
   all.sort((a, b) => {
     const ta = a.createdAt?.toMillis?.() ?? 0;
@@ -445,10 +449,12 @@ export async function getUserPosts(
     const likesSnap = await getDocs(
       query(collection(db, "users", authorId, "likes"), limit(50))
     );
+    const liked = await Promise.all(
+      likesSnap.docs.map((d) => getDoc(doc(db, "posts", d.id)).catch(() => null))
+    );
     const posts: Post[] = [];
-    for (const d of likesSnap.docs) {
-      const p = await getDoc(doc(db, "posts", d.id));
-      if (p.exists()) posts.push(mapPost(p.id, p.data()));
+    for (const p of liked) {
+      if (p?.exists()) posts.push(mapPost(p.id, p.data()));
     }
     return attachAuthors(posts, currentUid);
   }

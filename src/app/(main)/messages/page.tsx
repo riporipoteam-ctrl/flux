@@ -15,6 +15,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Image as ImageIcon,
   Loader2,
   Mail,
   PenSquare,
@@ -26,18 +27,21 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import {
+  canMessageThread,
   findGamePlayerByUsername,
+  FRIENDS_ONLY_MESSAGE,
   GameMessagesError,
   getGamePlayers,
   getGameThread,
   isThreadUnread,
+  listGameFriends,
   listGameThreads,
   markGameThreadRead,
   mergeMessages,
+  messagePreviewText,
   myGameAccountId,
   openGameThread,
   renderMentions,
-  searchGamePlayers,
   sendGameMessage,
   type GameMessage,
   type GamePlayer,
@@ -139,6 +143,13 @@ function MessagesInner() {
   const [selected, setSelected] = useState<GamePlayer[]>([]);
   const [groupName, setGroupName] = useState("");
   const [opening, setOpening] = useState(false);
+  // Friends-only messaging: actual game friends, null while unknown
+  // (older backend without /friends — server still enforces on send).
+  const [friends, setFriends] = useState<GamePlayer[] | null>(null);
+  const friendIds = useMemo(
+    () => (friends ? new Set(friends.map((f) => f.accountId)) : null),
+    [friends]
+  );
   const bottomRef = useRef<HTMLDivElement>(null);
   const activeIdRef = useRef<number | null>(activeId);
   activeIdRef.current = activeId;
@@ -223,6 +234,16 @@ function MessagesInner() {
     (async () => {
       try {
         await refreshThreads();
+        void listGameFriends()
+          .then(({ friends: list }) => {
+            setFriends(list);
+            setPlayers((prev) => {
+              const next = new Map(prev);
+              for (const f of list) next.set(f.accountId, f);
+              return next;
+            });
+          })
+          .catch(() => setFriends(null));
         if (cancelled) return;
         setError(null);
         if (!deepLinkHandled.current && (deepPlayer || deepTo)) {
@@ -234,6 +255,17 @@ function MessagesInner() {
               : null;
           if (cancelled) return;
           if (target && target.accountId !== myGameAccountId()) {
+            // Friends-only: never open/create a DM with a non-friend.
+            const knownFriends = await listGameFriends()
+              .then(({ friends: list }) => new Set(list.map((f) => f.accountId)))
+              .catch(() => null);
+            if (knownFriends && !knownFriends.has(target.accountId)) {
+              toast.error(
+                `You can only message friends — add @${target.username} as a friend in Flux Rec first.`
+              );
+              router.replace("/messages");
+              return;
+            }
             const { thread } = await openGameThread([target.accountId]);
             if (cancelled) return;
             setPlayers((p) => new Map(p).set(target.accountId, target));
@@ -266,6 +298,10 @@ function MessagesInner() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, authLoading]);
+
+  useEffect(() => {
+    setActiveId(deepThread);
+  }, [deepThread]);
 
   /* Load the open thread, then poll it (in-game messages appear here). */
   useEffect(() => {
@@ -302,36 +338,29 @@ function MessagesInner() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, activeId]);
 
-  /* Player search (all game accounts, game-only included). */
+  /* Friends-only: search/compose only ever list actual game friends. */
+  const filterFriends = useCallback(
+    (query: string) => {
+      const q = query.trim().replace(/^@/, "").toLowerCase();
+      const pool = friends ?? [];
+      return pool
+        .filter(
+          (f) =>
+            !q ||
+            f.username.toLowerCase().includes(q) ||
+            f.displayName.toLowerCase().includes(q)
+        )
+        .slice(0, 30);
+    },
+    [friends]
+  );
   useEffect(() => {
-    const query = search.trim();
-    if (!query) {
-      setResults([]);
-      return;
-    }
-    setSearching(true);
-    const timer = window.setTimeout(() => {
-      searchGamePlayers(query)
-        .then((found) => setResults(found.filter((p) => p.accountId !== me).slice(0, 8)))
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false));
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [search, me]);
-
+    setResults(search.trim() ? filterFriends(search).slice(0, 8) : []);
+    setSearching(false);
+  }, [search, filterFriends]);
   useEffect(() => {
-    const query = composeSearch.trim();
-    if (!query) {
-      setComposeResults([]);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      searchGamePlayers(query)
-        .then((found) => setComposeResults(found.filter((p) => p.accountId !== me).slice(0, 10)))
-        .catch(() => setComposeResults([]));
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [composeSearch, me]);
+    setComposeResults(filterFriends(composeSearch).slice(0, 30));
+  }, [composeSearch, filterFriends, composeOpen]);
 
   const openWith = async (targets: GamePlayer[], name?: string) => {
     if (opening || targets.length === 0) return;
@@ -376,6 +405,7 @@ function MessagesInner() {
       moderationState: 0,
       text: clean,
       type: 0,
+      attachment: null,
       system: false,
     };
     setMessages((prev) => [...prev, optimistic]);
@@ -480,17 +510,17 @@ function MessagesInner() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search players"
-            aria-label="Search players"
+            placeholder="Search friends"
+            aria-label="Search friends"
           />
         </div>
         {search.trim() ? (
           <ul className="fm-results">
             {searching ? (
-              <li style={{ padding: "12px 14px", color: "#b8b8b8", fontSize: 14 }}>Searching players…</li>
+              <li style={{ padding: "12px 14px", color: "var(--fm-grey)", fontSize: 14 }}>Searching friends…</li>
             ) : results.length === 0 ? (
-              <li style={{ padding: "12px 14px", color: "#b8b8b8", fontSize: 14 }}>
-                No Flux Rec player matches “{search.trim()}”.
+              <li style={{ padding: "12px 14px", color: "var(--fm-grey)", fontSize: 14 }}>
+                No friend matches “{search.trim()}” — you can only message friends.
               </li>
             ) : (
               results.map((player) => (
@@ -540,7 +570,7 @@ function MessagesInner() {
             <div className="fm-empty">
               <span className="fm-big-icon"><Mail size={28} /></span>
               <h2>No conversations yet</h2>
-              <p>Search for a player above, or start a new message — it lands in their game inbox too.</p>
+              <p>Search your friends above, or start a new message — it lands in their game inbox too. You can only message friends.</p>
               <button type="button" className="fm-btn-blue" onClick={() => setComposeOpen(true)}>
                 <PenSquare size={16} /> New message
               </button>
@@ -554,8 +584,8 @@ function MessagesInner() {
               const unread = isThreadUnread(thread, me);
               const preview = latest
                 ? latest.system
-                  ? renderMentions(latest.text, namesMap)
-                  : `${latest.senderPlayerId === me ? "You: " : others.length > 1 ? `${nameOf(latest.senderPlayerId)}: ` : ""}${renderMentions(latest.text || "Sent something in-game", namesMap)}`
+                  ? renderMentions(messagePreviewText(latest), namesMap)
+                  : `${latest.senderPlayerId === me ? "You: " : others.length > 1 ? `${nameOf(latest.senderPlayerId)}: ` : ""}${renderMentions(messagePreviewText(latest), namesMap)}`
                 : "Say hello";
               return (
                 <button
@@ -603,7 +633,7 @@ function MessagesInner() {
               <span className="fm-big-icon"><Mail size={30} /></span>
               <h2>Your messages</h2>
               <p>
-                Pick a conversation, or message any Flux Rec player — website and game share
+                Pick a conversation, or message a friend — website and game share
                 one inbox, so they&apos;ll see it in-game and you&apos;ll see their replies here.
               </p>
               <button type="button" className="fm-btn-blue" onClick={() => setComposeOpen(true)}>
@@ -685,9 +715,37 @@ function MessagesInner() {
                             {group.items.map((m) => (
                               <div
                                 key={m.chatMessageId}
-                                className={`fm-bubble${m.chatMessageId < 0 ? " is-pending" : ""}`}
+                                className={`fm-bubble${m.chatMessageId < 0 ? " is-pending" : ""}${m.attachment ? " has-attachment" : ""}`}
                               >
-                                {renderMentions(m.text || "Sent something in-game", namesMap)}
+                                {m.attachment ? (
+                                  m.attachment.url ? (
+                                    <a
+                                      className="fm-attachment-img"
+                                      href={m.attachment.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label="Open photo sent in-game"
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img src={m.attachment.url} alt="Photo sent in-game" loading="lazy" />
+                                    </a>
+                                  ) : (
+                                    <span className="fm-attachment">
+                                      <ImageIcon size={26} aria-hidden="true" />
+                                      <span>
+                                        <b>{m.attachment.label}</b>
+                                        <small>Open Flux Rec to view it</small>
+                                      </span>
+                                    </span>
+                                  )
+                                ) : null}
+                                {m.text ? (
+                                  <span className="fm-bubble-text">
+                                    {renderMentions(m.text, namesMap)}
+                                  </span>
+                                ) : !m.attachment ? (
+                                  "Sent something in-game"
+                                ) : null}
                               </div>
                             ))}
                             <p className="fm-meta" style={mine ? { textAlign: "right" } : undefined}>
@@ -706,20 +764,35 @@ function MessagesInner() {
               </div>
             </div>
 
+            {active && !canMessageThread(active, me, friendIds) ? (
+              <footer className="fm-composer fm-readonly" role="note">
+                <p>
+                  <strong>Read-only.</strong> {FRIENDS_ONLY_MESSAGE}
+                  {activeOthers.length === 1
+                    ? ` Add @${players.get(activeOthers[0])?.username || "them"} as a friend to reply.`
+                    : ""}
+                </p>
+              </footer>
+            ) : (
             <footer className="fm-composer">
               <div className="fm-composer-inner">
                 <textarea
                   value={text}
                   rows={1}
                   maxLength={2000}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    const el = e.target;
+                    el.style.height = "auto";
+                    el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       void onSend();
                     }
                   }}
-                  placeholder="Write a message — they'll see it in-game"
+                  placeholder="Message…"
                   aria-label="Write a message"
                 />
                 <button
@@ -733,6 +806,7 @@ function MessagesInner() {
                 </button>
               </div>
             </footer>
+            )}
           </>
         )}
       </section>
@@ -744,9 +818,9 @@ function MessagesInner() {
             <DialogTitle>New message</DialogTitle>
           </DialogHeader>
           <div style={{ display: "grid", gap: 12 }}>
-            <p style={{ fontSize: 13.5, color: "#b8b8b8", margin: 0 }}>
-              Pick one player for a DM, or several for a group chat. Same inbox as in-game —
-              game-only accounts included.
+            <p style={{ fontSize: 13.5, color: "var(--fm-grey)", margin: 0 }}>
+              Pick a friend for a DM, or several friends for a group chat. You can only
+              message friends — same inbox as in-game.
             </p>
             {selected.length > 1 ? (
               <input
@@ -759,8 +833,8 @@ function MessagesInner() {
             <input
               value={composeSearch}
               onChange={(e) => setComposeSearch(e.target.value)}
-              placeholder="Search players by username"
-              aria-label="Search players by username"
+              placeholder="Search your friends"
+              aria-label="Search your friends"
             />
             {selected.length ? (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -771,7 +845,7 @@ function MessagesInner() {
                     onClick={() => setSelected((list) => list.filter((p) => p.accountId !== player.accountId))}
                     style={{
                       display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999,
-                      border: "1px solid #1d9bf0", background: "rgba(29,155,240,.16)", color: "#fff",
+                      border: "1px solid #1d9bf0", background: "var(--fm-blue-soft)", color: "var(--fm-text)",
                       padding: "5px 11px", fontSize: 13, fontWeight: 700,
                     }}
                   >
@@ -780,10 +854,10 @@ function MessagesInner() {
                 ))}
               </div>
             ) : null}
-            <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid #3d3d3d", borderRadius: 14 }}>
+            <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid var(--fm-line)", borderRadius: 14 }}>
               {composeResults.length === 0 ? (
-                <p style={{ padding: "18px 14px", textAlign: "center", fontSize: 14, color: "#b8b8b8", margin: 0 }}>
-                  {composeSearch.trim() ? "No player matches that username." : "Start typing a username."}
+                <p style={{ padding: "18px 14px", textAlign: "center", fontSize: 14, color: "var(--fm-grey)", margin: 0 }}>
+                  {friends === null ? "Loading your friends…" : friends.length === 0 ? "No friends yet — add friends in Flux Rec to message them here." : composeSearch.trim() ? "No friend matches that name." : "Your friends"}
                 </p>
               ) : (
                 composeResults.map((player) => {
@@ -801,14 +875,14 @@ function MessagesInner() {
                       }
                       style={{
                         display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
-                        padding: "10px 14px", border: 0, color: "#fff",
+                        padding: "10px 14px", border: 0, color: "var(--fm-text)",
                         background: isSelected ? "rgba(29,155,240,.16)" : "transparent",
                       }}
                     >
                       <PlayerAvatar player={player} name={player.displayName} small />
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <strong style={{ display: "block", fontSize: 14.5 }}>{player.displayName}</strong>
-                        <span style={{ display: "block", fontSize: 12.5, color: "#b8b8b8" }}>@{player.username}</span>
+                        <span style={{ display: "block", fontSize: 12.5, color: "var(--fm-grey)" }}>@{player.username}</span>
                       </span>
                       {isSelected ? <span style={{ color: "#1d9bf0", fontWeight: 900 }}>✓</span> : null}
                     </button>

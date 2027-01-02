@@ -280,7 +280,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // credentials don't match do we fall back to a Flux-native account with
   // that username (resolved to its email for Firebase Auth).
   const signIn = useCallback(async (identifier: string, password: string) => {
-    if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
+    if (!isFirebaseConfigured) throw new Error("Sign-in is not available right now. Try again in a bit.");
     const id = identifier.trim();
 
     if (!id.includes("@")) {
@@ -350,7 +350,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password: string;
       }) => {
-      if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
+      if (!isFirebaseConfigured) throw new Error("Sign-in is not available right now. Try again in a bit.");
       const { signUpFluxRecAccount, signInWithFluxRecAccount, storeFluxToken } = await import(
         "@/services/fluxrec-pairing"
       );
@@ -385,7 +385,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async () => {
-    if (!isFirebaseConfigured) throw new Error("Firebase authentication is not configured yet.");
+    if (!isFirebaseConfigured) throw new Error("Sign-in is not available right now. Try again in a bit.");
     const result = await signInWithPopup(auth, googleProvider);
     if (getAdditionalUserInfo(result)?.isNewUser) markOnboardingPending(result.user.uid);
     await ensureUserDocument(result.user.uid, result.user.email || "", result.user.displayName, result.user.photoURL);

@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 
 const DESIGNS = [
   { id: "aurora", label: "Aurora", className: "bg-[radial-gradient(circle_at_25%_20%,#67e8f9_0,transparent_26%),radial-gradient(circle_at_75%_40%,#a78bfa_0,transparent_34%),linear-gradient(145deg,#07111f,#172554_48%,#111827)]" },
-  { id: "sunset", label: "Sunset", className: "bg-gradient-to-br from-amber-300 via-rose-500 to-violet-950" },
+  { id: "sunset", label: "Sunset", className: "bg-gradient-to-br from-amber-300 via-rose-500 to-[#1d9bf0]" },
   { id: "ocean", label: "Ocean", className: "bg-gradient-to-br from-cyan-300 via-blue-600 to-indigo-950" },
   { id: "night", label: "Night", className: "bg-[radial-gradient(circle_at_70%_12%,#6366f1_0,transparent_24%),linear-gradient(155deg,#020617,#1e1b4b_55%,#000)]" },
   { id: "mint", label: "Mint", className: "bg-gradient-to-br from-emerald-200 via-teal-600 to-cyan-950" },
@@ -338,7 +338,7 @@ export default function StoryStudioV2() {
 
           <div className="min-h-[520px] p-4 sm:p-5">
             {tool === "media" ? (
-              <Panel title="Photo or video" text="Use the library or camera. Images are compressed before upload and can fall back safely when Firebase Storage is unavailable.">
+              <Panel title="Photo or video" text="Use the library or camera. Images are compressed before upload and are stored safely.">
                 <div className="grid gap-3 sm:grid-cols-2"><ActionTile icon={ImagePlus} title="Choose media" detail="Photo or video up to 40 MB" onClick={() => fileInputRef.current?.click()} /><ActionTile icon={Camera} title="Open camera" detail="Use the device camera picker" onClick={() => cameraInputRef.current?.click()} /></div>
                 {file ? <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.035] p-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/12 text-emerald-300"><Check className="h-5 w-5" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{file.name}</p><p className="text-[10px] text-white/38">{Math.max(0.1, file.size / 1024 / 1024).toFixed(1)} MB</p></div><button type="button" onClick={removeMedia} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/8"><X className="h-4 w-4" /></button></div> : null}
               </Panel>

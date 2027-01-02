@@ -73,11 +73,11 @@ const creatorTools = [
     accent: "from-[#1d9bf0] to-[#1470b3]",
   },
   {
-    href: "/groups",
-    title: "Create a Group",
-    eyebrow: "Community space",
+    href: "/clubs",
+    title: "Create a Club",
+    eyebrow: "Club space",
     description:
-      "Build and manage your Flux community. Each user can own one group.",
+      "Build and manage your Flux Rec club — synced with the game.",
     icon: Users,
     accent: "from-[#1d9bf0] to-[#1470b3]",
   },
@@ -118,7 +118,7 @@ export default function CreatePage() {
         <span>Your creator workspace</span>
         <h1>What will you make next?</h1>
         <p>
-          A post, a new community, a live moment. Pick a starting point and make
+          A post, a new club, a live moment. Pick a starting point and make
           it yours.
         </p>
         <Link href="/home" className="x-btn mt-5">

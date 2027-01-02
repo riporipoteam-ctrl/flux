@@ -39,7 +39,7 @@ export const NAV_ITEMS = [
   { href: "/explore", label: "Explore", icon: "Search" },
   { href: "/notifications", label: "Notifications", icon: "Bell" },
   { href: "/messages", label: "Messages", icon: "Mail" },
-  { href: "/groups", label: "Groups", icon: "Users" },
+  { href: "/clubs", label: "Clubs", icon: "Users" },
   { href: "/events", label: "Events", icon: "Calendar" },
   { href: "/game", label: "Game", icon: "Gamepad2" },
   { href: "/shop", label: "Shop", icon: "ShoppingBag" },

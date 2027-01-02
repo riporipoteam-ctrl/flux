@@ -14,10 +14,12 @@ import {
   switchLinkedAccount,
 } from "@/services/linked-accounts";
 import type { UserProfile } from "@/types";
+import { visibleEmail } from "@/lib/visible-email";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/shared/user-avatar";
+import { displayEmail } from "@/lib/verified";
 import {
   Dialog,
   DialogContent,
@@ -122,14 +124,17 @@ export default function LinkedAccountsPage() {
           </div>
         ) : (
           <>
-            <div className="rounded-2xl border border-border p-4">
+            <div className="rounded-[16px] border border-border bg-card p-4">
               <p className="mb-1 text-sm font-bold">Current</p>
               <div className="flex items-center gap-3">
                 <UserAvatar user={profile} />
                 <div>
                   <p className="font-bold">{profile?.displayName}</p>
                   <p className="text-sm text-muted-foreground">
-                    @{profile?.username} · {profile?.email}
+                    @{profile?.username}
+                    {displayEmail(profile?.email)
+                      ? ` · ${displayEmail(profile?.email)}`
+                      : " · Flux Rec account"}
                   </p>
                 </div>
               </div>
@@ -161,11 +166,11 @@ export default function LinkedAccountsPage() {
               ).map((m) => (
                 <li
                   key={m.uid}
-                  className="flex items-center justify-between rounded-2xl border border-border px-3 py-3"
+                  className="flex items-center justify-between rounded-[16px] border border-border bg-card px-3 py-3"
                 >
                   <div>
                     <p className="font-semibold">{m.displayName}</p>
-                    <p className="text-xs text-muted-foreground">{m.email}</p>
+                    <p className="text-xs text-muted-foreground">{displayEmail(m.email) || "Flux Rec account"}</p>
                   </div>
                   {m.uid === user?.uid ? (
                     <span className="text-xs font-bold text-[#1d9bf0]">
@@ -241,7 +246,7 @@ export default function LinkedAccountsPage() {
       <Dialog open={!!switchOpen} onOpenChange={() => setSwitchOpen(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Switch to {switchOpen}</DialogTitle>
+            <DialogTitle>Switch to {visibleEmail(switchOpen) || "this account"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <Label>Password</Label>

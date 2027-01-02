@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "flux-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "flux-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[8px] text-sm font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -19,7 +19,7 @@ const buttonVariants = cva(
           "bg-destructive text-destructive-foreground hover:brightness-110",
         soft: "bg-accent text-accent-foreground hover:opacity-90",
         sky: "bg-primary text-primary-foreground hover:opacity-90",
-        flux: "bg-gradient-to-br from-violet-500 via-indigo-500 to-cyan-400 text-white shadow-[0_10px_30px_rgba(91,70,255,.28)] hover:-translate-y-0.5 hover:shadow-[0_14px_38px_rgba(91,70,255,.38)]",
+        flux: "bg-primary text-primary-foreground hover:opacity-90",
       },
       size: {
         default: "h-10 px-5 py-2",

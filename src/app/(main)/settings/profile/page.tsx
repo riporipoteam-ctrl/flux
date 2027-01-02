@@ -28,6 +28,7 @@ import {
   updateUserProfile,
 } from "@/services/users";
 import { uploadAvatar, uploadBanner } from "@/services/media";
+import { syncProfileToGame } from "@/services/game-profile-sync";
 import { MAX_BIO_LENGTH } from "@/lib/constants";
 import { formatUsername } from "@/lib/utils";
 import { assetUrl } from "@/lib/asset-url";
@@ -116,7 +117,7 @@ export default function EditProfilePage() {
 
     try {
       const nextUsername = formatUsername(username);
-      // Game usernames keep their case ("Ripo6000"); comparing against
+      // Game usernames keep their case; comparing against
       // the lowercased form re-claimed (and lowercased) the handle on
       // every save. Only claim a genuinely different handle.
       if (nextUsername !== profile.username.toLowerCase()) {
@@ -128,41 +129,60 @@ export default function EditProfilePage() {
 
       let avatarUrl: string | null = profile.avatarUrl ?? null;
       let bannerUrl = profile.bannerUrl ?? null;
+      const nextBio = bio.trim().slice(0, MAX_BIO_LENGTH);
 
-      if (avatarFile) {
-        setSaveStage("Compressing and uploading avatar…");
-        try {
-          avatarUrl = await uploadAvatar(
-            user.uid,
-            avatarFile,
-            setUploadProgress,
-          );
-        } catch (error) {
-          warnings.push(
-            `Avatar: ${error instanceof Error ? error.message : "upload failed"}`,
-          );
-        }
+      // Website upload and the in-game sync run together; neither
+      // waits on the other. The game sync reports per-field truth —
+      // a picture only counts as "in game" when the game backend
+      // confirmed it.
+      setSaveStage("Uploading your picture and banner…");
+      const [siteAvatar, siteBanner, gameSync] = await Promise.all([
+        avatarFile
+          ? uploadAvatar(user.uid, avatarFile, setUploadProgress).catch(
+              (error: unknown) => {
+                warnings.push(
+                  `Profile photo: ${error instanceof Error ? error.message : "upload failed"}`,
+                );
+                return null;
+              },
+            )
+          : Promise.resolve(null),
+        bannerFile
+          ? uploadBanner(user.uid, bannerFile, setUploadProgress).catch(
+              (error: unknown) => {
+                warnings.push(
+                  `Banner: ${error instanceof Error ? error.message : "upload failed"}`,
+                );
+                return null;
+              },
+            )
+          : Promise.resolve(null),
+        syncProfileToGame({
+          avatarFile,
+          bannerFile,
+          bio: nextBio !== (profile.bio || "") ? nextBio : null,
+        }),
+      ]);
+      // Prefer the synced in-game image URL so website and game show
+      // the exact same picture; fall back to the website upload.
+      if (gameSync.avatarUrl) avatarUrl = gameSync.avatarUrl;
+      else if (siteAvatar) avatarUrl = siteAvatar;
+      if (gameSync.bannerUrl) bannerUrl = gameSync.bannerUrl;
+      else if (siteBanner) bannerUrl = siteBanner;
+      if (avatarFile && !gameSync.avatar) {
+        warnings.push(
+          "Your photo is saved here, but it could not be updated in Flux Rec yet.",
+        );
       }
-
-      if (bannerFile) {
-        setSaveStage("Compressing and uploading banner…");
-        setUploadProgress(0);
-        try {
-          bannerUrl = await uploadBanner(
-            user.uid,
-            bannerFile,
-            setUploadProgress,
-          );
-        } catch (error) {
-          warnings.push(
-            `Banner: ${error instanceof Error ? error.message : "upload failed"}`,
-          );
-        }
+      if (bannerFile && !gameSync.banner) {
+        warnings.push(
+          "Your banner is saved here, but it could not be updated in Flux Rec yet.",
+        );
       }
 
       const patch = {
         displayName: displayName.trim() || profile.displayName || "Flux User",
-        bio: bio.trim().slice(0, MAX_BIO_LENGTH),
+        bio: nextBio,
         location: location.trim() || null,
         website: website.trim() || null,
         avatarUrl,
@@ -182,16 +202,11 @@ export default function EditProfilePage() {
         },
       } as const;
 
-      setSaveStage("Saving profile…");
+      setSaveStage("Saving…");
       updateProfileOptimistic(patch);
-      await updateUserProfile(user.uid, {
-        ...patch,
-        ...(accountType === "business"
-          ? { isVerified: true, verifiedType: "business" as const }
-          : profile.verifiedType === "business"
-            ? { verifiedType: "flux" as const }
-            : {}),
-      });
+      // Account type never grants verification — the check is an
+      // admin/game grant only.
+      await updateUserProfile(user.uid, patch);
       await refreshProfile().catch(() => undefined);
 
       setAvatarFile(null);
@@ -199,9 +214,9 @@ export default function EditProfilePage() {
       setSaveStage("Saved");
       setUploadProgress(100);
       if (warnings.length) {
-        toast.warning(`Profile text saved. ${warnings.join(" · ")}`);
+        toast.warning(`Saved. ${warnings.join(" ")}`);
       } else {
-        toast.success("Profile updated everywhere");
+        toast.success("Saved — your profile is up to date here and in Flux Rec.");
       }
       router.push(nextUsername ? profilePath(nextUsername) : "/home");
     } catch (error) {
@@ -329,7 +344,7 @@ export default function EditProfilePage() {
         <SettingsCard
           icon={UserRound}
           title="Profile photo"
-          description="Upload a photo or choose a Flux avatar."
+          description="Your own picture, shown here and in Flux Rec."
         >
           <AvatarPicker
             value={avatarPreview}
@@ -474,9 +489,9 @@ export default function EditProfilePage() {
           <div className="flex items-center gap-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-500" />
             <div>
-              <strong className="text-sm">Firebase profile sync</strong>
+              <strong className="text-sm">Save changes</strong>
               <p className="text-xs text-muted-foreground">
-                Avatar and banner URLs update across Flux after Save.
+                Your photo, banner and bio update here and in Flux Rec.
               </p>
             </div>
           </div>

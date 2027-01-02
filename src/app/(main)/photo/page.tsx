@@ -30,10 +30,20 @@ import {
 import { getUserByUsername } from "@/services/users";
 import { SafeImg } from "@/components/shared/safe-img";
 import { photoPath, profilePath, roomPath } from "@/lib/routes";
+import {
+  PHOTO_DETAIL_SIZES,
+  PHOTO_DETAIL_SRCSET,
+  PHOTO_GRID_SIZES,
+  PHOTO_GRID_SRCSET,
+  photoFullUrl,
+  photoSrcSet,
+  photoVariant,
+} from "@/lib/photo-url";
 
 interface SharedPhoto {
   id: number;
   imageUrl: string | null;
+  fullUrl?: string | null;
   takenAt?: string | null;
   visibility: "public" | "private";
   owner: { username: string; displayName: string; profileImage?: string } | null;
@@ -167,6 +177,9 @@ export default function PhotoPage() {
         <div className="rn-empty" role="alert">
           <h3>Photo unavailable</h3>
           <p>{error}</p>
+          <button type="button" className="rn-btn-secondary" onClick={load}>
+            Retry
+          </button>{" "}
           <Link href="/rooms">Browse rooms</Link>
         </div>
       </div>
@@ -230,7 +243,7 @@ export default function PhotoPage() {
               {menuOpen ? (
                 <span className="rn-menu" role="menu">
                   {photo.imageUrl ? (
-                    <a href={photo.imageUrl} download target="_blank" rel="noopener noreferrer">
+                    <a href={photo.fullUrl || photoFullUrl(photo.imageUrl)} download target="_blank" rel="noopener noreferrer">
                       <Download size={17} /> Download photo
                     </a>
                   ) : null}
@@ -256,7 +269,16 @@ export default function PhotoPage() {
         </header>
 
         {photo.imageUrl ? (
-          <SafeImg src={photo.imageUrl} alt={photo.caption || "In-game photo"} className="rn-photo-main" />
+          <SafeImg
+            src={photoVariant(photo.imageUrl, 2048)}
+            srcSet={photoSrcSet(photo.imageUrl, PHOTO_DETAIL_SRCSET) || undefined}
+            sizes={PHOTO_DETAIL_SIZES}
+            alt={photo.caption || "In-game photo"}
+            className="rn-photo-main"
+            loading="eager"
+            fetchPriority="high"
+            errorLabel="Photo image unavailable"
+          />
         ) : (
           <div className="rn-photo-main rn-photo-missing">Photo image unavailable</div>
         )}
@@ -305,7 +327,13 @@ export default function PhotoPage() {
           <div className="rn-photo-grid">
             {related.map((p) => (
               <Link key={p.id} href={photoPath(p.id)} className="rn-photo-cell-link">
-                <SafeImg src={p.url} alt={p.caption || "In-game photo"} />
+                <SafeImg
+                  src={photoVariant(p.url, 512)}
+                  srcSet={photoSrcSet(p.url, PHOTO_GRID_SRCSET) || undefined}
+                  sizes={PHOTO_GRID_SIZES}
+                  alt={p.caption || "In-game photo"}
+                  errorLabel="Photo unavailable"
+                />
                 {p.createdAt ? (
                   <small>{new Date(p.createdAt).toLocaleDateString()}</small>
                 ) : null}

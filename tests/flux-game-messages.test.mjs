@@ -77,3 +77,37 @@ test("merge dedupes polled pages and drops optimistic ids", () => {
   const merged = api.mergeMessages([m(1), m(2), m(-123)], [m(2), m(3)]);
   assert.deepEqual([...merged.map((x) => x.chatMessageId)], [1, 2, 3]);
 });
+
+test("image payloads: <image:N> token becomes attachment, never literal", () => {
+  const api = load();
+  const photo = api.parseMessageContent('{"Type":0,"Version":1,"Data":"<image:0>"}');
+  assert.equal(photo.text, "");
+  assert.equal(photo.attachment.kind, "image");
+  assert.equal(photo.attachment.url, null);
+  assert.equal(photo.attachment.label, "Photo sent in-game");
+  const caption = api.parseMessageContent('{"Type":0,"Version":1,"Data":"look <image:2>"}');
+  assert.equal(caption.text, "look");
+  assert.equal(caption.attachment.kind, "image");
+  const keyed = api.parseMessageContent('{"Type":1,"Version":1,"Data":"chat/abc123.png"}');
+  assert.equal(keyed.attachment.url, "https://img.example/chat/abc123.png");
+  const fielded = api.parseMessageContent('{"Type":1,"Version":1,"Data":"","ImageName":"x/y.jpg"}');
+  assert.equal(fielded.attachment.url, "https://img.example/x/y.jpg");
+  const other = api.parseMessageContent('{"Type":3,"Version":1,"Data":"<invite>"}');
+  assert.equal(other.attachment.kind, "other");
+  assert.equal(other.text, "");
+  assert.equal(api.messagePreviewText({ text: "", attachment: photo.attachment }), "Photo");
+  assert.equal(api.messagePreviewText({ text: "hi", attachment: null }), "hi");
+});
+
+test("friends-only: canMessageThread gates non-friend DMs, groups stay open", () => {
+  const api = load();
+  const dm = { chatThreadType: 0, playerIds: [7, 42], canMessage: true };
+  assert.equal(api.canMessageThread(dm, 7, new Set([42])), true);
+  assert.equal(api.canMessageThread(dm, 7, new Set([99])), false);
+  assert.equal(api.canMessageThread({ ...dm, canMessage: false }, 7, new Set([42])), false);
+  assert.equal(api.canMessageThread(dm, 7, null), true); // friends unknown, server decides
+  const group = { chatThreadType: 0, playerIds: [7, 42, 43], canMessage: true };
+  assert.equal(api.canMessageThread(group, 7, new Set()), true);
+  const party = { chatThreadType: 2, playerIds: [7, 42], canMessage: true };
+  assert.equal(api.canMessageThread(party, 7, new Set()), true);
+});

@@ -197,17 +197,24 @@ export default function Page() {
             </div>
             <p className="flux-dl-hero-meta">Windows launcher (.exe){windowsMeta ? ` · ${windowsMeta}` : ""} · Recommended</p>
           </div>
-          <div className="flux-dl-collage" aria-hidden="true">
-            <img src={FLUX_FM_ART} alt="" />
-            <img src={NEON_FM_ART} alt="" />
-            <img src={LOBBY_CLASSICS_ART} alt="" />
+          <div className="flux-dl-hero-art" aria-hidden="true">
+            <FluxRecLogo size={150} />
           </div>
         </section>
 
-        <h2 className="flux-dl-section-title" id="platforms">Other downloads</h2>
-        <p className="flux-dl-sub">Windows above is the supported route. Quest is beta.</p>
+        <h2 className="flux-dl-section-title" id="platforms">Download for your platform</h2>
+        <p className="flux-dl-sub">Windows is the supported way to play. Quest is beta. One Flux account works everywhere.</p>
         <div className="flux-dl-grid">
-          {PLATFORM_DOWNLOADS.filter((p) => p.id !== "windows" && p.id !== "ios").map((p) => (
+          <section aria-label="Download Flux Rec for Windows" className="flux-dl-card is-main">
+            <div className="flux-dl-icon" aria-hidden="true">W</div>
+            <h3>Windows</h3>
+            <p className="flux-dl-detail">Launcher (.exe){windowsMeta ? ` · ${windowsMeta}` : ""}</p>
+            <span className="flux-dl-badge">RECOMMENDED</span>
+            <p className="flux-dl-note">{NOTES.windows}</p>
+            <a className="flux-dl-btn" href={windowsHref}>Download for Windows</a>
+            <a className="flux-dl-btn is-itch" href={ITCH_DOWNLOAD} target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
+          </section>
+          {PLATFORM_DOWNLOADS.filter((p) => p.id === "quest").map((p) => (
             <section key={p.id} aria-label={`Download Flux Rec for ${p.label}`} className="flux-dl-card">
               <div className="flux-dl-icon" aria-hidden="true">{p.label[0]}</div>
               <h3>{p.label}</h3>
@@ -217,6 +224,14 @@ export default function Page() {
               <a className="flux-dl-btn" href={p.href}>Download for {p.label}</a>
             </section>
           ))}
+          <section aria-label="Join the Flux Rec Discord" className="flux-dl-card">
+            <div className="flux-dl-icon" aria-hidden="true">D</div>
+            <h3>Discord</h3>
+            <p className="flux-dl-detail">Community, news and help</p>
+            <span className="flux-dl-badge">COMMUNITY</span>
+            <p className="flux-dl-note">Meet other players, see announcements and get help installing.</p>
+            <a className="flux-dl-btn" href="https://discord.gg/VaRBcQMbB" target="_blank" rel="noopener noreferrer">Join our Discord</a>
+          </section>
         </div>
 
         <section className="flux-dl-warn" aria-label="Windows SmartScreen help">

@@ -81,7 +81,7 @@ export function FluxMusicLibrary({
     <section className={cn("overflow-hidden rounded-[26px] border border-white/10 bg-[#0c0e13]", className)}>
       <header className="border-b border-white/10 bg-[linear-gradient(135deg,rgba(124,92,255,.18),rgba(0,0,0,0)_58%)] p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-500 text-white shadow-lg shadow-violet-500/20">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#1d9bf0] text-white shadow-lg shadow-[#1d9bf0]/20">
             <Headphones className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -101,7 +101,7 @@ export function FluxMusicLibrary({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search tracks, moods, or genres"
-            className="h-11 w-full rounded-2xl border border-white/10 bg-black/30 pl-10 pr-10 text-sm text-white outline-none placeholder:text-white/28 focus:border-violet-400"
+            className="h-11 w-full rounded-2xl border border-white/10 bg-black/30 pl-10 pr-10 text-sm text-white outline-none placeholder:text-white/28 focus:border-[#1d9bf0]"
           />
           {query ? (
             <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/45 hover:bg-white/8" aria-label="Clear search">
@@ -134,12 +134,12 @@ export function FluxMusicLibrary({
             onClick={() => { stop(); onSelect?.(null); }}
             className={cn(
               "mb-2 flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3 text-left transition",
-              !selectedId ? "border-violet-400/60 bg-violet-500/10" : "border-white/8 hover:bg-white/5"
+              !selectedId ? "border-[#1d9bf0]/60 bg-[#1d9bf0]/10" : "border-white/8 hover:bg-white/5"
             )}
           >
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/7"><Music2 className="h-4 w-4 text-white/45" /></span>
             <span className="min-w-0 flex-1"><strong className="block text-sm text-white">No music</strong><span className="text-[10px] text-white/35">Keep the original Story audio</span></span>
-            {!selectedId ? <Check className="h-4 w-4 text-violet-300" /> : null}
+            {!selectedId ? <Check className="h-4 w-4 text-[#1d9bf0]" /> : null}
           </button>
         ) : null}
 
@@ -150,8 +150,8 @@ export function FluxMusicLibrary({
               const playing = playingId === track.id;
               const loading = loadingId === track.id;
               return (
-                <article key={track.id} className={cn("group flex min-h-[68px] items-center gap-3 rounded-2xl border px-2.5 py-2 transition", selected ? "border-violet-400/60 bg-violet-500/10" : "border-transparent hover:border-white/8 hover:bg-white/[.035]")}>
-                  <button type="button" onClick={() => void preview(track)} className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl transition", playing ? "bg-violet-500 text-white" : "bg-white/7 text-white hover:bg-white/12")} aria-label={playing ? `Pause ${track.title}` : `Preview ${track.title}`}>
+                <article key={track.id} className={cn("group flex min-h-[68px] items-center gap-3 rounded-2xl border px-2.5 py-2 transition", selected ? "border-[#1d9bf0]/60 bg-[#1d9bf0]/10" : "border-transparent hover:border-white/8 hover:bg-white/[.035]")}>
+                  <button type="button" onClick={() => void preview(track)} className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl transition", playing ? "bg-[#1d9bf0] text-white" : "bg-white/7 text-white hover:bg-white/12")} aria-label={playing ? `Pause ${track.title}` : `Preview ${track.title}`}>
                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
                   </button>
                   <button type="button" onClick={() => onSelect?.(track)} className="min-w-0 flex-1 text-left">
@@ -163,7 +163,7 @@ export function FluxMusicLibrary({
                   <a href={track.sourceUrl} target="_blank" rel="noreferrer" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white/28 opacity-0 transition hover:bg-white/8 hover:text-white group-hover:opacity-100" aria-label={`Open source for ${track.title}`}>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
-                  {selected ? <Check className="h-4 w-4 shrink-0 text-violet-300" /> : null}
+                  {selected ? <Check className="h-4 w-4 shrink-0 text-[#1d9bf0]" /> : null}
                 </article>
               );
             })}

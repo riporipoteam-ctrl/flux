@@ -326,7 +326,7 @@ export function FluxArcadePlayer({ game }: { game: FluxArcadeGame }) {
               <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-sky-300" />{timeLeft}s</span>
               <span className="ml-auto">Best {best.toLocaleString()}</span>
             </div>
-            <div className="h-1 bg-white/6"><div className="h-full bg-gradient-to-r from-sky-400 to-violet-400 transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
+            <div className="h-1 bg-white/6"><div className="h-full bg-gradient-to-r from-sky-400 to-[#1d9bf0] transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
 
             <div className="relative min-h-[430px] overflow-hidden sm:min-h-[560px]" style={{ background: `radial-gradient(circle at 70% 10%, ${game.palette[2]}40, transparent 35%), linear-gradient(145deg, ${game.palette[0]}, ${game.palette[1]} 68%, ${game.palette[2]})` }}>
               <div className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:48px_48px]" />

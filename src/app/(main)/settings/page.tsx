@@ -26,6 +26,7 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import { XHeader, XPage, XRow, XSectionTitle } from "@/components/x/x-ui";
 import { formatCount } from "@/lib/utils";
 import { profilePath } from "@/lib/routes";
+import { displayEmail } from "@/lib/verified";
 
 const BACKGROUND_LABEL: Record<"light" | "dim" | "dark", string> = {
   light: "Light",
@@ -35,7 +36,7 @@ const BACKGROUND_LABEL: Record<"light" | "dim" | "dark", string> = {
 
 export default function SettingsPage() {
   const { profile, user, signOut, refreshProfile } = useAuth();
-  const { resolved, accent, toggleDark } = useTheme();
+  const { resolved, toggleDark } = useTheme();
   const router = useRouter();
 
   const onDarkToggle = async (enabled: boolean) => {
@@ -76,7 +77,7 @@ export default function SettingsPage() {
           <div>
             <h2>{profile.displayName}</h2>
             <p>@{profile.username}</p>
-            <small>{profile.email}</small>
+            {displayEmail(profile.email) ? <small>{displayEmail(profile.email)}</small> : null}
           </div>
           <span className="flux-settings-balance">
             <Coins size={17} />
@@ -117,7 +118,7 @@ export default function SettingsPage() {
           <XRow
             icon={Palette}
             title="Display & appearance"
-            description={`${BACKGROUND_LABEL[resolved]} appearance · ${accent === "blue" ? "Flux green" : accent} accent`}
+            description={`${BACKGROUND_LABEL[resolved]} background`}
             href="/settings/display"
             trailing={<ChevronRight size={15} />}
           />
@@ -195,7 +196,7 @@ export default function SettingsPage() {
       <div className="flux-settings-signout">
         <span>
           <strong>Signed in to Flux</strong>
-          <small>{profile?.email || user?.email}</small>
+          <small>{displayEmail(profile?.email || user?.email) || `@${profile?.username || "flux"}`}</small>
         </span>
         <button
           type="button"

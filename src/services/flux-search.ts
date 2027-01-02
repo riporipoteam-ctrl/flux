@@ -7,10 +7,11 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { groupPath, postPath, profilePath } from "@/lib/routes";
+import { clubPath, postPath, profilePath } from "@/lib/routes";
 import {
   getUser,
   getUserByUsername,
+  getUsersByIds,
   isGameOnlyUid,
   searchSocialProfilesByUsernamePrefix,
 } from "@/services/users";
@@ -21,6 +22,7 @@ import {
   searchGameAccounts,
   type GameAccount,
 } from "@/services/game-accounts";
+import { listClubs, type GameClub } from "@/services/game-clubs";
 
 export type FluxSearchKind = "person" | "group" | "post";
 export type FluxSearchCardType = "user" | "group" | "post";
@@ -95,22 +97,21 @@ function mapPeople(docs: Array<{ id: string; data: () => DocumentData }>, queryT
     .filter((item) => item.score > 0 && item.subtitle !== "@user");
 }
 
-function mapGroups(docs: Array<{ id: string; data: () => DocumentData }>, queryText: string): FluxSearchResult[] {
-  return docs
-    .map((item) => {
-      const data = item.data();
-      const score = scoreText(queryText, [data.name, data.slug, data.description, data.rules]);
+function mapClubs(clubs: GameClub[], queryText: string): FluxSearchResult[] {
+  return clubs
+    .map((club) => {
+      const score = scoreText(queryText, [club.Name, club.Category, club.Description]);
       return {
-        id: item.id,
+        id: String(club.ClubId),
         kind: "group" as const,
         type: "group" as const,
-        title: String(data.name || "Flux group"),
-        subtitle: data.isPrivate ? "Private group" : "Public group",
-        description: String(data.description || "Community on Flux").slice(0, 180),
-        imageUrl: data.avatarUrl || null,
-        href: groupPath(item.id),
-        score,
-        meta: `${Number(data.memberCount || 0)} members`,
+        title: club.Name || "Flux club",
+        subtitle: club.Visibility === 0 ? "Private club" : "Public club",
+        description: String(club.Description || "Club in Flux Rec").slice(0, 180),
+        imageUrl: club.imageUrl,
+        href: clubPath(club.ClubId),
+        score: Math.max(score, 40),
+        meta: `${club.MemberCount} members`,
       };
     })
     .filter((item) => item.score > 0);
@@ -132,8 +133,9 @@ async function mapPosts(
     .slice(0, 18);
 
   const authorIds = [...new Set(candidates.map((item) => String(item.data.authorId || "")).filter(Boolean))];
-  const authors = await Promise.all(authorIds.map((uid) => getUser(uid).catch(() => null)));
-  const authorMap = new Map(authors.filter(Boolean).map((author) => [author!.uid, author!]));
+  const authorMap = await getUsersByIds(authorIds).catch(
+    () => new Map()
+  );
 
   return candidates.map(({ id, data, score }) => {
     const author = authorMap.get(String(data.authorId || ""));
@@ -254,9 +256,13 @@ export async function searchFluxWithStatus(
           // display-name matches among the first 200 profiles.
           getDocs(query(collection(db, "users"), limit(200))).catch(() => null)
         : Promise.resolve(null),
+      // Clubs are the in-game clubs (game backend search), never the
+      // old Firestore groups.
       kinds.includes("group")
-        ? getDocs(query(collection(db, "groups"), limit(100))).catch(() => null)
-        : Promise.resolve(null),
+        ? listClubs({ query: clean, count: 30 })
+            .then((r) => r.clubs)
+            .catch(() => [] as GameClub[])
+        : Promise.resolve([] as GameClub[]),
       kinds.includes("post")
         ? getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(160))).catch(() => null)
         : Promise.resolve(null),
@@ -296,7 +302,7 @@ export async function searchFluxWithStatus(
   const people = wantPeople
     ? mergePeopleResults(clean, socialPeople, game.accounts)
     : [];
-  const groups = groupsSnap ? mapGroups(groupsSnap.docs, clean) : [];
+  const groups = mapClubs(groupsSnap ?? [], clean);
   const posts = postsSnap ? await mapPosts(postsSnap.docs, clean) : [];
 
   return {
@@ -312,4 +318,18 @@ export async function searchFlux(
   options: { kinds?: FluxSearchKind[]; max?: number } = {}
 ): Promise<FluxSearchResult[]> {
   return (await searchFluxWithStatus(queryText, options)).results;
+}
+
+type PeopleScan = Awaited<ReturnType<typeof loadPeopleScan>>;
+let peopleScanCache: { at: number; promise: Promise<PeopleScan> } | null = null;
+async function loadPeopleScan() {
+  return getDocs(query(collection(db, "users"), limit(200))).catch(() => null);
+}
+function peopleScan(): Promise<PeopleScan> {
+  if (peopleScanCache && Date.now() - peopleScanCache.at < 60_000) {
+    return peopleScanCache.promise;
+  }
+  const promise = loadPeopleScan();
+  peopleScanCache = { at: Date.now(), promise };
+  return promise;
 }

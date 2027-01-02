@@ -94,7 +94,7 @@ export default function LiveViewerV4() {
       .catch((error: { code?: string }) => {
         console.error("Guest live sign-in failed", error);
         setGuestError(error?.code === "auth/operation-not-allowed"
-          ? "Guest viewing is not enabled in Firebase Authentication yet."
+          ? "Guest viewing is not enabled yet."
           : "Flux could not create a temporary guest viewer session.");
       });
   }, [guestError, guestUser, id, user]);
@@ -286,10 +286,10 @@ export default function LiveViewerV4() {
     return <StatePage icon={Radio} title="This live has ended" text={`${stream.uniqueViewers} viewers · ${stream.likesCount} likes`} />;
   }
   if (guestError && !user) {
-    return <StatePage icon={AlertTriangle} title="Guest viewing needs one Firebase setting" text={guestError} action="/login" actionLabel="Sign in instead" />;
+    return <StatePage icon={AlertTriangle} title="Sign in to watch" text={guestError} action="/login" actionLabel="Sign in instead" />;
   }
   if (!activeUser) {
-    return <StatePage icon={Loader2} title="Creating guest viewer" text="Preparing a temporary Firebase session…" spinning />;
+    return <StatePage icon={Loader2} title="Creating guest viewer" text="Preparing your viewer session…" spinning />;
   }
   if (stream.hostId === activeUser.uid) {
     return <StatePage icon={Radio} title="You are hosting this live" text="Use Live Studio to control the broadcast." action="/live/create" actionLabel="Open Studio" />;

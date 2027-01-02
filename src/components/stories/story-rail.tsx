@@ -151,8 +151,8 @@ function CompactPreview({ story, group }: { story: FluxStory; group: StoryGroup 
 }
 
 function storyDesignClass(id: string | null): string {
-  if (id === "sunset") return "bg-gradient-to-br from-orange-400 via-rose-500 to-violet-800";
-  if (id === "night") return "bg-gradient-to-br from-slate-800 via-violet-950 to-black";
+  if (id === "sunset") return "bg-gradient-to-br from-orange-400 via-rose-500 to-[#1d9bf0]";
+  if (id === "night") return "bg-gradient-to-br from-slate-800 via-[#1d9bf0] to-black";
   if (id === "mint") return "bg-gradient-to-br from-emerald-200 via-teal-600 to-cyan-950";
   if (id === "gold") return "bg-gradient-to-br from-amber-200 via-orange-500 to-red-900";
   if (id === "mono") return "bg-gradient-to-br from-zinc-100 via-zinc-500 to-zinc-950";

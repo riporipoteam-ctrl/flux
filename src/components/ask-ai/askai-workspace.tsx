@@ -459,8 +459,8 @@ export default function AskAIWorkspace() {
     setStatus("Creating group…");
     const id = await createGroup({ ownerId: user.uid, name, description: `Created from AskAI: ${text.slice(0, 220)}`, isPrivate: false });
     finishActivity(activityId, "done", "Group created.");
-    setArtifacts([{ id, type: "group", title: name, description: "Flux community", href: `/groups/${id}` }]);
-    await append(conversationId, "assistant", `Created **${name}**. You can open it now to add members, posts and community details.`);
+    setArtifacts([{ id, type: "group", title: name, description: "Flux Rec club", href: `/club?clubId=${id}` }]);
+    await append(conversationId, "assistant", `Created **${name}**. You can open it now to add members, announcements and club details.`);
   }, [addActivity, append, finishActivity, user]);
 
   const performAgent = useCallback(async (conversationId: string, text: string) => {
@@ -934,7 +934,7 @@ function detectIntent(text: string): "search" | "game" | "website" | "group" | "
   if (/^(search|find|look up)\b/.test(lower) && /\bflux\b/.test(lower)) return "search";
   if (/\b(build|create|make|generate)\b/.test(lower) && /\b(game|obby|simulator|tycoon)\b/.test(lower)) return "game";
   if (/\b(build|create|make|generate)\b/.test(lower) && /\b(website|site|landing page|web app)\b/.test(lower)) return "website";
-  if (/\b(create|make|start)\b/.test(lower) && /\b(group|community)\b/.test(lower)) return "group";
+  if (/\b(create|make|start)\b/.test(lower) && /\b(group|community|club)\b/.test(lower)) return "group";
   if (/\b(create|make|build)\b/.test(lower) && /\bagent\b/.test(lower)) return "agent";
   if (/\b(create|schedule|make)\b/.test(lower) && /\b(job|automation|every morning|every day|weekly|hourly)\b/.test(lower)) return "job";
   if (/\b(create|build|make)\b/.test(lower) && /\b(miniapp|mini app|checklist|poll|counter|decision board)\b/.test(lower)) return "miniapp";

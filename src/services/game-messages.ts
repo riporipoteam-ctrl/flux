@@ -48,8 +48,23 @@ export interface GameMessage {
   text: string;
   /** Envelope Type (0 = text). Null when contents isn't an envelope. */
   type: number | null;
+  /**
+   * Photo/attachment payload, when the game sent one. The client stores
+   * photos as a `<image:N>` token in Data (N is an in-game index, not a
+   * URL), so `url` is only set when the envelope itself carries a real
+   * image URL/key; otherwise the UI shows an honest attachment card.
+   */
+  attachment: GameAttachment | null;
   /** System notice (started/joined/left chat), sender -5 in game. */
   system: boolean;
+}
+
+export interface GameAttachment {
+  kind: "image" | "other";
+  /** Resolvable image URL, or null when the payload carries none. */
+  url: string | null;
+  /** Honest label for the attachment card / thread preview. */
+  label: string;
 }
 
 export interface GameThread {
@@ -66,6 +81,13 @@ export interface GameThread {
   unreadCount: number;
   /** Furthest message every OTHER member has read (for "Read" receipts). */
   otherReadMessageId: number;
+  /**
+   * Friends-only: false for a 1:1 DM with someone who is not an actual
+   * game friend — history stays readable, sending is blocked (server
+   * enforces with 403). Absent on an older backend → treated as true
+   * only until the friends list loads; see canMessageThread.
+   */
+  canMessage: boolean;
 }
 
 export class GameMessagesError extends Error {
@@ -83,22 +105,106 @@ export class GameMessagesError extends Error {
 export const SYSTEM_SENDER_ID = -5;
 export const MAX_MESSAGE_LENGTH = 2000;
 
-/** Parse the client envelope into display text. Pure — unit-tested. */
-export function parseMessageText(contents: string): { text: string; type: number | null } {
+const IMAGE_TOKEN = /<image:([^>\s]+)>/gi;
+
+/** A token/field value that can become a real image URL, or null. */
+function imageUrlFromValue(value: string): string | null {
+  const v = value.trim();
+  if (!v || /^\d+$/.test(v)) return null; // <image:0> — in-game index only
+  if (/^https?:\/\//i.test(v)) return v;
+  // Image-object key (same CDN keys profile images use).
+  if (/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(v) && (v.includes("/") || /\.(png|jpe?g|webp|gif)$/i.test(v))) {
+    return gameAvatarUrl(v);
+  }
+  return null;
+}
+
+/**
+ * Parse the client envelope into display text + attachment. Pure —
+ * unit-tested. Photo messages arrive as a `<image:N>` token inside Data
+ * (sometimes alongside caption text, sometimes as a non-zero Type whose
+ * Data/extra fields carry an image name or URL). The token must never
+ * render literally.
+ */
+export function parseMessageContent(contents: string): {
+  text: string;
+  type: number | null;
+  attachment: GameAttachment | null;
+} {
   const raw = typeof contents === "string" ? contents : "";
+  let type: number | null = null;
+  let data = raw;
+  let fields: Record<string, unknown> = {};
   try {
-    const parsed = JSON.parse(raw) as { Type?: unknown; Data?: unknown };
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      const type = typeof parsed.Type === "number" ? parsed.Type : null;
-      let data = typeof parsed.Data === "string" ? parsed.Data : "";
+      fields = parsed;
+      type = typeof parsed.Type === "number" ? parsed.Type : null;
+      data = typeof parsed.Data === "string" ? parsed.Data : "";
       // Version-2 envelopes prefix Data with "<=>".
       if (data.startsWith("<=>")) data = data.slice(3);
-      return { text: data, type };
     }
   } catch {
     /* plain-text contents (hand-written rows) render as themselves */
   }
-  return { text: raw, type: null };
+
+  let attachment: GameAttachment | null = null;
+  const tokens = [...data.matchAll(IMAGE_TOKEN)];
+  if (tokens.length) {
+    const url = tokens.map((t) => imageUrlFromValue(t[1])).find(Boolean) ?? null;
+    attachment = { kind: "image", url, label: "Photo sent in-game" };
+    data = data.replace(IMAGE_TOKEN, "").replace(/[ \t]{2,}/g, " ").trim();
+  }
+
+  if (!attachment && type !== null && type !== 0) {
+    // Non-text envelope: look for an image URL/key in Data or any
+    // image-ish field before falling back to an honest label.
+    let url = imageUrlFromValue(data);
+    if (!url) {
+      try {
+        const inner = JSON.parse(data) as Record<string, unknown>;
+        if (inner && typeof inner === "object") {
+          for (const [key, value] of Object.entries(inner)) {
+            if (typeof value === "string" && /image|photo|url|name/i.test(key)) {
+              url = imageUrlFromValue(value);
+              if (url) break;
+            }
+          }
+          if (typeof inner.text === "string") data = inner.text;
+          else if (url) data = "";
+        }
+      } catch {
+        /* Data is not JSON */
+      }
+    }
+    if (!url) {
+      for (const [key, value] of Object.entries(fields)) {
+        if (key !== "Data" && typeof value === "string" && /image|photo|attachment|media/i.test(key)) {
+          url = imageUrlFromValue(value);
+          if (url) break;
+        }
+      }
+    }
+    attachment = url
+      ? { kind: "image", url, label: "Photo sent in-game" }
+      : { kind: "other", url: null, label: "Sent something in-game" };
+    if (data && !attachment.url && /^<[^>]+>$/.test(data.trim())) data = "";
+  }
+
+  return { text: data, type, attachment };
+}
+
+/** Parse the client envelope into display text. Pure — unit-tested. */
+export function parseMessageText(contents: string): { text: string; type: number | null } {
+  const { text, type } = parseMessageContent(contents);
+  return { text, type };
+}
+
+/** One-line preview for the thread list. Pure. */
+export function messagePreviewText(message: Pick<GameMessage, "text" | "attachment">): string {
+  if (message.text.trim()) return message.text;
+  if (message.attachment) return message.attachment.kind === "image" ? "Photo" : message.attachment.label;
+  return "Sent something in-game";
 }
 
 /** The envelope the game client sends for a plain text message. */
@@ -135,7 +241,7 @@ export function mergeMessages(current: GameMessage[], incoming: GameMessage[]): 
 
 function toMessage(raw: Record<string, unknown>): GameMessage {
   const contents = typeof raw.contents === "string" ? raw.contents : "";
-  const { text, type } = parseMessageText(contents);
+  const { text, type, attachment } = parseMessageContent(contents);
   const senderPlayerId = Number(raw.senderPlayerId) || 0;
   return {
     chatMessageId: Number(raw.chatMessageId) || 0,
@@ -146,6 +252,7 @@ function toMessage(raw: Record<string, unknown>): GameMessage {
     moderationState: Number(raw.moderationState) || 0,
     text,
     type,
+    attachment,
     system: senderPlayerId === SYSTEM_SENDER_ID,
   };
 }
@@ -163,6 +270,7 @@ function toThread(raw: Record<string, unknown>): GameThread {
     isFavorited: raw.isFavorited === true,
     unreadCount: Number(raw.unreadCount) || 0,
     otherReadMessageId: Number(raw.otherReadMessageId) || 0,
+    canMessage: raw.canMessage !== false,
   };
 }
 
@@ -239,6 +347,40 @@ async function request<T>(path: string, init?: { method?: string; body?: unknown
     );
   }
   return body as T;
+}
+
+/** A 1:1 player DM — the only thread kind friendship gates. Pure. */
+export function isDmThread(thread: Pick<GameThread, "chatThreadType" | "playerIds">): boolean {
+  return thread.chatThreadType === 0 && thread.playerIds.length === 2;
+}
+
+/**
+ * Can I send in this thread? Server `canMessage` wins; when the friend
+ * list is known it also gates DMs locally (older backend safety). Pure.
+ */
+export function canMessageThread(
+  thread: GameThread,
+  myId: number | null,
+  friendIds: ReadonlySet<number> | null
+): boolean {
+  if (!thread.canMessage) return false;
+  if (!isDmThread(thread) || !friendIds) return true;
+  return thread.playerIds.some((id) => id !== myId && friendIds.has(id));
+}
+
+export const FRIENDS_ONLY_MESSAGE =
+  "You can only message friends. Add them as a friend in Flux Rec first.";
+
+/**
+ * My actual game friends (relationship_type = Friend) — the only people
+ * messaging allows. Throws GameMessagesError(404) on an older backend
+ * without the friends route; callers treat that as "unknown".
+ */
+export async function listGameFriends(): Promise<{ me: number; friends: GamePlayer[] }> {
+  const body = await request<{ me: number; friends: Record<string, unknown>[] }>(
+    "/fluxsocial/messages/friends"
+  );
+  return { me: Number(body.me) || 0, friends: (body.friends ?? []).map(toPlayer) };
 }
 
 /** My in-game thread list, newest first — same list the game shows. */

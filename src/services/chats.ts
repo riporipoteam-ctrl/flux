@@ -18,7 +18,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { assertContentAllowed } from "@/lib/automod";
-import { getUser } from "./users";
+import { getUser, getUsersByIds, healGameIdentity } from "./users";
 import { isFollowing } from "./follows";
 import type { UserProfile } from "@/types";
 
@@ -162,15 +162,37 @@ export async function getMyConversations(uid: string): Promise<(Conversation & {
       : await getDocs(query(collection(db, "conversations"), ...constraints, limit(50)));
     const conversations = snap.docs.map((item) => mapConv(item.id, item.data()));
     conversations.sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
-    return Promise.all(
-      conversations.map(async (conversation) => {
-        const otherId = conversation.type === "dm" ? conversation.participantIds.find((id) => id !== uid) : null;
-        return {
-          ...conversation,
-          otherUser: otherId ? await getUser(otherId) : null,
-        };
-      })
+    // One batch load for every conversation row instead of a
+    // per-row profile fetch + game heal waterfall. Only rows whose
+    // stored picture is a placeholder get the game heal, in parallel.
+    const otherIds = conversations
+      .filter((c) => c.type === "dm")
+      .map((c) => c.participantIds.find((id) => id !== uid))
+      .filter(Boolean) as string[];
+    const profiles = await getUsersByIds(otherIds).catch(
+      () => new Map<string, UserProfile>()
     );
+    await Promise.all(
+      [...profiles.values()]
+        .filter(
+          (profile) =>
+            profile.fluxRecAccountId &&
+            (!profile.avatarUrl || profile.avatarUrl.startsWith("/avatars/"))
+        )
+        .map(async (profile) => {
+          profiles.set(profile.uid, await healGameIdentity(profile));
+        })
+    );
+    return conversations.map((conversation) => {
+      const otherId =
+        conversation.type === "dm"
+          ? conversation.participantIds.find((id) => id !== uid)
+          : null;
+      return {
+        ...conversation,
+        otherUser: otherId ? profiles.get(otherId) ?? null : null,
+      };
+    });
   };
 
   try {

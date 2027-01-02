@@ -2,21 +2,22 @@ import { FirebaseError } from "firebase/app";
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import { auth, storage } from "@/lib/firebase";
 import { processProfileAvatar, processProfileBanner, processStoryImage } from "@/lib/media-processing";
+import { assertGalleryImageAllowed } from "@/lib/image-guard";
 
 export type UploadProgress = (percent: number) => void;
 
 function storageMessage(error: unknown): string {
   if (!(error instanceof FirebaseError)) return error instanceof Error ? error.message : "The upload failed for an unknown reason.";
-  if (error.code === "storage/unauthorized") return "Firebase Storage rejected this upload. Sign in again and make sure the deployed Storage rules allow this media path.";
+  if (error.code === "storage/unauthorized") return "This upload was not accepted. Sign in again and try once more.";
   if (error.code === "storage/canceled") return "The upload was cancelled.";
   if (error.code === "storage/retry-limit-exceeded") return "The upload timed out. Check your connection and try again.";
-  if (error.code === "storage/quota-exceeded") return "The Firebase Storage quota has been reached.";
-  if (error.code === "storage/object-not-found") return "Firebase created no upload object. The configured Storage bucket may be wrong.";
+  if (error.code === "storage/quota-exceeded") return "Uploads are full right now. Try again later.";
+  if (error.code === "storage/object-not-found") return "The upload did not finish. Try again.";
   if (error.code === "storage/unknown") {
     const response = typeof error.customData?.serverResponse === "string" ? error.customData.serverResponse : "";
-    return response ? `Firebase Storage returned an unknown server error: ${response.slice(0, 240)}` : "Firebase Storage returned an unknown server error. Check the connection and try again.";
+    return "The upload hit a server error. Check your connection and try again.";
   }
-  return error.message || `Firebase upload failed (${error.code}).`;
+  return "The upload failed. Check your connection and try again.";
 }
 
 function safeStoragePath(path: string): string {
@@ -77,11 +78,13 @@ export async function uploadImage(path: string, file: File, onProgress?: UploadP
 }
 
 export async function uploadAvatar(uid: string, file: File, onProgress?: UploadProgress): Promise<string> {
+  await assertGalleryImageAllowed(file, "profile");
   const processed = await processProfileAvatar(file);
   return uploadImage(`avatars/${uid}/${Date.now()}-${crypto.randomUUID()}.webp`, processed.file, onProgress);
 }
 
 export async function uploadBanner(uid: string, file: File, onProgress?: UploadProgress): Promise<string> {
+  await assertGalleryImageAllowed(file, "profile");
   const processed = await processProfileBanner(file);
   return uploadImage(`banners/${uid}/${Date.now()}-${crypto.randomUUID()}.webp`, processed.file, onProgress);
 }
@@ -95,11 +98,13 @@ export async function uploadPostMedia(uid: string, postId: string, original: Fil
 
   if (original.type === "image/gif") {
     if (original.size > 18 * 1024 * 1024) throw new Error("GIFs must be under 18 MB.");
+    await assertGalleryImageAllowed(original, "post");
     return uploadImage(`posts/${uid}/${postId}/${index}-${Date.now()}.gif`, original, onProgress);
   }
 
   if (!original.type.startsWith("image/")) throw new Error("Choose an image or video file.");
   if (original.size > 35 * 1024 * 1024) throw new Error("Images must be under 35 MB before processing.");
+  await assertGalleryImageAllowed(original, "post");
   const processed = await processStoryImage(original, { maxDimension: 1600, quality: 0.82 });
   return uploadImage(`posts/${uid}/${postId}/${index}-${Date.now()}.webp`, processed.file, onProgress);
 }
@@ -114,4 +119,11 @@ export function fileToMediaType(file: File): "image" | "video" | "gif" {
   if (file.type === "image/gif") return "gif";
   if (file.type.startsWith("video/")) return "video";
   return "image";
+}
+
+/** Club (group) photo/banner: gallery surface, guard-checked before upload. */
+export async function uploadClubImage(path: string, file: File, onProgress?: UploadProgress): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
+  await assertGalleryImageAllowed(file, "club");
+  return uploadImage(path, file, onProgress);
 }

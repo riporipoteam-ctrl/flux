@@ -41,8 +41,8 @@ export const SHOP_CATALOG: CatalogItem[] = [
   },
   {
     id: "sky-verified-style",
-    name: "Sky Verified Style",
-    description: "Soft sky-blue flair badge.",
+    name: "Sky Flair Badge",
+    description: "Soft sky-blue flair badge. Decoration only — not verification.",
     type: "badge",
     price: 120,
     previewUrl: "✔️",

@@ -15,7 +15,7 @@ import {
   Users,
 } from "lucide-react";
 export const fluxDestinations = [
-  { href: "/groups", label: "Communities", icon: Users },
+  { href: "/clubs", label: "Clubs", icon: Users },
   { href: "/stories", label: "Stories", icon: Images },
   { href: "/live", label: "Live", icon: Radio },
   { href: "/events", label: "Events", icon: CalendarDays },

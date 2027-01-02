@@ -102,7 +102,7 @@ function conversationalResponse(lower: string): LocalAskAIResult | null {
     return {
       intent: "conversation",
       title: "Doing well",
-      answer: "I’m doing well—awake, ready, and significantly less dramatic than a broken Firebase upload. 😄 What do you need?",
+      answer: "I’m doing well—awake, ready, and ready to help. 😄 What do you need?",
       suggestions: ["Help me with Flux", "Give me ideas", "Explain something"],
     };
   }

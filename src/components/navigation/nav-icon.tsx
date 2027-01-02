@@ -6,7 +6,7 @@ export type NavIconName =
   | "messages"
   | "bookmarks"
   | "profile"
-  | "communities"
+  | "clubs"
   | "more"
   | "menu"
   | "create"
@@ -77,7 +77,7 @@ export function NavIcon({
           <path fill={solid} d="M4 21v-2a8 6 0 0 1 16 0v2z" />
         </>
       ) : null}
-      {name === "communities" ? (
+      {name === "clubs" ? (
         <>
           <circle cx="9" cy="8" r="3.5" />
           <path d="M2 20v-2a7 5 0 0 1 14 0v2M17 4a4 4 0 0 1 0 8m2 3a5 4 0 0 1 3 4v1" />
